@@ -169,7 +169,7 @@ export function renderScene(g, project, t, opts) {
   const rem = opts.outro ? opts.duration - t : null;
   const screens = deviceScreens(opts.dialect, dev).map((s) => ({ ...s, r: cath || s.clear ? 0 : cornerOf(D, s.w, s.h, 1) }));
   const clear = screens.some((s) => s.clear);
-  const els = project.elements.filter((e) => !e.off && MODULES[e.type]);
+  const els = project.elements.filter((e) => !e.off && !e.hidden && MODULES[e.type]);
   const printed = printTimes(els, D.layout || {});
 
   // power: Mission screens come on one after another; the Cathode tube once

@@ -533,3 +533,15 @@ What changed:
 - **Fixed a paused-redraw bug.** With Mission's zero persistence, a pending "pre-roll" never cleared, so the phosphor trail was held: while paused, an edit left the old frame on screen under the new one. The trail is now cleared on every paused redraw.
 
 Checked: Mission console at 0.05, 0.24, 0.42 and 1.1 s (unlit housing, then a line, then a raster, one screen at a time); Cathode at 0.24 and 0.75 s; and a drag from screen 1 into the smaller screen 2.
+
+## Phase 4: grid, snapping, measuring
+
+What changed:
+- **Layout grid per screen or pane**, starting from the screen's inner bounds (clear of Mission's rounded corners, inside Cathode's rule). Mission defaults to 8 px (choices 4, 8, 16, 32); Cathode uses its 12 px character cell (choices of 1, 2 or 4 cells). Every fourth line is stronger. It's drawn on one overlay canvas with two strokes in all, and never denser than 5 device px.
+- **A floating toolbar centered under the artboard**, always visible: Undo, Redo, Grid (Ctrl+'), Snap, the grid size, and the selection's position in its screen. On and off are clear: a lit icon with an underline.
+- **Snapping** to the grid (when it's shown), to screen edges, inner edges and centers, and to other elements' edges and centers. Thin guides show what is being snapped to: cyan for a screen, magenta for an element, each spanning the target and the moving box.
+- **Measuring.** Hold Alt with something selected to see the distances to the nearest neighbour on each side, or to the screen edge where there is none. Alt-hover another element to measure to it. X and Y (moving) or W and H (resizing) show live under the selection. All positions read relative to the element's screen, in the inspector and the toolbar.
+- **Align and distribute** work relative to the element's screen by default. An "Align to" control switches it to Screen n or Artboard, or Selection when several are selected.
+- **Layers** (Advanced, left panel): grouped by screen or pane, top layer first. Click selects (Shift adds), drag reorders, the eye hides (not drawn or exported), the lock stops it being picked or moved on the artboard. Elements a device doesn't show are listed under "Not on this device", with an Add button.
+
+Checked: grid and layers in Mission; Alt-measuring; snapping during a scripted drag (the right edge locked onto the readout's center and Y onto the grid; the guide appeared and the live label cleared on release).

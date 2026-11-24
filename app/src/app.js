@@ -297,6 +297,7 @@ function setDialect(id) {
   updateMonitorLabels(); renderThumbs(); save();
   positionSel(); buildInspector(); buildDeviceRow(); buildLanes();
   drawGalleryThumbs(); if (state.view === "advanced") buildLibrary();
+  buildGridSizes(); drawGrid(); buildLayers();
 }
 
 function updateMonitorLabels() {
@@ -531,7 +532,7 @@ function addElement(type) {
   if (!state.playing) prerollTo = state.t;
 }
 
-function changed() { dirty = true; save(); buildLanes(); thumbsSoon(); }
+function changed() { dirty = true; save(); buildLanes(); buildLayers(); thumbsSoon(); }
 
 // ---- selection: an ordered list of ids; the last one is the primary
 const selEl = () => { const id = state.sel[state.sel.length - 1]; return state.elements.find((e) => e.id === id); };
@@ -541,10 +542,10 @@ function select(id, add = false) {
   if (id == null) state.sel = [];
   else if (add) state.sel = state.sel.includes(id) ? state.sel.filter((x) => x !== id) : [...state.sel, id];
   else state.sel = [id];
-  positionSel(); buildInspector(); buildLanes();
+  positionSel(); buildInspector(); buildLanes(); buildLayers();
 }
-function selectMany(ids) { state.sel = ids; state.selScreen = null; positionSel(); buildInspector(); buildLanes(); }
-function selectScreen(i) { state.sel = []; state.selScreen = i; positionSel(); buildInspector(); buildLanes(); }
+function selectMany(ids) { state.sel = ids; state.selScreen = null; positionSel(); buildInspector(); buildLanes(); buildLayers(); }
+function selectScreen(i) { state.sel = []; state.selScreen = i; positionSel(); buildInspector(); buildLanes(); buildLayers(); }
 const screenAt = (x, y) => screensNow().find((s) => x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h) || null;
 const bbox = (els) => {
   const x0 = Math.min(...els.map((e) => e.x)), y0 = Math.min(...els.map((e) => e.y));
@@ -553,6 +554,9 @@ const bbox = (els) => {
 };
 // The overlay works in artboard px (1920×1080).
 const pct = (r) => ({ left: (r.x / W * 100) + "%", top: (r.y / H * 100) + "%", width: (r.w / W * 100) + "%", height: (r.h / H * 100) + "%" });
+
+// Coordinates shown to the user are relative to the element's own screen.
+const relTo = (r) => { const s = ownerOf(screensNow(), r) || { x: 0, y: 0, name: "Artboard" }; return { s, x: Math.round(r.x - s.x), y: Math.round(r.y - s.y) }; };
 
 function positionSel() {
   const s = $("#sel"), els = selEls();
@@ -563,8 +567,9 @@ function positionSel() {
   if (sc) { Object.assign(so.style, pct(sc)); so.querySelector(".tag").textContent = sc.name; }
   document.documentElement.toggleAttribute("data-sel", els.length > 0 || !!sc);
   if (!els.length || state.ambient) {
-    s.hidden = true; ghosts.replaceChildren();
-    $("#selInfo").textContent = sc ? `${sc.name}  ${Math.round(sc.w)} × ${Math.round(sc.h)}` : "";
+    s.hidden = true; ghosts.replaceChildren(); $("#selDim").hidden = true;
+    $("#selInfo").textContent = sc ? `${sc.name} · ${Math.round(sc.w)} × ${Math.round(sc.h)}` : "";
+    drawMeasure();
     return;
   }
   s.hidden = false;
@@ -574,19 +579,75 @@ function positionSel() {
   Object.assign(s.style, pct(r));
   ghosts.replaceChildren(...(multi ? els.map((e) => { const d = el("div", { class: "ghost" }); Object.assign(d.style, pct(e)); return d; }) : []));
   $("#selTag").textContent = multi ? `${els.length} elements` : MODULES[els[0].type].label;
-  $("#selInfo").textContent = `X ${Math.round(r.x)}  Y ${Math.round(r.y)}  W ${Math.round(r.w)}  H ${Math.round(r.h)}`;
+  const p = relTo(r);
+  $("#selInfo").textContent = `${p.s.name} · X ${p.x}  Y ${p.y}  W ${Math.round(r.w)}  H ${Math.round(r.h)}`;
+  // live position or size beside the selection while dragging
+  const dim = $("#selDim");
+  dim.hidden = !(drag && drag.moved);
+  if (!dim.hidden) dim.textContent = drag.handle ? `W ${Math.round(r.w)}  H ${Math.round(r.h)}` : `X ${p.x}  Y ${p.y}`;
+  drawMeasure();
 }
 
 // Clicking the empty workspace round the artboard deselects
 $(".mon-body").addEventListener("pointerdown", (ev) => { if (ev.target === ev.currentTarget || ev.target.classList.contains("ws-foot")) select(null); });
 
-// ---- smart snapping
-const MARGIN_X = 96, MARGIN_Y = 64;
+// ---- layout grid: per screen, from its inner bounds. Mission: 8 px by
+// default; Cathode: its 12 px character cell.
+const GRID_SIZES = { mission: [4, 8, 16, 32], cathode: [12, 24, 48] };
+const gridSize = () => (state.gridSize && state.gridSize[state.dialect]) || DEVICES[state.dialect].grid;
+const gridCv = $("#gridCv");
+function drawGrid() {
+  const r = overlay.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  const on = state.gridOn && !state.ambient;
+  gridCv.hidden = !on;
+  if (!on || !r.width) return;
+  const cw = Math.round(r.width * dpr), ch = Math.round(r.height * dpr);
+  if (gridCv.width !== cw || gridCv.height !== ch) { gridCv.width = cw; gridCv.height = ch; }
+  const g = gridCv.getContext("2d"), k = cw / W;
+  g.clearRect(0, 0, cw, ch);
+  let step = gridSize();
+  while (step * k < 5) step *= 2; // never denser than 5 device px
+  // one path per weight, not one call per line
+  const fine = new Path2D(), major = new Path2D();
+  for (const s of screensNow()) {
+    const b = s.clear ? s : innerOf(state.dialect, s);
+    let i = 0;
+    for (let x = b.x; x <= b.x + b.w + 0.5; x += step, i++) { const X = Math.round(x * k) + 0.5; (i % 4 ? fine : major).rect(X, b.y * k, 0, b.h * k); }
+    i = 0;
+    for (let y = b.y; y <= b.y + b.h + 0.5; y += step, i++) { const Y = Math.round(y * k) + 0.5; (i % 4 ? fine : major).rect(b.x * k, Y, b.w * k, 0); }
+  }
+  g.lineWidth = 1;
+  g.strokeStyle = "rgba(255,255,255,0.10)"; g.stroke(fine);
+  g.strokeStyle = "rgba(255,255,255,0.22)"; g.stroke(major);
+}
+function setGrid(on) {
+  state.gridOn = on; $("#gridBtn").setAttribute("aria-pressed", String(on)); drawGrid(); store.set("hud-studio-grid", on);
+}
+function setSnap(on) {
+  state.snap = on; $("#snapBtn").setAttribute("aria-pressed", String(on)); store.set("hud-studio-snap", on);
+}
+function buildGridSizes() {
+  const sizes = GRID_SIZES[state.dialect];
+  $("#gridSize").replaceChildren(...sizes.map((v) => el("button", { "aria-pressed": String(gridSize() === v), "data-tip": state.dialect === "cathode" ? `${v / 12} character cell${v > 12 ? "s" : ""} (${v} px)` : `${v} px grid`,
+    onclick: () => { (state.gridSize ||= {})[state.dialect] = v; buildGridSizes(); drawGrid(); if (!state.gridOn) setGrid(true); } }, String(v))));
+}
+$("#gridBtn").addEventListener("click", () => setGrid(!state.gridOn));
+$("#snapBtn").addEventListener("click", () => setSnap(!state.snap));
+new ResizeObserver(() => { drawGrid(); drawMeasure(); }).observe($("#frameWrap"));
+
+// ---- snapping: to the grid, to screen edges and centers, to other
+// elements' edges and centers. Guides show what is being snapped to.
 function snapTargets(exclude) {
-  const xs = [0, MARGIN_X, W / 2, W - MARGIN_X, W], ys = [0, MARGIN_Y, H / 2, H - MARGIN_Y, H];
+  const xs = [], ys = [];
+  for (const s of screensNow()) {
+    const b = s.clear ? s : innerOf(state.dialect, s);
+    for (const [v, lo, hi] of [[s.x, s.y, s.y + s.h], [s.x + s.w, s.y, s.y + s.h], [s.x + s.w / 2, s.y, s.y + s.h], [b.x, s.y, s.y + s.h], [b.x + b.w, s.y, s.y + s.h]]) xs.push({ v, lo, hi, kind: "screen" });
+    for (const [v, lo, hi] of [[s.y, s.x, s.x + s.w], [s.y + s.h, s.x, s.x + s.w], [s.y + s.h / 2, s.x, s.x + s.w], [b.y, s.x, s.x + s.w], [b.y + b.h, s.x, s.x + s.w]]) ys.push({ v, lo, hi, kind: "screen" });
+  }
   for (const e of state.elements) {
-    if (exclude.includes(e.id)) continue;
-    xs.push(e.x, e.x + e.w / 2, e.x + e.w); ys.push(e.y, e.y + e.h / 2, e.y + e.h);
+    if (exclude.includes(e.id) || e.off || e.hidden || e.__preview) continue;
+    for (const v of [e.x, e.x + e.w / 2, e.x + e.w]) xs.push({ v, lo: e.y, hi: e.y + e.h, kind: "el" });
+    for (const v of [e.y, e.y + e.h / 2, e.y + e.h]) ys.push({ v, lo: e.x, hi: e.x + e.w, kind: "el" });
   }
   return { xs, ys };
 }
@@ -594,29 +655,94 @@ function snapTargets(exclude) {
 function bestSnap(edges, targets, tol) {
   let best = null;
   for (const v of edges) for (const t of targets) {
-    const d = t - v;
-    if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, line: t };
+    const d = t.v - v;
+    if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, t };
   }
   return best;
 }
-const tolerance = () => 7 * W / overlay.getBoundingClientRect().width;
+const tolerance = () => 6 * W / overlay.getBoundingClientRect().width;
+// grid snapping, from the inner origin of the screen the box is in
+function gridSnap(v, axis, box) {
+  if (!state.gridOn) return Math.round(v);
+  const s = ownerOf(screensNow(), box) || screensNow()[0];
+  const b = s.clear ? s : innerOf(state.dialect, s);
+  const o = axis === "x" ? b.x : b.y, g = gridSize();
+  return o + Math.round((v - o) / g) * g;
+}
+// guides: a line through the target, spanning the target and the moving box
 function showGuides(gx, gy) {
-  const box = $("#guides");
   const kids = [];
-  for (const x of gx) { const d = el("div", { class: "guide v" }); d.style.left = (x / W * 100) + "%"; kids.push(d); }
-  for (const y of gy) { const d = el("div", { class: "guide h" }); d.style.top = (y / H * 100) + "%"; kids.push(d); }
-  box.replaceChildren(...kids);
+  for (const { t, box } of gx) {
+    const lo = Math.min(t.lo, box.y), hi = Math.max(t.hi, box.y + box.h);
+    const d = el("div", { class: "guide v " + t.kind }); Object.assign(d.style, { left: (t.v / W * 100) + "%", top: (lo / H * 100) + "%", height: ((hi - lo) / H * 100) + "%" }); kids.push(d);
+  }
+  for (const { t, box } of gy) {
+    const lo = Math.min(t.lo, box.x), hi = Math.max(t.hi, box.x + box.w);
+    const d = el("div", { class: "guide h " + t.kind }); Object.assign(d.style, { top: (t.v / H * 100) + "%", left: (lo / W * 100) + "%", width: ((hi - lo) / W * 100) + "%" }); kids.push(d);
+  }
+  $("#guides").replaceChildren(...kids);
 }
 
-// ---- pointer editing on the monitor
+// ---- measuring: hold Alt with something selected to see distances to the
+// neighbours on each side and to the screen's edges (hover another element
+// to measure to it instead).
+let altDown = false, altHover = null;
+function drawMeasure() {
+  const box = $("#measure");
+  const e = selEls().length ? (selEls().length > 1 ? bbox(selEls()) : selEl()) : null;
+  if (!altDown || !e || state.ambient) { box.replaceChildren(); return; }
+  const scr = ownerOf(screensNow(), e); if (!scr) { box.replaceChildren(); return; }
+  const others = state.elements.filter((q) => !q.off && !q.hidden && !q.__preview && !state.sel.includes(q.id) && ownerOf(screensNow(), q) === scr);
+  const cx = e.x + e.w / 2, cy = e.y + e.h / 2;
+  const lines = [];
+  const overlapY = (q) => q.y < e.y + e.h && q.y + q.h > e.y, overlapX = (q) => q.x < e.x + e.w && q.x + q.w > e.x;
+  const target = altHover && altHover !== e && !state.sel.includes(altHover.id) ? altHover : null;
+  const pool = target ? [target] : others;
+  // left, right, up, down: the nearest neighbour, else the screen edge
+  const near = (dir) => {
+    let best = null;
+    for (const q of pool) {
+      let d = null;
+      if (dir === "l" && q.x + q.w <= e.x && (target || overlapY(q))) d = e.x - (q.x + q.w);
+      if (dir === "r" && q.x >= e.x + e.w && (target || overlapY(q))) d = q.x - (e.x + e.w);
+      if (dir === "u" && q.y + q.h <= e.y && (target || overlapX(q))) d = e.y - (q.y + q.h);
+      if (dir === "d" && q.y >= e.y + e.h && (target || overlapX(q))) d = q.y - (e.y + e.h);
+      if (d != null && (!best || d < best.d)) best = { d, q };
+    }
+    return best;
+  };
+  for (const dir of ["l", "r", "u", "d"]) {
+    const n = near(dir);
+    if (!n && target) continue;
+    const d = n ? n.d : dir === "l" ? e.x - scr.x : dir === "r" ? scr.x + scr.w - (e.x + e.w) : dir === "u" ? e.y - scr.y : scr.y + scr.h - (e.y + e.h);
+    if (d <= 0) continue;
+    const y = n && (dir === "l" || dir === "r") ? Math.max(e.y, n.q.y) + (Math.min(e.y + e.h, n.q.y + n.q.h) - Math.max(e.y, n.q.y)) / 2 : cy;
+    const x = n && (dir === "u" || dir === "d") ? Math.max(e.x, n.q.x) + (Math.min(e.x + e.w, n.q.x + n.q.w) - Math.max(e.x, n.q.x)) / 2 : cx;
+    if (dir === "l") lines.push({ x: e.x - d, y, w: d, h: 0, d });
+    if (dir === "r") lines.push({ x: e.x + e.w, y, w: d, h: 0, d });
+    if (dir === "u") lines.push({ x, y: e.y - d, w: 0, h: d, d });
+    if (dir === "d") lines.push({ x, y: e.y + e.h, w: 0, h: d, d });
+  }
+  box.replaceChildren(...lines.map((l) => {
+    const n = el("div", { class: "mline " + (l.w ? "h" : "v") });
+    Object.assign(n.style, pct({ x: l.x, y: l.y, w: l.w, h: l.h }));
+    n.append(el("span", {}, String(Math.round(l.d))));
+    return n;
+  }), ...(target ? [Object.assign(el("div", { class: "mtarget" }), { style: Object.entries(pct(target)).map(([k, v]) => `${k}:${v}`).join(";") })] : []));
+}
+addEventListener("keydown", (ev) => { if (ev.key === "Alt" && !altDown) { ev.preventDefault(); altDown = true; drawMeasure(); } });
+addEventListener("keyup", (ev) => { if (ev.key === "Alt") { altDown = false; altHover = null; drawMeasure(); } });
+addEventListener("blur", () => { altDown = false; drawMeasure(); });
+
+// ---- pointer editing on the artboard
 const overlay = $("#overlay");
 let drag = null;
 const toCanvas = (ev) => {
   const r = overlay.getBoundingClientRect();
   return [(ev.clientX - r.left) / r.width * W, (ev.clientY - r.top) / r.height * H];
 };
-const grid = (v) => (state.snap ? Math.round(v / 10) * 10 : Math.round(v));
-const hitTest = (x, y) => { for (let i = state.elements.length - 1; i >= 0; i--) { const q = state.elements[i]; if (q.off || q.__preview) continue; if (x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h) return q; } return null; };
+// hidden and locked layers can't be picked on the artboard (use the layers list)
+const hitTest = (x, y) => { for (let i = state.elements.length - 1; i >= 0; i--) { const q = state.elements[i]; if (q.off || q.__preview || q.hidden || q.locked) continue; if (x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h) return q; } return null; };
 
 overlay.addEventListener("pointerdown", (ev) => {
   const [x, y] = toCanvas(ev);
@@ -635,7 +761,7 @@ overlay.addEventListener("pointerdown", (ev) => {
     if (add) { select(hit.id, true); if (!state.sel.includes(hit.id)) return; }
     else if (!state.sel.includes(hit.id)) select(hit.id);
   }
-  const els = selEls();
+  const els = selEls().filter((e) => !e.locked);
   if (!els.length) return;
   try { overlay.setPointerCapture(ev.pointerId); } catch {}
   drag = { handle: handle || null, x0: x, y0: y, orig: els.map((e) => ({ e, x: e.x, y: e.y, w: e.w, h: e.h })), box: bbox(els), moved: false };
@@ -643,13 +769,17 @@ overlay.addEventListener("pointerdown", (ev) => {
 });
 
 overlay.addEventListener("pointermove", (ev) => {
-  if (!drag) return;
+  if (!drag) {
+    // Alt-hover another element to measure to it
+    if (altDown && state.sel.length) { const [x, y] = toCanvas(ev); const h = hitTest(x, y); if (h !== altHover) { altHover = h; drawMeasure(); } }
+    return;
+  }
   const [x, y] = toCanvas(ev);
   const dx = x - drag.x0, dy = y - drag.y0;
   if (drag.marquee) {
     const r = { x: Math.min(x, drag.x0), y: Math.min(y, drag.y0), w: Math.abs(dx), h: Math.abs(dy) };
     const m = $("#marquee"); m.hidden = false; Object.assign(m.style, pct(r));
-    const hits = state.elements.filter((e) => !e.off && e.x < r.x + r.w && e.x + e.w > r.x && e.y < r.y + r.h && e.y + e.h > r.y).map((e) => e.id);
+    const hits = state.elements.filter((e) => !e.off && !e.hidden && !e.locked && e.x < r.x + r.w && e.x + e.w > r.x && e.y < r.y + r.h && e.y + e.h > r.y).map((e) => e.id);
     state.sel = [...new Set([...drag.base, ...hits])];
     positionSel();
     return;
@@ -665,10 +795,13 @@ overlay.addEventListener("pointermove", (ev) => {
     let mx = dx, my = dy;
     if (ev.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) my = 0; else mx = 0; }
     if (T) {
-      const sx = bestSnap([b.x + mx, b.x + b.w / 2 + mx, b.x + b.w + mx], T.xs, tol);
-      const sy = bestSnap([b.y + my, b.y + b.h / 2 + my, b.y + b.h + my], T.ys, tol);
-      if (sx) { mx += sx.d; gx.push(sx.line); } else if (mx) mx = grid(b.x + mx) - b.x;
-      if (sy) { my += sy.d; gy.push(sy.line); } else if (my) my = grid(b.y + my) - b.y;
+      const moved = { x: b.x + mx, y: b.y + my, w: b.w, h: b.h };
+      const sx = bestSnap([moved.x, moved.x + b.w / 2, moved.x + b.w], T.xs, tol);
+      const sy = bestSnap([moved.y, moved.y + b.h / 2, moved.y + b.h], T.ys, tol);
+      if (sx) mx += sx.d; else if (mx) mx = gridSnap(moved.x, "x", moved) - b.x;
+      if (sy) my += sy.d; else if (my) my = gridSnap(moved.y, "y", moved) - b.y;
+      const fin = { x: b.x + mx, y: b.y + my, w: b.w, h: b.h };
+      if (sx) gx.push({ t: sx.t, box: fin }); if (sy) gy.push({ t: sy.t, box: fin });
     }
     for (const o of drag.orig) { o.e.x = Math.round(o.x + mx); o.e.y = Math.round(o.y + my); }
   } else {
@@ -685,9 +818,10 @@ overlay.addEventListener("pointermove", (ev) => {
       if (h.includes("w")) L = R - nw; else R = L + nw;
       if (h.includes("n")) Tp = B - nh; else B = Tp + nh;
     } else if (T) {
-      const snapEdge = (v, arr, list) => { const s = bestSnap([v], arr, tol); if (s) { list.push(s.line); return s.line; } return grid(v); };
-      if (h.includes("e")) R = snapEdge(R, T.xs, gx); if (h.includes("w")) L = snapEdge(L, T.xs, gx);
-      if (h.includes("s")) B = snapEdge(B, T.ys, gy); if (h.includes("n")) Tp = snapEdge(Tp, T.ys, gy);
+      const cur = { x: L, y: Tp, w: R - L, h: B - Tp };
+      const snapEdge = (v, arr, list, axis) => { const s = bestSnap([v], arr, tol); if (s) { list.push({ t: s.t, box: cur }); return s.t.v; } return gridSnap(v, axis, cur); };
+      if (h.includes("e")) R = snapEdge(R, T.xs, gx, "x"); if (h.includes("w")) L = snapEdge(L, T.xs, gx, "x");
+      if (h.includes("s")) B = snapEdge(B, T.ys, gy, "y"); if (h.includes("n")) Tp = snapEdge(Tp, T.ys, gy, "y");
     }
     if (R - L < 20) { if (h.includes("w")) L = R - 20; else R = L + 20; }
     if (B - Tp < 20) { if (h.includes("n")) Tp = B - 20; else B = Tp + 20; }
@@ -722,9 +856,11 @@ function settleInScreens(els, orig) {
   }
 }
 const endDrag = () => {
-  if (drag && drag.marquee) { $("#marquee").hidden = true; selectMany(state.sel); }
-  else if (drag && drag.moved) { if (!drag.handle) settleInScreens(drag.orig.map((o) => o.e), drag.orig); positionSel(); buildInspector(); changed(); }
-  drag = null; overlay.classList.remove("drag"); showGuides([], []);
+  const d = drag; drag = null;
+  overlay.classList.remove("drag"); showGuides([], []);
+  if (d && d.marquee) { $("#marquee").hidden = true; selectMany(state.sel); }
+  else if (d && d.moved) { if (!d.handle) settleInScreens(d.orig.map((o) => o.e), d.orig); positionSel(); buildInspector(); changed(); }
+  else positionSel();
 };
 overlay.addEventListener("pointerup", endDrag);
 overlay.addEventListener("pointercancel", endDrag);
@@ -744,15 +880,23 @@ function duplicateSelected() {
 }
 function nudge(dx, dy) {
   checkpointSoft();
-  for (const e of selEls()) { e.x += dx; e.y += dy; }
+  for (const e of selEls()) { if (!e.locked) { e.x += dx; e.y += dy; } }
   dirty = true; positionSel(); syncGeom(); save();
 }
 
-// ---- align and distribute
+// ---- align and distribute: relative to the element's screen by default;
+// "Align to" can switch it to the selection (several) or the artboard.
+function alignFrame(els) {
+  const to = state.alignTo || (els.length > 1 ? "selection" : "screen");
+  if (to === "selection" && els.length > 1) return bbox(els);
+  if (to === "artboard") return { x: 0, y: 0, w: W, h: H };
+  const s = ownerOf(screensNow(), els.length > 1 ? bbox(els) : els[0]) || screensNow()[0];
+  return s.clear ? s : innerOf(state.dialect, s);
+}
 function align(kind) {
-  const els = selEls(); if (!els.length) return;
+  const els = selEls().filter((e) => !e.locked); if (!els.length) return;
   checkpoint();
-  const b = els.length > 1 ? bbox(els) : { x: 0, y: 0, w: W, h: H };
+  const b = alignFrame(els);
   for (const e of els) {
     if (kind === "left") e.x = b.x;
     if (kind === "hcenter") e.x = Math.round(b.x + (b.w - e.w) / 2);
@@ -764,7 +908,7 @@ function align(kind) {
   positionSel(); syncGeom(); changed();
 }
 function distribute(axis) {
-  const els = selEls(); if (els.length < 3) return;
+  const els = selEls().filter((e) => !e.locked); if (els.length < 3) return;
   checkpoint();
   const [p, s] = axis === "h" ? ["x", "w"] : ["y", "h"];
   const sorted = [...els].sort((a, b) => a[p] - b[p]);
@@ -777,21 +921,27 @@ function distribute(axis) {
 }
 const ALIGN_BTNS = [["left", "Align left edges", "i-al-l"], ["hcenter", "Align centers horizontally", "i-al-hc"], ["right", "Align right edges", "i-al-r"], ["top", "Align top edges", "i-al-t"], ["vcenter", "Align centers vertically", "i-al-vc"], ["bottom", "Align bottom edges", "i-al-b"]];
 function alignBar(multi) {
-  const n = selEls().length;
+  const els = selEls(), n = els.length;
+  const s = ownerOf(screensNow(), n > 1 ? bbox(els) : els[0]) || screensNow()[0];
+  const opts = [...(multi ? [["selection", "Selection"]] : []), ["screen", s.name], ["artboard", "Artboard"]];
+  const cur = state.alignTo && opts.some((o) => o[0] === state.alignTo) ? state.alignTo : opts[0][0];
+  const seg = el("div", { class: "seg fill", role: "group", "aria-label": "Align to" }, opts.map(([v, l]) => el("button", { "aria-pressed": String(cur === v), "data-tip": v === "screen" ? `Align inside ${s.name}` : v === "artboard" ? "Align to the whole artboard" : "Align to each other",
+    onclick: () => { state.alignTo = v; buildInspector(); } }, l)));
   return el("div", { class: "sect" },
-    el("div", { class: "sect-head" }, el("span", { class: "legend" }, multi ? "Align" : "Align to screen")),
-    el("div", { class: "alignbar" },
-      ALIGN_BTNS.map(([k, lbl, ic]) => el("button", { class: "tbtn", title: multi ? lbl : lbl.replace("Align", "Align to screen:"), "aria-label": lbl, onclick: () => align(k) }, icon(ic))),
+    el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Align")),
+    el("div", { class: "row" }, lblTip("Align to", "What the align buttons line things up with"), seg),
+    el("div", { class: "alignbar", style: "margin-top:8px" },
+      ALIGN_BTNS.map(([k, lbl, ic]) => el("button", { class: "tbtn", "data-tip": lbl, "aria-label": lbl, onclick: () => { state.alignTo = cur; align(k); } }, icon(ic))),
       multi ? el("span", { class: "vsep" }) : null,
-      multi ? el("button", { class: "tbtn", title: "Distribute horizontally (3 or more)", "aria-label": "Distribute horizontally", disabled: n < 3, onclick: () => distribute("h") }, icon("i-dist-h")) : null,
-      multi ? el("button", { class: "tbtn", title: "Distribute vertically (3 or more)", "aria-label": "Distribute vertically", disabled: n < 3, onclick: () => distribute("v") }, icon("i-dist-v")) : null));
+      multi ? el("button", { class: "tbtn", "data-tip": "Distribute horizontally (3 or more)", "aria-label": "Distribute horizontally", disabled: n < 3, onclick: () => distribute("h") }, icon("i-dist-h")) : null,
+      multi ? el("button", { class: "tbtn", "data-tip": "Distribute vertically (3 or more)", "aria-label": "Distribute vertically", disabled: n < 3, onclick: () => distribute("v") }, icon("i-dist-v")) : null));
 }
 
 // Inspector
 let geomRefs = null;
 function syncGeom() {
   const e = selEl(); if (!e || !geomRefs) return;
-  for (const k of ["x", "y", "w", "h"]) if (document.activeElement !== geomRefs[k]) geomRefs[k].value = Math.round(e[k]);
+  for (const k of ["x", "y", "w", "h"]) if (document.activeElement !== geomRefs[k]) geomRefs[k].value = Math.round(e[k] - (+geomRefs[k].dataset.off || 0));
 }
 
 function fieldControl(spec, get, set, preview) {
@@ -1071,7 +1221,6 @@ function setView(v) {
 }
 document.querySelectorAll("#modeSeg button").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.m)));
 document.querySelectorAll("#viewSeg button").forEach((b) => b.addEventListener("click", () => setView(b.dataset.v)));
-$("#snapBtn").addEventListener("click", (e) => { state.snap = !state.snap; e.currentTarget.classList.toggle("on", state.snap); e.currentTarget.setAttribute("aria-pressed", String(state.snap)); });
 
 addEventListener("keydown", (e) => {
   if (state.ambient) { if (e.key === "Escape") exitAmbient(); return; }
@@ -1081,6 +1230,7 @@ addEventListener("keydown", (e) => {
   if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
   if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+  if (mod && (e.key === "'" || e.code === "Quote")) { e.preventDefault(); setGrid(!state.gridOn); return; }
   if (e.key === "?" ) { startCoach(true); return; }
   const has = state.sel.length > 0;
   if (mod && e.key.toLowerCase() === "a") { e.preventDefault(); selectMany(state.elements.map((q) => q.id)); return; }
@@ -1088,7 +1238,7 @@ addEventListener("keydown", (e) => {
   if (e.key === "Escape") { select(null); closeMenu(); }
   if (has && e.key.startsWith("Arrow")) {
     e.preventDefault();
-    const st = e.shiftKey ? 10 : 1;
+    const st = e.shiftKey ? (state.gridOn ? gridSize() : 10) : 1;
     nudge(e.key === "ArrowLeft" ? -st : e.key === "ArrowRight" ? st : 0, e.key === "ArrowUp" ? -st : e.key === "ArrowDown" ? st : 0);
   }
   if (has && mod && e.key.toLowerCase() === "d") { e.preventDefault(); duplicateSelected(); }
@@ -1420,7 +1570,68 @@ function libTab(tab) {
   store.set("hud-studio-libtab", tab);
 }
 document.querySelectorAll("#libTabs button").forEach((b) => b.addEventListener("click", () => libTab(b.dataset.tab)));
-function buildLayers() {} // filled in with the layers list
+// ---- layers: everything on the device, grouped by screen or pane, top
+// layer first. Click selects (Shift adds), drag reorders, the eye hides,
+// the lock stops it being picked or moved on the artboard.
+function layerName(e) {
+  const p = e.props, t = ["text", "label", "name", "header", "lines"].map((k) => p[k]).find((v) => typeof v === "string" && v.trim());
+  return t ? String(t).split("\n")[0].replace(/\{(\w+)\}/g, (_, k) => state.fields[k] || k).slice(0, 28) : "";
+}
+let layerDrag = null;
+function buildLayers() {
+  const box = $("#layers"); if (!box || box.hidden) return;
+  const scr = screensNow();
+  const groups = scr.map((s) => ({ s, items: [] }));
+  const offDevice = [];
+  for (const e of [...state.elements].reverse()) {
+    if (e.__preview) continue;
+    if (e.off) { offDevice.push(e); continue; }
+    const o = ownerOf(scr, e); if (o) groups[o.i].items.push(e);
+  }
+  const row = (e) => {
+    const r = el("div", { class: "layer" + (state.sel.includes(e.id) ? " sel" : "") + (e.hidden ? " is-hidden" : "") + (e.locked ? " is-locked" : ""), draggable: "true", "data-id": e.id,
+      onclick: (ev) => { if (ev.target.closest("button")) return; select(e.id, ev.shiftKey || ev.ctrlKey || ev.metaKey); buildLayers(); } },
+      el("span", { class: "ln" }, el("b", {}, MODULES[e.type].label), el("span", {}, layerName(e))),
+      el("button", { class: "tbtn" + (e.hidden ? " on" : ""), "aria-label": e.hidden ? "Show" : "Hide", "aria-pressed": String(!!e.hidden), "data-tip": e.hidden ? "Show it again" : "Hide it (not drawn or exported)",
+        onclick: () => { checkpoint(); e.hidden = !e.hidden; if (e.hidden) state.sel = state.sel.filter((id) => id !== e.id); positionSel(); changed(); buildLayers(); } }, icon("i-eye")),
+      el("button", { class: "tbtn" + (e.locked ? " on" : ""), "aria-label": e.locked ? "Unlock" : "Lock", "aria-pressed": String(!!e.locked), "data-tip": e.locked ? "Unlock" : "Lock: can't be picked or moved on the artboard",
+        onclick: () => { checkpoint(); e.locked = !e.locked; changed(); buildLayers(); } }, icon("i-lock")));
+    r.addEventListener("dragstart", (ev) => { layerDrag = e.id; ev.dataTransfer.effectAllowed = "move"; r.classList.add("dragging"); });
+    r.addEventListener("dragend", () => { layerDrag = null; r.classList.remove("dragging"); box.querySelectorAll(".drop-above,.drop-below").forEach((n) => n.classList.remove("drop-above", "drop-below")); });
+    r.addEventListener("dragover", (ev) => {
+      if (!layerDrag || layerDrag === e.id) return;
+      ev.preventDefault();
+      const above = ev.offsetY < r.offsetHeight / 2;
+      r.classList.toggle("drop-above", above); r.classList.toggle("drop-below", !above);
+    });
+    r.addEventListener("dragleave", () => r.classList.remove("drop-above", "drop-below"));
+    r.addEventListener("drop", (ev) => {
+      ev.preventDefault();
+      const above = ev.offsetY < r.offsetHeight / 2;
+      const moving = state.elements.find((q) => q.id === layerDrag); if (!moving || moving === e) return;
+      checkpoint();
+      state.elements = state.elements.filter((q) => q !== moving);
+      // the list runs top layer first, so "above" means later in the array
+      const at = state.elements.indexOf(e) + (above ? 1 : 0);
+      state.elements.splice(at, 0, moving);
+      changed(); buildLayers();
+    });
+    return r;
+  };
+  box.replaceChildren(...[
+    ...groups.map(({ s, items }) => el("div", { class: "lgroup" },
+      el("button", { class: "lhead" + (state.selScreen === s.i ? " sel" : ""), onclick: () => { selectScreen(s.i); buildLayers(); }, "data-tip": `Select ${s.name}` },
+        el("span", { class: "legend" }, s.name), el("span", { class: "num" }, String(items.length))),
+      items.length ? items.map(row) : el("p", { class: "hint lempty" }, `Empty. Select it, then add from the gallery.`))),
+    offDevice.length ? el("div", { class: "lgroup" },
+      el("div", { class: "lhead off" }, el("span", { class: "legend" }, `Not on the ${DEVICES[state.dialect].name}`), el("span", { class: "num" }, String(offDevice.length))),
+      offDevice.map((e) => el("div", { class: "layer is-off" },
+        el("span", { class: "ln" }, el("b", {}, MODULES[e.type].label), el("span", {}, layerName(e))),
+        el("button", { class: "btn sm plain", "data-tip": `Put it on this device, in ${scr[0].name}`, onclick: () => {
+          checkpoint(); const b = placeNew(state, state.dialect, e.w, e.h, 0); Object.assign(e, b, { off: false }); e.lay[state.dialect] = [b.x, b.y, b.w, b.h]; select(e.id); changed(); buildLayers();
+        } }, "Add")))) : null,
+  ].filter(Boolean));
+}
 
 // ---- blank layouts: the active device's layouts, empty
 function newLayout(layout, con) {
@@ -1523,6 +1734,7 @@ setInterval(updateEmpty, 500);
 function buildAll() {
   buildTemplates(); buildContent(); buildDialects(); buildBeats(); buildLibrary();
   updateMonitorLabels(); updatePlay(); positionSel(); buildInspector(); buildLanes(); syncAlpha(); buildDeviceRow(); updateHistory();
+  buildGridSizes(); drawGrid(); buildLayers();
   dirty = true; renderThumbs();
 }
 
@@ -1540,6 +1752,7 @@ if (saved && saved.templateId && !params.has("template")) {
 }
 setView(params.get("view") || store.get("hud-studio-view") || "simple");
 libTab(store.get("hud-studio-libtab") || "gallery");
+setGrid(!!store.get("hud-studio-grid")); setSnap(store.get("hud-studio-snap") ?? true);
 requestAnimationFrame(frame);
 Promise.all(FONT_LOADS.map((f) => document.fonts.load(f))).then(() => { dirty = true; renderThumbs(); });
 

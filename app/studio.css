@@ -437,3 +437,41 @@ kbd { font: var(--type-num); font-size: 10px; color: var(--text-lo); }
 .content .drops { margin: 0; grid-template-columns: 132px; align-content: start; }
 .row > .lbl[data-tip] { cursor: help; text-decoration: underline dotted var(--line-strong); text-underline-offset: 3px; }
 .btn.sm.plain { color: var(--text-mid); border-color: var(--line-strong); }
+
+/* grid, guides, measuring, live dimensions, layers */
+.gridcv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.guide { position: absolute; background: #ff3ea5; }
+.guide.v { width: 1px; margin-left: -0.5px; }
+.guide.h { height: 1px; margin-top: -0.5px; }
+.guide.screen { background: #3ad1ff; }
+#measure { position: absolute; inset: 0; pointer-events: none; }
+.mline { position: absolute; }
+.mline.h { border-top: 1px solid #ff5d55; height: 0 !important; }
+.mline.v { border-left: 1px solid #ff5d55; width: 0 !important; }
+.mline span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 1px 5px; border-radius: 2px; background: #ff5d55; color: #fff; font: 600 10px/14px var(--font-mono); white-space: nowrap; }
+.mtarget { position: absolute; outline: 1px solid #ff5d55; }
+.selection .dim { position: absolute; left: 50%; top: calc(100% + 6px); transform: translateX(-50%); white-space: nowrap; padding: 2px 6px; border-radius: 2px; background: var(--accent-soft); color: var(--accent-ink); font-size: 10px; line-height: 14px; }
+#layers { padding: 8px 0; }
+.lgroup { padding: 4px 0 8px; }
+.lgroup + .lgroup { border-top: var(--hair) solid var(--line); }
+.lhead { width: 100%; display: flex; align-items: center; justify-content: space-between; height: 28px; padding: 0 var(--s-5); border: 0; background: transparent; color: var(--text-lo); }
+.lhead:hover { background: var(--bg-raised); }
+.lhead.sel { background: var(--accent-wash); }
+.lhead .num { color: var(--text-lo); }
+.layer { display: flex; align-items: center; gap: 2px; height: 30px; padding: 0 var(--s-3) 0 var(--s-6); cursor: pointer; border-top: 1px solid transparent; border-bottom: 1px solid transparent; }
+.layer:hover { background: var(--bg-raised); }
+.layer.sel { background: var(--accent-wash); box-shadow: inset 2px 0 0 var(--accent-soft); }
+.layer .ln { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: baseline; overflow: hidden; white-space: nowrap; font: var(--type-label); color: var(--text-mid); }
+.layer .ln b { font-weight: 500; color: var(--text-hi); }
+.layer .ln span { overflow: hidden; text-overflow: ellipsis; color: var(--text-lo); font-size: 11px; }
+.layer .tbtn { width: 24px; height: 24px; opacity: 0; }
+.layer:hover .tbtn, .layer .tbtn.on, .layer .tbtn:focus-visible { opacity: 1; }
+.layer .tbtn.on { color: var(--accent-text); }
+.layer.is-hidden .ln, .layer.is-off .ln { opacity: .45; }
+.layer.is-locked .ln b::after { content: " · locked"; font-weight: 400; color: var(--text-lo); }
+.layer.drop-above { border-top-color: var(--accent-soft); }
+.layer.drop-below { border-bottom-color: var(--accent-soft); }
+.layer.dragging { opacity: .4; }
+.lempty { margin: 4px var(--s-6) 4px; font-size: 11px; }
+.lhead.off { cursor: default; }
+.lhead.off:hover { background: transparent; }
