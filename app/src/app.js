@@ -33,7 +33,7 @@ const KEY = "hud-studio-project-v2";
 const state = {
   templateId: "console", dialect: "mission", fields: {}, elements: [], images: {},
   data: { weather: null }, surface: {}, t: 0, playing: true, loop: true,
-  view: "simple", selected: null, snap: true, previewDialect: null, recording: null,
+  view: "simple", sel: [], snap: true, previewDialect: null, recording: null,
   epoch: Date.now(), weatherState: "idle",
 };
 const tpl = () => templateById(state.templateId);
@@ -52,7 +52,7 @@ function loadTemplate(id, { keep = false } = {}) {
     state.elements = instantiate(T);
   }
   state.loop = T.loop;
-  state.t = 0; state.playing = true; state.selected = null; state.epoch = Date.now();
+  state.t = 0; state.playing = true; state.sel = []; state.epoch = Date.now();
   if (T.data && T.data.includes("weather")) refreshWeather(true);
   buildAll();
   save();
@@ -175,7 +175,7 @@ function buildTemplates() {
     el("div", { class: "tgroup-head" }, gname),
     el("div", { class: "tgroup-list" }, TEMPLATES.filter((T) => T.group === gid).map((T) => el("button", {
       class: "recipe", "aria-pressed": String(T.id === state.templateId), title: T.blurb,
-      onclick: () => { if (T.id !== state.templateId) loadTemplate(T.id); },
+      onclick: () => { if (T.id !== state.templateId) { checkpoint(); loadTemplate(T.id); } },
     }, el("canvas", { width: 144, height: 81, "data-t": T.id }),
       el("span", { class: "rt" }, el("span", { class: "rn" }, T.name), el("span", { class: "ru" }, T.use))))))));
   const cur = box.querySelector('[aria-pressed="true"]');
@@ -193,7 +193,7 @@ function buildContent() {
   if (imgFields.length) kids.push(el("div", { style: "display:grid;gap:8px;align-content:start" }, imgFields.map(dropZone)));
   kids.push(el("div", { class: "fields" }, txtFields.map((f) => {
     const input = el(f.long ? "textarea" : "input", { value: state.fields[f.key] ?? "", "aria-label": f.label, spellcheck: "false", rows: f.long ? 3 : null,
-      oninput: (e) => { state.fields[f.key] = e.target.value; dirty = true; thumbsSoon(); save();
+      oninput: (e) => { checkpointSoft(); state.fields[f.key] = e.target.value; dirty = true; thumbsSoon(); save();
         if (f.data) refreshWeather(false);
         if (f.key === "minutes") state.epoch = Date.now(); } });
     if (f.long) input.value = state.fields[f.key] ?? "";
@@ -396,7 +396,34 @@ function buildLibrary() {
     mods.map((m) => el("button", { class: "mod", title: `Add ${m.label.toLowerCase()}`, onclick: () => addElement(m.type) }, el("span", {}, m.label), icon("i-plus"))))));
 }
 
+// ---- history: snapshots of the editable project, taken before each change
+const history = { past: [], future: [] };
+const snap = () => JSON.stringify({ templateId: state.templateId, fields: state.fields, elements: state.elements.map(({ __err, ...e }) => e) });
+function checkpoint() {
+  const s = snap();
+  if (history.past[history.past.length - 1] === s) return;
+  history.past.push(s);
+  if (history.past.length > 120) history.past.shift();
+  history.future.length = 0;
+}
+let coalesceUntil = 0;
+// Typing and nudging: one undo step per burst, not per keystroke.
+function checkpointSoft() { const now = performance.now(); if (now > coalesceUntil) checkpoint(); coalesceUntil = now + 900; }
+function restore(s) {
+  const o = JSON.parse(s);
+  const tplChanged = o.templateId !== state.templateId;
+  state.templateId = o.templateId; state.fields = o.fields; state.elements = o.elements;
+  state.sel = state.sel.filter((id) => state.elements.some((e) => e.id === id));
+  coalesceUntil = 0;
+  if (tplChanged) { state.loop = tpl().loop; buildAll(); } else { buildContent(); positionSel(); buildInspector(); buildLanes(); }
+  dirty = true; if (!state.playing) prerollTo = state.t;
+  save(); thumbsSoon();
+}
+function undo() { if (!history.past.length) { toast("Nothing to undo"); return; } history.future.push(snap()); restore(history.past.pop()); }
+function redo() { if (!history.future.length) { toast("Nothing to redo"); return; } history.past.push(snap()); restore(history.future.pop()); }
+
 function addElement(type) {
+  checkpoint();
   const m = MODULES[type];
   const e = { id: nextId(type.slice(0, 3)), type, x: Math.round((W - m.w) / 2 / 10) * 10, y: Math.round((H - m.h) / 2 / 10) * 10, w: m.w, h: m.h, at: 0, color: m.color, props: clone(m.props) };
   state.elements.push(e);
@@ -406,78 +433,216 @@ function addElement(type) {
 
 function changed() { dirty = true; save(); buildLanes(); thumbsSoon(); }
 
-const selEl = () => state.elements.find((e) => e.id === state.selected);
-function select(id) {
-  state.selected = id;
+// ---- selection: an ordered list of ids; the last one is the primary
+const selEl = () => { const id = state.sel[state.sel.length - 1]; return state.elements.find((e) => e.id === id); };
+const selEls = () => state.elements.filter((e) => state.sel.includes(e.id));
+function select(id, add = false) {
+  if (id == null) state.sel = [];
+  else if (add) state.sel = state.sel.includes(id) ? state.sel.filter((x) => x !== id) : [...state.sel, id];
+  else state.sel = [id];
   positionSel(); buildInspector(); buildLanes();
 }
+function selectMany(ids) { state.sel = ids; positionSel(); buildInspector(); buildLanes(); }
+const bbox = (els) => {
+  const x0 = Math.min(...els.map((e) => e.x)), y0 = Math.min(...els.map((e) => e.y));
+  const x1 = Math.max(...els.map((e) => e.x + e.w)), y1 = Math.max(...els.map((e) => e.y + e.h));
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+};
+const pct = (r) => ({ left: (r.x / W * 100) + "%", top: (r.y / H * 100) + "%", width: (r.w / W * 100) + "%", height: (r.h / H * 100) + "%" });
 
 function positionSel() {
-  const s = $("#sel"), e = selEl();
-  if (!e || state.view !== "advanced") { s.hidden = true; $("#selInfo").textContent = "Click an element to select it. Drag to move, corners to resize, Delete to remove."; return; }
+  const s = $("#sel"), els = selEls();
+  const ghosts = $("#selMulti");
+  if (!els.length || state.view !== "advanced") {
+    s.hidden = true; ghosts.replaceChildren();
+    $("#selInfo").textContent = "Click to select, Shift-click or drag a box for several. Drag to move, corners to resize (Shift keeps proportions).";
+    return;
+  }
   s.hidden = false;
-  Object.assign(s.style, { left: (e.x / W * 100) + "%", top: (e.y / H * 100) + "%", width: (e.w / W * 100) + "%", height: (e.h / H * 100) + "%" });
-  $("#selTag").textContent = MODULES[e.type].label;
-  $("#selInfo").textContent = `X ${Math.round(e.x)}  Y ${Math.round(e.y)}  W ${Math.round(e.w)}  H ${Math.round(e.h)}`;
+  const multi = els.length > 1;
+  s.classList.toggle("multi", multi);
+  const r = multi ? bbox(els) : els[0];
+  Object.assign(s.style, pct(r));
+  ghosts.replaceChildren(...(multi ? els.map((e) => { const d = el("div", { class: "ghost" }); Object.assign(d.style, pct(e)); return d; }) : []));
+  $("#selTag").textContent = multi ? `${els.length} elements` : MODULES[els[0].type].label;
+  $("#selInfo").textContent = `X ${Math.round(r.x)}  Y ${Math.round(r.y)}  W ${Math.round(r.w)}  H ${Math.round(r.h)}`;
 }
 
-// Pointer editing on the monitor
+// ---- smart snapping
+const MARGIN_X = 96, MARGIN_Y = 64;
+function snapTargets(exclude) {
+  const xs = [0, MARGIN_X, W / 2, W - MARGIN_X, W], ys = [0, MARGIN_Y, H / 2, H - MARGIN_Y, H];
+  for (const e of state.elements) {
+    if (exclude.includes(e.id)) continue;
+    xs.push(e.x, e.x + e.w / 2, e.x + e.w); ys.push(e.y, e.y + e.h / 2, e.y + e.h);
+  }
+  return { xs, ys };
+}
+// Find the best offset that brings one of `edges` onto a target line.
+function bestSnap(edges, targets, tol) {
+  let best = null;
+  for (const v of edges) for (const t of targets) {
+    const d = t - v;
+    if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, line: t };
+  }
+  return best;
+}
+const tolerance = () => 7 * W / overlay.getBoundingClientRect().width;
+function showGuides(gx, gy) {
+  const box = $("#guides");
+  const kids = [];
+  for (const x of gx) { const d = el("div", { class: "guide v" }); d.style.left = (x / W * 100) + "%"; kids.push(d); }
+  for (const y of gy) { const d = el("div", { class: "guide h" }); d.style.top = (y / H * 100) + "%"; kids.push(d); }
+  box.replaceChildren(...kids);
+}
+
+// ---- pointer editing on the monitor
 const overlay = $("#overlay");
 let drag = null;
 const toCanvas = (ev) => { const r = overlay.getBoundingClientRect(); return [(ev.clientX - r.left) / r.width * W, (ev.clientY - r.top) / r.height * H]; };
-const snapV = (v) => (state.snap ? Math.round(v / 10) * 10 : Math.round(v));
+const grid = (v) => (state.snap ? Math.round(v / 10) * 10 : Math.round(v));
+const hitTest = (x, y) => { for (let i = state.elements.length - 1; i >= 0; i--) { const q = state.elements[i]; if (x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h) return q; } return null; };
+
 overlay.addEventListener("pointerdown", (ev) => {
   const [x, y] = toCanvas(ev);
   const handle = ev.target.dataset && ev.target.dataset.h;
-  let e = selEl();
+  const add = ev.shiftKey || ev.ctrlKey || ev.metaKey;
   if (!handle) {
-    e = null;
-    for (let i = state.elements.length - 1; i >= 0; i--) {
-      const q = state.elements[i];
-      if (x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h) { e = q; break; }
+    const hit = hitTest(x, y);
+    if (!hit) {
+      // empty canvas: start a marquee
+      if (!add) select(null);
+      drag = { marquee: true, x0: x, y0: y, base: add ? [...state.sel] : [] };
+      try { overlay.setPointerCapture(ev.pointerId); } catch {}
+      return;
     }
-    if (!e) { select(null); return; }
-    if (e.id !== state.selected) select(e.id);
+    if (add) { select(hit.id, true); if (!state.sel.includes(hit.id)) return; }
+    else if (!state.sel.includes(hit.id)) select(hit.id);
   }
+  const els = selEls();
+  if (!els.length) return;
   try { overlay.setPointerCapture(ev.pointerId); } catch {}
-  drag = { handle, x0: x, y0: y, e: { x: e.x, y: e.y, w: e.w, h: e.h }, moved: false };
+  drag = { handle: handle && els.length === 1 ? handle : null, x0: x, y0: y, orig: els.map((e) => ({ e, x: e.x, y: e.y, w: e.w, h: e.h })), box: bbox(els), moved: false };
   overlay.classList.add("drag");
 });
+
 overlay.addEventListener("pointermove", (ev) => {
   if (!drag) return;
-  const e = selEl(); if (!e) return;
   const [x, y] = toCanvas(ev);
-  const dx = x - drag.x0, dy = y - drag.y0, o = drag.e;
-  if (!drag.moved && Math.hypot(dx, dy) < 3) return;
-  drag.moved = true;
-  if (!drag.handle) { e.x = snapV(o.x + dx); e.y = snapV(o.y + dy); }
-  else {
-    const h = drag.handle;
-    let { x: nx, y: ny, w: nw, h: nh } = o;
-    if (h.includes("e")) nw = Math.max(20, snapV(o.w + dx));
-    if (h.includes("s")) nh = Math.max(20, snapV(o.h + dy));
-    if (h.includes("w")) { nx = snapV(o.x + dx); nw = Math.max(20, o.x + o.w - nx); }
-    if (h.includes("n")) { ny = snapV(o.y + dy); nh = Math.max(20, o.y + o.h - ny); }
-    Object.assign(e, { x: nx, y: ny, w: nw, h: nh });
+  const dx = x - drag.x0, dy = y - drag.y0;
+  if (drag.marquee) {
+    const r = { x: Math.min(x, drag.x0), y: Math.min(y, drag.y0), w: Math.abs(dx), h: Math.abs(dy) };
+    const m = $("#marquee"); m.hidden = false; Object.assign(m.style, pct(r));
+    const hits = state.elements.filter((e) => e.x < r.x + r.w && e.x + e.w > r.x && e.y < r.y + r.h && e.y + e.h > r.y).map((e) => e.id);
+    state.sel = [...new Set([...drag.base, ...hits])];
+    positionSel();
+    return;
   }
+  if (!drag.moved && Math.hypot(dx, dy) < 3) return;
+  if (!drag.moved) { checkpoint(); drag.moved = true; }
+  const ids = drag.orig.map((o) => o.e.id);
+  const tol = tolerance();
+  const T = state.snap ? snapTargets(ids) : null;
+  const gx = [], gy = [];
+  if (!drag.handle) {
+    const b = drag.box;
+    let mx = dx, my = dy;
+    if (ev.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) my = 0; else mx = 0; }
+    if (T) {
+      const sx = bestSnap([b.x + mx, b.x + b.w / 2 + mx, b.x + b.w + mx], T.xs, tol);
+      const sy = bestSnap([b.y + my, b.y + b.h / 2 + my, b.y + b.h + my], T.ys, tol);
+      if (sx) { mx += sx.d; gx.push(sx.line); } else if (mx) mx = grid(b.x + mx) - b.x;
+      if (sy) { my += sy.d; gy.push(sy.line); } else if (my) my = grid(b.y + my) - b.y;
+    }
+    for (const o of drag.orig) { o.e.x = Math.round(o.x + mx); o.e.y = Math.round(o.y + my); }
+  } else {
+    const o = drag.orig[0], e = o.e, h = drag.handle;
+    let L = o.x, R = o.x + o.w, Tp = o.y, B = o.y + o.h;
+    if (h.includes("e")) R += dx; if (h.includes("w")) L += dx;
+    if (h.includes("s")) B += dy; if (h.includes("n")) Tp += dy;
+    if (ev.shiftKey) {
+      // keep proportions: follow the larger change
+      const ar = o.w / o.h;
+      let nw = R - L, nh = B - Tp;
+      if (Math.abs(nw - o.w) / o.w > Math.abs(nh - o.h) / o.h) nh = nw / ar; else nw = nh * ar;
+      if (h.includes("w")) L = R - nw; else R = L + nw;
+      if (h.includes("n")) Tp = B - nh; else B = Tp + nh;
+    } else if (T) {
+      const snapEdge = (v, arr, list) => { const s = bestSnap([v], arr, tol); if (s) { list.push(s.line); return s.line; } return grid(v); };
+      if (h.includes("e")) R = snapEdge(R, T.xs, gx); if (h.includes("w")) L = snapEdge(L, T.xs, gx);
+      if (h.includes("s")) B = snapEdge(B, T.ys, gy); if (h.includes("n")) Tp = snapEdge(Tp, T.ys, gy);
+    }
+    if (R - L < 20) { if (h.includes("w")) L = R - 20; else R = L + 20; }
+    if (B - Tp < 20) { if (h.includes("n")) Tp = B - 20; else B = Tp + 20; }
+    Object.assign(e, { x: Math.round(L), y: Math.round(Tp), w: Math.round(R - L), h: Math.round(B - Tp) });
+  }
+  showGuides(gx, gy);
   dirty = true; positionSel(); syncGeom();
 });
-const endDrag = () => { if (drag && drag.moved) changed(); drag = null; overlay.classList.remove("drag"); };
+const endDrag = () => {
+  if (drag && drag.marquee) { $("#marquee").hidden = true; selectMany(state.sel); }
+  else if (drag && drag.moved) changed();
+  drag = null; overlay.classList.remove("drag"); showGuides([], []);
+};
 overlay.addEventListener("pointerup", endDrag);
 overlay.addEventListener("pointercancel", endDrag);
 
 function removeSelected() {
-  const i = state.elements.findIndex((e) => e.id === state.selected);
-  if (i < 0) return;
-  const [gone] = state.elements.splice(i, 1);
-  state.selected = null; positionSel(); buildInspector(); changed();
-  toast(`${MODULES[gone.type].label} removed`);
+  const els = selEls(); if (!els.length) return;
+  checkpoint();
+  state.elements = state.elements.filter((e) => !state.sel.includes(e.id));
+  state.sel = []; positionSel(); buildInspector(); changed();
+  toast(els.length > 1 ? `${els.length} elements removed. Ctrl+Z brings them back.` : `${MODULES[els[0].type].label} removed. Ctrl+Z brings it back.`);
 }
 function duplicateSelected() {
-  const e = selEl(); if (!e) return;
-  const c = { ...clone(e), id: nextId(e.type.slice(0, 3)), x: e.x + 30, y: e.y + 30 };
-  delete c.seed; delete c.__err;
-  state.elements.push(c); select(c.id); changed();
+  const els = selEls(); if (!els.length) return;
+  checkpoint();
+  const copies = els.map((e) => { const c = { ...clone(e), id: nextId(e.type.slice(0, 3)), x: e.x + 30, y: e.y + 30 }; delete c.seed; delete c.__err; return c; });
+  state.elements.push(...copies); selectMany(copies.map((c) => c.id)); changed();
+}
+function nudge(dx, dy) {
+  checkpointSoft();
+  for (const e of selEls()) { e.x += dx; e.y += dy; }
+  dirty = true; positionSel(); syncGeom(); save();
+}
+
+// ---- align and distribute
+function align(kind) {
+  const els = selEls(); if (!els.length) return;
+  checkpoint();
+  const b = els.length > 1 ? bbox(els) : { x: 0, y: 0, w: W, h: H };
+  for (const e of els) {
+    if (kind === "left") e.x = b.x;
+    if (kind === "hcenter") e.x = Math.round(b.x + (b.w - e.w) / 2);
+    if (kind === "right") e.x = b.x + b.w - e.w;
+    if (kind === "top") e.y = b.y;
+    if (kind === "vcenter") e.y = Math.round(b.y + (b.h - e.h) / 2);
+    if (kind === "bottom") e.y = b.y + b.h - e.h;
+  }
+  positionSel(); syncGeom(); changed();
+}
+function distribute(axis) {
+  const els = selEls(); if (els.length < 3) return;
+  checkpoint();
+  const [p, s] = axis === "h" ? ["x", "w"] : ["y", "h"];
+  const sorted = [...els].sort((a, b) => a[p] - b[p]);
+  const first = sorted[0], last = sorted[sorted.length - 1];
+  const span = last[p] + last[s] - first[p];
+  const gap = (span - sorted.reduce((a, e) => a + e[s], 0)) / (sorted.length - 1);
+  let at = first[p];
+  for (const e of sorted) { e[p] = Math.round(at); at += e[s] + gap; }
+  positionSel(); changed();
+}
+const ALIGN_BTNS = [["left", "Align left edges", "i-al-l"], ["hcenter", "Align centers horizontally", "i-al-hc"], ["right", "Align right edges", "i-al-r"], ["top", "Align top edges", "i-al-t"], ["vcenter", "Align centers vertically", "i-al-vc"], ["bottom", "Align bottom edges", "i-al-b"]];
+function alignBar(multi) {
+  const n = selEls().length;
+  return el("div", { class: "sect" },
+    el("div", { class: "sect-head" }, el("span", { class: "legend" }, multi ? "Align" : "Align to screen")),
+    el("div", { class: "alignbar" },
+      ALIGN_BTNS.map(([k, lbl, ic]) => el("button", { class: "tbtn", title: multi ? lbl : lbl.replace("Align", "Align to screen:"), "aria-label": lbl, onclick: () => align(k) }, icon(ic))),
+      multi ? el("span", { class: "vsep" }) : null,
+      multi ? el("button", { class: "tbtn", title: "Distribute horizontally (3 or more)", "aria-label": "Distribute horizontally", disabled: n < 3, onclick: () => distribute("h") }, icon("i-dist-h")) : null,
+      multi ? el("button", { class: "tbtn", title: "Distribute vertically (3 or more)", "aria-label": "Distribute vertically", disabled: n < 3, onclick: () => distribute("v") }, icon("i-dist-v")) : null));
 }
 
 // Inspector
@@ -510,8 +675,27 @@ function fieldControl(spec, get, set) {
 function buildInspector() {
   if (state.view !== "advanced") return;
   const box = $("#inspector");
+  const els = selEls();
   const e = selEl();
   geomRefs = null;
+  if (els.length > 1) {
+    $("#inspTitle").textContent = `${els.length} elements`;
+    $("#inspId").textContent = "";
+    const D = DIALECTS[state.dialect];
+    box.replaceChildren(
+      alignBar(true),
+      el("div", { class: "sect" },
+        el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Look"), el("span", { class: "aside" }, D.name + " palette")),
+        el("div", { class: "row" }, el("span", { class: "lbl" }, "Color"), el("div", { class: "chips" }, D.swatches.map((k) => el("button", { class: "chip", title: k, "aria-label": k,
+          onclick: () => { checkpoint(); for (const q of els) q.color = k; changed(); } }, el("i", { style: `background:${D.palette[k]}` })))))),
+      el("div", { class: "sect" },
+        el("p", {}, "Drag to move them together. Shift-click to add or remove one."),
+        el("div", { class: "actions" },
+          el("button", { class: "btn", onclick: duplicateSelected }, icon("i-dup"), "Duplicate"),
+          el("button", { class: "btn danger", onclick: removeSelected }, icon("i-trash"), "Delete"))),
+    );
+    return;
+  }
   if (!e) {
     $("#inspTitle").textContent = "Screen";
     $("#inspId").textContent = tpl().name;
@@ -534,7 +718,10 @@ function buildInspector() {
       el("div", { class: "sect" },
         el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Template")),
         el("p", {}, `${state.elements.length} elements. Text in {braces} pulls from the content fields in the Simple view.`),
-        el("button", { class: "btn", onclick: () => { loadTemplate(state.templateId, { keep: false }); toast("Template restored"); } }, icon("i-reset"), "Restore template layout")),
+        el("button", { class: "btn", onclick: () => { checkpoint(); loadTemplate(state.templateId, { keep: false }); toast("Template restored. Ctrl+Z undoes it."); } }, icon("i-reset"), "Restore template layout")),
+      el("div", { class: "sect" },
+        el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Shortcuts")),
+        el("p", { class: "keys" }, "Ctrl+Z undo · Shift+Ctrl+Z redo · Arrows nudge (Shift 10) · Shift-drag resize keeps proportions · Ctrl+A all · Ctrl+D duplicate · Delete removes")),
     );
     return;
   }
@@ -545,7 +732,7 @@ function buildInspector() {
   const geom = {};
   const gField = (k) => {
     const inp = el("input", { class: "num", type: "number", value: Math.round(e[k]), step: 10, "aria-label": k.toUpperCase(),
-      oninput: (ev) => { const v = parseFloat(ev.target.value); if (!isNaN(v)) { e[k] = k === "w" || k === "h" ? Math.max(20, v) : v; dirty = true; positionSel(); save(); } },
+      oninput: (ev) => { const v = parseFloat(ev.target.value); if (!isNaN(v)) { checkpointSoft(); e[k] = k === "w" || k === "h" ? Math.max(20, v) : v; dirty = true; positionSel(); save(); } },
       onchange: () => changed() });
     geom[k] = inp;
     return el("div", { class: "field" }, el("span", { class: "unit" }, k.toUpperCase()), inp);
@@ -554,18 +741,19 @@ function buildInspector() {
     el("div", { class: "sect" },
       el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Content")),
       m.fields.map((f) => el("div", { class: "row" + (f.kind === "textarea" ? " top" : "") }, el("span", { class: "lbl" }, f.label),
-        fieldControl(f, () => e.props[f.key], (v) => { e.props[f.key] = v; dirty = true; if (!state.playing) prerollTo = state.t; save(); thumbsSoon(); }))),
+        fieldControl(f, () => e.props[f.key], (v) => { checkpointSoft(); e.props[f.key] = v; dirty = true; if (!state.playing) prerollTo = state.t; save(); thumbsSoon(); }))),
       el("p", { class: "hint", style: "margin:8px 0 0" }, "{name} style text pulls from the content fields.")),
     el("div", { class: "sect" },
       el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Look"), el("span", { class: "aside" }, D.name + " palette")),
       el("div", { class: "row" }, el("span", { class: "lbl" }, "Color"), el("div", { class: "chips" }, D.swatches.map((k) => el("button", { class: "chip", title: k, "aria-label": k, "aria-pressed": String(e.color === k),
-        onclick: (ev) => { e.color = k; ev.currentTarget.parentNode.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === ev.currentTarget))); changed(); } }, el("i", { style: `background:${D.palette[k]}` })))))),
+        onclick: (ev) => { checkpoint(); e.color = k; ev.currentTarget.parentNode.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === ev.currentTarget))); changed(); } }, el("i", { style: `background:${D.palette[k]}` })))))),
     el("div", { class: "sect" },
       el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Position")),
       el("div", { class: "quad" }, gField("x"), gField("y"), gField("w"), gField("h")),
       el("div", { class: "row", style: "margin-top:8px" }, el("span", { class: "lbl" }, "Builds at"),
         el("div", { class: "field" }, el("input", { class: "num", type: "number", value: e.at, step: 0.1, min: 0, "aria-label": "Build time in seconds",
-          oninput: (ev) => { const v = parseFloat(ev.target.value); if (!isNaN(v)) { e.at = Math.max(0, v); changed(); } } }), el("span", { class: "unit" }, "s")))),
+          oninput: (ev) => { const v = parseFloat(ev.target.value); if (!isNaN(v)) { checkpointSoft(); e.at = Math.max(0, v); changed(); } } }), el("span", { class: "unit" }, "s")))),
+    alignBar(false),
     el("div", { class: "sect" },
       el("div", { class: "actions" },
         el("button", { class: "btn", onclick: duplicateSelected }, icon("i-dup"), "Duplicate"),
@@ -577,7 +765,7 @@ function buildInspector() {
 function buildLanes() {
   if (state.view !== "advanced") return;
   const T = tpl();
-  $("#lanes").replaceChildren(...state.elements.map((e) => el("div", { class: "lane-row" + (e.id === state.selected ? " sel" : ""), onclick: () => select(e.id) },
+  $("#lanes").replaceChildren(...state.elements.map((e) => el("div", { class: "lane-row" + (state.sel.includes(e.id) ? " sel" : ""), onclick: (ev) => select(e.id, ev.shiftKey || ev.ctrlKey || ev.metaKey) },
     el("div", { class: "ln" }, MODULES[e.type].label, el("span", { class: "num" }, e.at.toFixed(1) + " s")),
     el("div", { class: "lt" }, el("i", { style: `left:${clamp(e.at / T.duration) * 100}%;right:0` })),
     el("div"))), el("span", { class: "ph" }));
@@ -607,19 +795,21 @@ $("#snapBtn").addEventListener("click", (e) => { state.snap = !state.snap; e.cur
 addEventListener("keydown", (e) => {
   const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
   if (typing) return;
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
   if (e.code === "Space") { e.preventDefault(); togglePlay(); }
   if (state.view !== "advanced") return;
-  const s = selEl();
-  if ((e.key === "Delete" || e.key === "Backspace") && s) { e.preventDefault(); removeSelected(); }
+  const has = state.sel.length > 0;
+  if (mod && e.key.toLowerCase() === "a") { e.preventDefault(); selectMany(state.elements.map((q) => q.id)); return; }
+  if ((e.key === "Delete" || e.key === "Backspace") && has) { e.preventDefault(); removeSelected(); }
   if (e.key === "Escape") select(null);
-  if (s && e.key.startsWith("Arrow")) {
+  if (has && e.key.startsWith("Arrow")) {
     e.preventDefault();
     const st = e.shiftKey ? 10 : 1;
-    if (e.key === "ArrowLeft") s.x -= st; if (e.key === "ArrowRight") s.x += st;
-    if (e.key === "ArrowUp") s.y -= st; if (e.key === "ArrowDown") s.y += st;
-    dirty = true; positionSel(); syncGeom(); save();
+    nudge(e.key === "ArrowLeft" ? -st : e.key === "ArrowRight" ? st : 0, e.key === "ArrowUp" ? -st : e.key === "ArrowDown" ? st : 0);
   }
-  if (s && (e.ctrlKey || e.metaKey) && e.key === "d") { e.preventDefault(); duplicateSelected(); }
+  if (has && mod && e.key.toLowerCase() === "d") { e.preventDefault(); duplicateSelected(); }
 });
 
 // -------------------------------------------------------------- startup
@@ -655,4 +845,4 @@ function inspect(z, ox = 0.5, oy = 0.5) {
   screen.style.transform = `scale(${z})`;
   dirty = true;
 }
-window.__hud = { inspect, state, seek, setDialect, loadTemplate, setView, get ready() { return post.ready; }, select, drawFrame };
+window.__hud = { inspect, state, seek, setDialect, loadTemplate, setView, get ready() { return post.ready; }, select, selectMany, undo, redo, align, distribute, drawFrame };

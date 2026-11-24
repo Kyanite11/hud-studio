@@ -85,6 +85,16 @@ button { cursor: pointer; }
 
 .overlay { position: absolute; inset: 0; cursor: default; touch-action: none; }
 .overlay.drag { cursor: grabbing; }
+#guides, #selMulti { position: absolute; inset: 0; pointer-events: none; }
+.guide { position: absolute; background: #ff3ea5; }
+.guide.v { top: 0; bottom: 0; width: 1px; margin-left: -0.5px; }
+.guide.h { left: 0; right: 0; height: 1px; margin-top: -0.5px; }
+.ghost { position: absolute; outline: 1px dashed var(--accent); outline-offset: 0; }
+.marquee { position: absolute; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); pointer-events: none; }
+.selection.multi i { display: none; }
+.alignbar { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
+.alignbar .vsep { width: 1px; height: 18px; background: var(--line); margin: 0 6px; }
+.keys { font: var(--type-label); color: var(--text-lo); line-height: 1.6; }
 .selection { position: absolute; outline: var(--hair) solid var(--accent); pointer-events: none; }
 .selection i { position: absolute; width: 9px; height: 9px; background: var(--bg-well); border: var(--hair) solid var(--accent); pointer-events: auto; }
 .selection i[data-h="nw"] { left: -5px; top: -5px; cursor: nwse-resize; } .selection i[data-h="ne"] { right: -5px; top: -5px; cursor: nesw-resize; }

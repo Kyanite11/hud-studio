@@ -23,6 +23,14 @@
     <symbol id="i-dup" viewBox="0 0 16 16"><path d="M5.5 5.5h8v8h-8z"/><path d="M10.5 5.5v-3h-8v8h3"/></symbol>
     <symbol id="i-reset" viewBox="0 0 16 16"><path d="M3 8a5 5 0 1 0 1.5-3.5M3 2.5v3h3"/></symbol>
     <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-al-l" viewBox="0 0 16 16"><path d="M2.5 2v12M5 4.5h8v2.5H5zM5 9h5v2.5H5z"/></symbol>
+    <symbol id="i-al-hc" viewBox="0 0 16 16"><path d="M8 2v12M3.5 4.5h9v2.5h-9zM5 9h6v2.5H5z"/></symbol>
+    <symbol id="i-al-r" viewBox="0 0 16 16"><path d="M13.5 2v12M3 4.5h8v2.5H3zM6 9h5v2.5H6z"/></symbol>
+    <symbol id="i-al-t" viewBox="0 0 16 16"><path d="M2 2.5h12M4.5 5v8h2.5V5zM9 5v5h2.5V5z"/></symbol>
+    <symbol id="i-al-vc" viewBox="0 0 16 16"><path d="M2 8h12M4.5 3.5v9h2.5v-9zM9 5v6h2.5V5z"/></symbol>
+    <symbol id="i-al-b" viewBox="0 0 16 16"><path d="M2 13.5h12M4.5 3v8h2.5V3zM9 6v5h2.5V6z"/></symbol>
+    <symbol id="i-dist-h" viewBox="0 0 16 16"><path d="M2.5 2v12M13.5 2v12M6.5 5h3v6h-3z"/></symbol>
+    <symbol id="i-dist-v" viewBox="0 0 16 16"><path d="M2 2.5h12M2 13.5h12M5 6.5h6v3H5z"/></symbol>
   </defs>
 </svg>
 
@@ -60,13 +68,14 @@
           <canvas class="src" id="src" width="1920" height="1080" aria-label="Rendered screen"></canvas>
         </div>
         <div class="overlay adv-only" id="overlay" aria-hidden="true">
+          <div id="guides"></div><div id="selMulti"></div><div class="marquee" id="marquee" hidden></div>
           <div class="selection" id="sel" hidden><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i><span class="tag" id="selTag"></span></div>
         </div>
       </div>
     </div>
     <div class="mon-bar mon-foot">
       <div class="adv-only foot-tools">
-        <button class="tbtn on" id="snapBtn" title="Snap to a 10 px grid" aria-label="Snap to grid" aria-pressed="true"><svg class="icon"><use href="#i-snap"/></svg></button>
+        <button class="tbtn on" id="snapBtn" title="Smart snapping: edges, centers, margins, then a 10 px grid" aria-label="Snapping" aria-pressed="true"><svg class="icon"><use href="#i-snap"/></svg></button>
         <span class="num" id="selInfo">Click an element to select it. Drag to move, corners to resize, Delete to remove.</span>
       </div>
     </div>
