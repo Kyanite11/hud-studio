@@ -38,7 +38,7 @@ Each dialect defines:
 
 Later: **Tactical** (vector wireframe holo, cyan/red; refs: Star Wars targeting computers) and **Bunker** (friendly retro phosphor diagrams).
 
-## Modules (v1: ~12)
+## Modules (v1: ~15)
 
 Grouped by job:
 
@@ -46,8 +46,9 @@ Grouped by job:
 - **Scanners**: lock-on brackets (target a dropped-in image), scan line sweep
 - **Readouts**: label + value readout, bar gauge, ring dial
 - **Data**: waveform, bar spectrum, line graph
-- **Navigation**: radar sweep
-- **Text**: terminal text (typewriter, user text)
+- **Navigation**: radar sweep, map grid (for Location lock)
+- **Text**: terminal text (typewriter, user text), name plate (for Lower third)
+- **Timing**: countdown (for Stream starting soon)
 - **Ambient**: background grid, data noise stream
 
 Every module:
@@ -57,38 +58,66 @@ Every module:
 - has three motion states: **in**, **loop**, **out**
 - can be dragged, resized and snapped to a grid; supports a small set of in-dialect overrides (color from the dialect palette only, weight, size)
 
-## Screens (starting points)
+## Screens (recipes named by use)
 
-Users never start blank. Each screen is a finished-looking composition of modules plus a beat sequence:
+Users never start blank. A screen is a recipe: a finished-looking composition of modules plus a beat sequence, named by what the user wants to make, not by how it looks. Each recipe asks only for the fields it needs.
 
-1. **Scan**: drop a photo; brackets lock on, readouts tick, "match found"
-2. **Transmission**: user message types out with signal meter and static
-3. **Boot**: user's name or logo boots up like an old system (works as a video intro)
-4. **Status**: gauges and readouts driven by numbers or audio
+| Recipe | Asks for | What happens |
+|---|---|---|
+| **Scan a subject** | photo, name, detail line, match % | brackets lock on the photo, readouts tick, "match found" |
+| **Location lock** | place name, target name, coordinates (optional) | radar sweeps, map grid zooms, target name locks |
+| **Data readout** | number, label, unit | one big stat counts up and settles, supporting bars fill |
+| **Boot intro** | channel name, tagline (optional), logo (optional) | the name boots up like an old system; works as a video intro |
+| **Lower third** | name, title | name and title slide in as a framed plate; transparent overlay by default |
+| **Stream starting soon** | stream title, minutes until start | countdown with ambient data and a status line |
+| **Incoming message** | sender, message | signal acquires, message types out with a signal meter and static |
+
+The old working names map as: Scan → Scan a subject, Transmission → Incoming message, Boot → Boot intro, Status → Data readout.
 
 ## Beats (simple choreography, not keyframes)
 
-Each screen has 3–6 named beats (e.g. boot → search → lock on → match → hold). Each module is assigned to beats: when it enters, loops, exits. Users reorder beats, change their duration and assign modules. The final beat can loop seamlessly. No keyframe timeline in v1.
+Each screen has 3–6 named beats (e.g. boot → search → lock on → match → hold). Each module is assigned to beats: when it enters, loops, exits. The final beat can loop seamlessly. No keyframe timeline in v1.
+
+- **Simple view** shows beats only as a play bar: play/pause, timecode, and the beat names laid out by duration with a playhead. Clicking a beat name jumps there.
+- **Advanced view** adds the editing: reorder beats, change durations, and per-module lanes showing in / loop / out.
 
 ## Interface
 
-- Left: module library (grouped by job) and screen starting points
-- Center: canvas at output size, playing live
-- Right: settings for the selected module, then dialect settings
-- Bottom: beat strip and dialect switcher (plus "fork dialect")
-- Every change shows live. Hovering a dialect previews it on the canvas.
+Two views of the same project. The default is simple and result-first; the full editor is one toggle away. Goal: a first exported clip in under 2 minutes.
+
+### Simple view (default): a console
+
+- **Monitor** on top: large, the canvas at output size, playing live. Nothing else competes with it.
+- **Play bar** under the monitor: play, timecode, beat names as a strip, loop.
+- **Control deck** below, spacious, three numbered sections read left to right:
+  1. **Pick a screen**: the recipe list with small previews.
+  2. **Your content**: a photo drop (where the recipe uses one) plus that recipe's own text fields. Nothing else.
+  3. **Dialect and export**: the dialect cards (hover previews on the monitor), output size, and one Export button.
+- Fewer, larger controls. It must not read as a generic three-panel editor.
+
+### Advanced view (toggle)
+
+- Left: module library (grouped by job)
+- Center: the monitor, with rulers, selection, snapping
+- Right: settings for the selected module (content, data source, in-dialect look, motion, position), then dialect surface settings and "fork dialect"
+- Bottom: the play bar plus per-module beat lanes
+
+Every change shows live in both views. Hovering a dialect previews it on the canvas.
 
 ### The app's own design system
 
 The studio itself must be as art-directed as its output. Direction: **a precision instrument console**. Think high-end audio hardware or lab equipment, not a generic SaaS dashboard.
 
-- Restrained, neutral chrome so the canvas stays the star. Tight monospace and grotesk type pairing, hairline rules, small caps labels, numeric readouts for every value.
+- Restrained chrome so the canvas stays the star. Tight monospace and grotesk type pairing, hairline rules, small caps legends, numeric readouts for every value.
 - **Flat, graphic, not skeuomorphic.** No fake shadows, textures or 3D bevels. Hardware-inspired in layout and behavior (think Teenage Engineering), not in rendering.
 - Controls feel precise in use: knobs and sliders that step and snap, segmented switches, crisp state changes. Subtle, optional UI sounds.
-- **The chrome takes one accent color from the active dialect** (Cathode → phosphor green, Siren → alert red), so switching dialect subtly re-tints the whole studio. This is a signature detail.
-- Color modes: dark (default) and a light **"Putty"** mode: warm cream and beige like 70s–80s computer cases and terminals, with charcoal type.
+- Generous breathing room everywhere, especially in the simple view.
+- **Studio color is independent of the dialect.** The chrome has its own fixed accent. Switching dialect changes only the canvas.
+- Color modes: dark (graphite) and light (**cool instrument gray**, like lab equipment). The beige "Putty" mode is dropped.
+- Three chrome directions are under review (see `design/studio-mockup.html`, compare view): **A** signal orange on cool gray, **B** ultramarine on warm off-white, **C** vermilion on graphite. The chosen one becomes the token set.
+- The studio opens on the **Mission** dialect by default.
 - Motion in the chrome is quick and precise; nothing bouncy.
-- Before slice 1 code, propose this design system as tokens (color, type, spacing, radius, motion) plus one static mockup of the full studio layout. Get approval, then build on it.
+- Before slice 1 code: design system as tokens (color, type, spacing, radius, motion) plus static mockups of both views. Get approval, then build on it.
 
 ## Export
 
@@ -109,17 +138,18 @@ The studio itself must be as art-directed as its output. Direction: **a precisio
 
 ## Build slices (one at a time, commit after each)
 
-1. **Foundation**: app shell, canvas at 16:9, dialect system, 3 modules (corner brackets, readout, waveform), 2 dialects (Cathode, Mission), live dialect switch, post-processing pass. Prove the switch looks great before anything else.
-2. **Beats**: clock, in/loop/out states, beat strip, seamless loop.
-3. **Editing**: select, drag, resize, snap; module settings panel; in-dialect overrides.
-4. **Content and screens**: image drop for Scan, user text for Transmission and Boot; the 4 starting screens.
-5. **More modules**: fill out the v1 set of ~12; add Siren dialect.
+1. **Foundation**: simple-view console shell (monitor, play bar, deck), canvas at 16:9, dialect system, 3 modules (corner brackets, readout, waveform), 2 dialects (Mission default, Cathode), live dialect switch, post-processing pass. Prove the switch looks great before anything else.
+2. **Beats**: clock, in/loop/out states, play bar with beat names, seamless loop.
+3. **Editing**: Advanced view toggle; select, drag, resize, snap; module settings panel; in-dialect overrides; per-module beat lanes.
+4. **Content and screens**: the recipe system (each recipe declares its fields), photo drop, the 7 v1 recipes.
+5. **More modules**: fill out the v1 set of ~15; add Siren dialect.
 6. **Export**: MP4, WebM alpha, PNG sequence.
-7. **Polish**: fork dialect, audio-reactive data source, onboarding, performance, capture clips for the case study.
+7. **Polish**: fork dialect, audio-reactive data source, onboarding, performance.
+8. **Demo mode**: a scripted demo that drives the real UI by itself for the portfolio case study. A visible synthetic cursor moves on smooth eased paths, with timed pauses, through the simple flow (pick a screen, drop a photo, type a name, play) and then a dialect switch. Scripts are plain data (steps with targets, timing and easing). A headless browser (Playwright) runs a script and records it automatically to video at fixed resolution and frame rate, so case-study clips can be re-shot after any design change.
 
 ## Definition of done for v1
 
-- 3 dialects, ~12 modules, 4 screens, beats, editing, all exports working in current Chrome
+- 3 dialects, ~15 modules, 7 screen recipes, beats, simple and Advanced views, all exports working in current Chrome
 - Switching dialect on any screen looks intentional and finished, never broken
 - A first-time user makes and exports a clip in under 2 minutes
 - Runs smoothly at 60fps at 1080p on a recent laptop

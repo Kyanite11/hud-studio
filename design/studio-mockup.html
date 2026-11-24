@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark" data-dialect="cathode">
+<html lang="en" data-surface="gray" data-accent="orange" data-dialect="mission" data-view="simple">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,185 +9,156 @@
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&family=VT323&family=Jost:wght@400;500&family=Anton&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
 <style>
-/* ---------- Dialect canvas variables (mockup stand-in for dialect data) ---------- */
-[data-dialect="cathode"] {
-  --dialect-accent: #4bff7a;
-  --d-bg: #031207; --d-signal: #4bff7a; --d-hot: #d2ffdc; --d-dim: #2f9150; --d-alert: #ffb000;
-  --d-font: "VT323", monospace; --d-scale: 1; --d-track: 0;
-  --d-filter: url(#phosphor); --d-scan: .38; --d-curve: 22px; --d-vignette: .6; --d-noise: .09;
-  --d-stroke: 4px; --d-grid: .22;
-}
+/* =====================================================================
+   Dialects (canvas only). Stand-in values; real dialects become data files.
+   ===================================================================== */
 [data-dialect="mission"] {
-  --dialect-accent: #4c8dff;
-  --d-bg: #0b0e14; --d-signal: #e9eef5; --d-hot: #ffffff; --d-dim: #3a4558; --d-alert: #4c8dff;
-  --d-font: "Jost", sans-serif; --d-scale: .78; --d-track: .04em;
-  --d-filter: none; --d-scan: 0; --d-curve: 0px; --d-vignette: 0; --d-noise: 0;
-  --d-stroke: 2px; --d-grid: .14;
+  --d-bg: #0a0d13; --d-signal: #e8edf4; --d-hot: #ffffff;
+  --d-dim: #56627a; --d-alert: #4c8dff; --d-block: #4c8dff; --d-block-ink: #ffffff;
+  --d-font: "Jost", sans-serif; --d-scale: .78; --d-track: .05em;
+  --d-filter: none; --d-scan: 0; --d-curve: 0px; --d-vignette: 0;
+  --d-stroke: 2px; --d-grid: .1;
+}
+[data-dialect="cathode"] {
+  --d-bg: #031207; --d-signal: #4bff7a; --d-hot: #d2ffdc; --d-dim: #2f9150; --d-alert: #ffb000;
+  --d-block: #4bff7a; --d-block-ink: #031207;
+  --d-font: "VT323", monospace; --d-scale: 1; --d-track: 0;
+  --d-filter: url(#phosphor); --d-scan: .38; --d-curve: 22px; --d-vignette: .6;
+  --d-stroke: 4px; --d-grid: .2;
 }
 [data-dialect="siren"] {
-  --dialect-accent: #ff3b1f;
-  --d-bg: #0c0302; --d-signal: #ff4a22; --d-hot: #ffb36b; --d-dim: #6a1c10; --d-alert: #ffd400;
+  --d-bg: #0c0302; --d-signal: #ff4a22; --d-hot: #ffb36b; --d-dim: #8a2a16; --d-alert: #ffd400;
+  --d-block: #ff4a22; --d-block-ink: #0c0302;
   --d-font: "Anton", sans-serif; --d-scale: .86; --d-track: .02em;
-  --d-filter: url(#bloomSoft); --d-scan: .12; --d-curve: 0px; --d-vignette: .35; --d-noise: .05;
-  --d-stroke: 6px; --d-grid: .18;
+  --d-filter: url(#bloomSoft); --d-scan: .12; --d-curve: 0px; --d-vignette: .35;
+  --d-stroke: 6px; --d-grid: .16;
 }
 
-/* ---------- Base ---------- */
+/* =====================================================================
+   Base
+   ===================================================================== */
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
-html { transition: --dialect-accent var(--dur-retint) var(--ease-precise); }
 body {
-  background: var(--bg-app);
-  color: var(--text-hi);
-  font: var(--type-body);
-  font-variation-settings: "wdth" 100;
-  -webkit-font-smoothing: antialiased;
+  background: var(--bg-app); color: var(--text-hi);
+  font: var(--type-body); -webkit-font-smoothing: antialiased;
+  --review-h: 30px;
 }
+body.embed, body.clean { --review-h: 0px; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
-:focus-visible { outline: var(--focus-w) solid var(--accent); outline-offset: 1px; }
-.num { font: var(--type-num); font-variation-settings: "wdth" 87.5; font-variant-numeric: tabular-nums; letter-spacing: 0; }
-.legend {
-  font: var(--type-legend); font-variation-settings: "wdth" 118;
-  letter-spacing: var(--type-legend-track); text-transform: uppercase; color: var(--text-lo);
-}
+:focus-visible { outline: var(--focus-w) solid var(--accent); outline-offset: 2px; }
+.num { font: var(--type-num); font-variation-settings: "wdth" 87.5; font-variant-numeric: tabular-nums; }
+.legend { font: var(--type-legend); font-variation-settings: "wdth" 118; letter-spacing: var(--type-legend-track); text-transform: uppercase; color: var(--text-lo); }
 .icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: square; }
-.led { width: 5px; height: 5px; border-radius: var(--r-round); background: var(--text-faint); flex: none; }
+.led { width: 6px; height: 6px; border-radius: var(--r-round); background: var(--text-faint); flex: none; }
 .led.on { background: var(--accent); }
-
-/* ---------- Studio grid ---------- */
-.studio {
-  display: grid; height: 100vh; min-height: 760px;
-  grid-template-columns: var(--lib-w) minmax(0, 1fr) var(--insp-w);
-  grid-template-rows: var(--bar-h) minmax(0, 1fr) var(--deck-h);
-  grid-template-areas: "top top top" "lib stage insp" "beats beats dial";
-  gap: var(--hair);
-}
-.studio > * { background: var(--bg-panel); min-width: 0; min-height: 0; }
-
-/* ---------- Top bar ---------- */
-.topbar { white-space: nowrap;
-  grid-area: top; display: flex; align-items: center; gap: var(--s-5);
-  padding: 0 var(--s-4) 0 var(--s-5);
-}
-.brand { display: flex; align-items: center; gap: var(--s-3); width: calc(var(--lib-w) - var(--s-5) * 2); }
-.brand-mark { width: 14px; height: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
-.brand-mark i { background: var(--text-hi); }
-.brand-mark i:nth-child(4) { background: var(--accent); }
-.brand-name { font: 700 13px/1 var(--font-sans); font-variation-settings: "wdth" 125; letter-spacing: .06em; text-transform: uppercase; }
-.project { white-space: nowrap; display: flex; align-items: baseline; gap: var(--s-3); }
-.project-name { font: var(--type-label); color: var(--text-hi); }
-.project-state { color: var(--text-lo); }
 .spacer { flex: 1; }
-.transport { display: flex; align-items: center; gap: var(--s-2); }
-.tbtn {
-  width: 28px; height: 28px; display: grid; place-items: center;
-  background: transparent; border: var(--hair) solid transparent; border-radius: var(--r-1); color: var(--text-mid);
-  transition: background var(--dur-quick) var(--ease-precise), color var(--dur-quick) var(--ease-precise);
-}
-.tbtn:hover { background: var(--bg-raised); color: var(--text-hi); }
-.tbtn.play { border-color: var(--line-strong); color: var(--text-hi); }
-.tbtn.on { color: var(--accent); }
-.timecode { white-space: nowrap; display: flex; align-items: baseline; gap: var(--s-2); padding: 0 var(--s-3) 0 var(--s-4); }
-.timecode .now { font: var(--type-num-lg); font-variation-settings: "wdth" 75; font-variant-numeric: tabular-nums; color: var(--text-hi); }
-.timecode .total { color: var(--text-lo); }
-.timecode .beat { color: var(--accent); margin-left: var(--s-3); }
+.vsep { width: var(--hair); height: 24px; background: var(--line); flex: none; }
 
-.seg { display: inline-flex; height: var(--ctl-h); border: var(--hair) solid var(--line-strong); border-radius: var(--r-1); overflow: hidden; }
-.seg button {
-  position: relative; border: 0; background: transparent; padding: 0 var(--s-3); min-width: 32px;
-  color: var(--text-mid); font: var(--type-label); font-size: 11px;
-  transition: background var(--dur-flip) linear, color var(--dur-flip) linear;
-}
+/* Segmented switch */
+.seg { display: inline-flex; height: var(--ctl-h); border: var(--hair) solid var(--line-strong); border-radius: var(--r-1); overflow: hidden; background: var(--bg-raised); }
+.seg button { position: relative; border: 0; background: transparent; padding: 0 var(--s-4); color: var(--text-mid); font: var(--type-label); transition: background var(--dur-flip) linear, color var(--dur-flip) linear; }
 .seg button + button { border-left: var(--hair) solid var(--line-strong); }
 .seg button:hover { color: var(--text-hi); }
 .seg button[aria-pressed="true"] { background: var(--bg-active); color: var(--text-hi); }
-.seg button[aria-pressed="true"]::after {
-  content: ""; position: absolute; left: 6px; right: 6px; bottom: 0; height: 2px; background: var(--accent);
-}
-.seg.num-seg button { font: var(--type-num); font-variation-settings: "wdth" 87.5; }
+.seg button[aria-pressed="true"]::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; background: var(--accent); }
+.seg.lg { height: var(--ctl-h-lg); border-radius: var(--r-2); }
+.seg.lg button { font: var(--type-field); font-size: 14px; padding: 0 var(--s-5); }
 .seg.full { display: flex; width: 100%; }
-.seg.full button { flex: 1; }
+.seg.full button { flex: 1; padding: 0; }
+.seg.mono button { font: var(--type-num); font-variation-settings: "wdth" 87.5; }
+.seg.lg.mono button { font-size: 12px; }
 
-.btn {
-  height: 28px; padding: 0 var(--s-4); border-radius: var(--r-2); border: var(--hair) solid var(--line-strong);
-  background: transparent; color: var(--text-hi); font: var(--type-label); display: inline-flex; align-items: center; gap: var(--s-3);
-  transition: background var(--dur-quick) var(--ease-precise);
+.tbtn { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: var(--r-2); background: transparent; color: var(--text-mid); transition: background var(--dur-quick) var(--ease-precise), color var(--dur-quick) var(--ease-precise); }
+.tbtn:hover { background: var(--bg-raised); color: var(--text-hi); }
+.tbtn.on { color: var(--accent-text); }
+
+/* =====================================================================
+   Review strip (mockup only, not part of the product)
+   ===================================================================== */
+.review { position: relative; z-index: 5; height: var(--review-h); display: flex; align-items: center; gap: 14px; padding: 0 14px;
+  background: #000; color: #9a9a9a; font: 500 11px/1 system-ui, sans-serif; }
+.review b { color: #fff; font-weight: 600; }
+.review button { background: none; border: 1px solid #333; color: #bbb; border-radius: 3px; height: 20px; padding: 0 8px; font: inherit; }
+.review button[aria-pressed="true"] { background: #fff; color: #000; border-color: #fff; }
+.review .grp { display: flex; align-items: center; gap: 4px; }
+.embed .review, .clean .review { display: none; }
+
+/* =====================================================================
+   Studio grid: one grid, two views
+   ===================================================================== */
+.studio { display: grid; gap: var(--hair); height: calc(100vh - var(--review-h)); min-height: 640px; background: var(--bg-app); }
+.studio > * { background: var(--bg-panel); min-width: 0; min-height: 0; }
+
+[data-view="simple"] .studio {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: var(--bar-h) minmax(0, 1fr) var(--play-h) var(--deck-h);
+  grid-template-areas: "top" "mon" "play" "deck";
 }
-.btn:hover { background: var(--bg-raised); }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
-.btn.primary:hover { background: oklch(from var(--accent) calc(l - .05) c h); }
-.vsep { width: var(--hair); height: 20px; background: var(--line); }
-
-/* ---------- Library ---------- */
-.library { grid-area: lib; display: flex; flex-direction: column; overflow: hidden; }
-.panel-head { display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 var(--s-4); border-bottom: var(--hair) solid var(--line); flex: none; }
-.scroll { overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
-.screens { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); padding: var(--s-4); border-bottom: var(--hair) solid var(--line); }
-.screen-card { background: transparent; border: 0; padding: 0; text-align: left; display: grid; gap: var(--s-2); color: var(--text-mid); }
-.screen-card svg { width: 100%; aspect-ratio: 16/9; display: block; border: var(--hair) solid var(--line-strong); border-radius: var(--r-2); background: var(--bg-well); stroke: var(--text-lo); fill: none; stroke-width: 1; }
-.screen-card > span { font: var(--type-label); font-size: 11px; display: flex; align-items: center; justify-content: space-between; }
-.screen-card[aria-current="true"] svg { border-color: var(--accent); stroke: var(--accent); }
-.screen-card[aria-current="true"] { color: var(--text-hi); }
-.screen-card:hover svg { border-color: var(--text-lo); }
-.screen-card[aria-current="true"]:hover svg { border-color: var(--accent); }
-
-.group { padding: var(--s-3) 0 var(--s-2); }
-.group + .group { border-top: var(--hair) solid var(--line); }
-.group-head { display: flex; justify-content: space-between; padding: var(--s-2) var(--s-4) var(--s-2); }
-.mod {
-  width: 100%; display: flex; align-items: center; gap: var(--s-3); height: var(--row-h);
-  padding: 0 var(--s-4); background: transparent; border: 0; color: var(--text-mid); font: var(--type-label); text-align: left;
-  transition: background var(--dur-quick) var(--ease-precise), color var(--dur-quick) var(--ease-precise);
+[data-view="advanced"] .studio { --mon-foot: 36px;
+  grid-template-columns: var(--lib-w) minmax(0, 1fr) var(--insp-w);
+  grid-template-rows: var(--bar-h) minmax(0, 1fr) var(--play-h) 188px;
+  grid-template-areas: "top top insp" "lib mon insp" "play play insp" "lanes lanes insp";
 }
-.mod > span:not(.led) { flex: 1; }
-.mod:hover { background: var(--bg-raised); color: var(--text-hi); }
-.mod .grip { opacity: 0; color: var(--text-lo); transition: opacity var(--dur-quick); }
-.mod:hover .grip { opacity: 1; }
-.mod.used { color: var(--text-hi); }
+[data-view="simple"] .adv-only { display: none !important; }
+[data-view="advanced"] .simple-only { display: none !important; }
 
-/* ---------- Stage ---------- */
-.stage { grid-area: stage; background: var(--bg-well); display: grid; grid-template-rows: 32px minmax(0, 1fr) 32px; }
-.stage-bar { display: flex; align-items: center; gap: var(--s-4); padding: 0 var(--s-4); color: var(--text-lo); }
-.stage-bar .num { color: var(--text-mid); }
-.stage-body { container-type: size; display: grid; place-items: center; padding: 22px 28px 14px 40px; }
-.frame-wrap { position: relative; width: min(100%, calc(100cqh * 16 / 9 - 36px * 16 / 9)); aspect-ratio: 16 / 9; }
+/* ---------- Top bar ---------- */
+.topbar { grid-area: top; display: flex; align-items: center; gap: var(--s-5); padding: 0 var(--s-6); }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-mark { width: 16px; height: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+.brand-mark i { background: var(--text-hi); }
+.brand-mark i:nth-child(4) { background: var(--accent); }
+.brand-name { font: 700 13px/1 var(--font-sans); font-variation-settings: "wdth" 125; letter-spacing: .07em; text-transform: uppercase; white-space: nowrap; }
+.project { display: flex; align-items: baseline; gap: 10px; white-space: nowrap; }
+.project .name { font: var(--type-label); font-size: 13px; }
+.project .num { color: var(--text-lo); }
+[data-view="advanced"] .topbar { padding-right: var(--s-5); }
 
-/* Rulers: 1920 canvas units, minor every 60, major every 480 */
-.ruler-x, .ruler-y { position: absolute; color: var(--text-lo); }
+/* ---------- Monitor ---------- */
+.monitor { grid-area: mon; background: var(--bg-well); display: grid; grid-template-rows: 36px minmax(0, 1fr) var(--mon-foot, 16px);
+  --mon-text: oklch(1 0 0 / .62); --mon-lo: oklch(1 0 0 / .38); --mon-line: oklch(1 0 0 / .14); --mon-line-strong: oklch(1 0 0 / .26); }
+.mon-bar { display: flex; align-items: center; gap: var(--s-5); padding: 0 var(--s-6); color: var(--mon-text); white-space: nowrap; }
+.mon-bar .legend { color: var(--mon-lo); }
+.mon-bar .num { color: var(--mon-text); }
+.mon-bar .tbtn { color: var(--mon-text); width: 28px; height: 28px; }
+.mon-bar .tbtn:hover { background: oklch(1 0 0 / .08); color: #fff; }
+.mon-bar .tbtn.on { color: var(--accent); }
+.mon-body { container-type: size; display: grid; place-items: center; padding: 0 var(--s-6); }
+[data-view="advanced"] .mon-body { padding: 18px 28px 6px 40px; }
+.frame-wrap { position: relative; aspect-ratio: 16 / 9; width: min(100%, calc(100cqh * 16 / 9)); }
+[data-view="advanced"] .frame-wrap { width: min(100%, calc((100cqh - 24px) * 16 / 9)); }
+
+.ruler-x, .ruler-y { position: absolute; }
 .ruler-x { left: 0; right: 0; top: -14px; height: 8px;
-  background:
-    repeating-linear-gradient(to right, var(--line-strong) 0 1px, transparent 1px 25%) bottom / 100% 8px no-repeat,
-    repeating-linear-gradient(to right, var(--line) 0 1px, transparent 1px 3.125%) bottom / 100% 4px no-repeat; }
+  background: repeating-linear-gradient(to right, var(--mon-line-strong) 0 1px, transparent 1px 25%) bottom / 100% 8px no-repeat,
+              repeating-linear-gradient(to right, var(--mon-line) 0 1px, transparent 1px 3.125%) bottom / 100% 4px no-repeat; }
 .ruler-y { top: 0; bottom: 0; left: -14px; width: 8px;
-  background:
-    repeating-linear-gradient(to bottom, var(--line-strong) 0 1px, transparent 1px 22.222%) right / 8px 100% no-repeat,
-    repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px 5.5555%) right / 4px 100% no-repeat; }
-.ruler-x .num, .ruler-y .num { position: absolute; font-size: 9px; color: var(--text-lo); }
+  background: repeating-linear-gradient(to bottom, var(--mon-line-strong) 0 1px, transparent 1px 22.222%) right / 8px 100% no-repeat,
+              repeating-linear-gradient(to bottom, var(--mon-line) 0 1px, transparent 1px 5.5555%) right / 4px 100% no-repeat; }
+.ruler-x .num, .ruler-y .num { position: absolute; font-size: 9px; color: var(--mon-lo); }
 .ruler-x .num { top: -13px; transform: translateX(3px); }
 .ruler-y .num { left: -24px; transform: rotate(-90deg) translateX(-50%); transform-origin: 0 0; }
 
-.canvas {
-  position: absolute; inset: 0; overflow: hidden; border-radius: var(--d-curve);
-  background: var(--d-bg); transition: background var(--dur-retint) var(--ease-precise), border-radius var(--dur-retint) var(--ease-precise);
-}
+.canvas { position: absolute; inset: 0; overflow: hidden; border-radius: var(--d-curve); background: var(--d-bg);
+  transition: background var(--dur-swap) var(--ease-precise), border-radius var(--dur-swap) var(--ease-precise); }
 .canvas svg.render { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.canvas .scanlines { position: absolute; inset: 0; pointer-events: none;
-  background: repeating-linear-gradient(to bottom, rgb(0 0 0 / var(--d-scan)) 0 1px, transparent 1px 3px); mix-blend-mode: multiply; }
-.canvas .vignette { position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(120% 120% at 50% 50%, transparent 55%, rgb(0 0 0 / var(--d-vignette)) 100%); }
-.canvas .noise { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: var(--d-noise); mix-blend-mode: screen; }
+.canvas .scanlines { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(to bottom, rgb(0 0 0 / var(--d-scan)) 0 1px, transparent 1px 3px); }
+.canvas .vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 120% at 50% 50%, transparent 55%, rgb(0 0 0 / var(--d-vignette)) 100%); }
 
-/* Dialect styling inside the render (modules never hard-code style) */
 .render text { font-family: var(--d-font); letter-spacing: var(--d-track); }
 .render .g-main { filter: var(--d-filter); }
 .render .sig { fill: var(--d-signal); }
 .render .hot { fill: var(--d-hot); }
 .render .dim { fill: var(--d-dim); }
 .render .bgc { fill: var(--d-bg); }
+.render .blk { fill: var(--d-block); }
+.render .blk-ink { fill: var(--d-block-ink); }
 .render .s-sig { stroke: var(--d-signal); fill: none; stroke-width: var(--d-stroke); }
 .render .s-hot { stroke: var(--d-hot); fill: none; stroke-width: var(--d-stroke); }
 .render .s-dim { stroke: var(--d-dim); fill: none; stroke-width: 2px; }
+.render .s-alert { stroke: var(--d-alert); fill: none; stroke-width: var(--d-stroke); }
 .render .grid-line { fill: none; stroke: var(--d-signal); stroke-opacity: var(--d-grid); stroke-width: 1px; }
 .render .fs-xxl { font-size: calc(150px * var(--d-scale)); }
 .render .fs-xl  { font-size: calc(76px * var(--d-scale)); }
@@ -199,192 +170,254 @@ button { cursor: pointer; }
 @keyframes blink { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .cursor { animation: none; } }
 
-/* Chrome selection overlay, drawn in studio style, not dialect style */
-.selection { position: absolute; left: 73.54%; top: 37.41%; width: 20.63%; height: 17.78%;
-  outline: var(--hair) solid var(--accent); pointer-events: none; }
+.selection { position: absolute; left: 73.54%; top: 37.41%; width: 20.63%; height: 17.78%; outline: var(--hair) solid var(--accent); pointer-events: none; }
 .selection i { position: absolute; width: 7px; height: 7px; background: var(--bg-well); border: var(--hair) solid var(--accent); }
 .selection i:nth-child(1) { left: -4px; top: -4px; } .selection i:nth-child(2) { right: -4px; top: -4px; }
 .selection i:nth-child(3) { left: -4px; bottom: -4px; } .selection i:nth-child(4) { right: -4px; bottom: -4px; }
-.selection .tag { position: absolute; left: -1px; bottom: calc(100% + 4px); white-space: nowrap; display: flex; gap: var(--s-3);
-  padding: 2px 6px; background: var(--accent); color: var(--accent-ink); font: 600 10px/14px var(--font-sans); }
+.selection .tag { position: absolute; left: -1px; bottom: calc(100% + 5px); white-space: nowrap; display: flex; gap: var(--s-3); padding: 2px 6px; background: var(--accent); color: var(--accent-ink); font: 600 10px/14px var(--font-sans); }
 .selection .tag .num { font-size: 10px; line-height: 14px; }
-.snap-guide { position: absolute; top: -6%; bottom: -6%; left: 73.54%; width: 0; border-left: var(--hair) dashed var(--accent-line); pointer-events: none; }
+.snap-guide { position: absolute; top: -5%; bottom: -5%; left: 73.54%; border-left: var(--hair) dashed var(--accent); opacity: .6; pointer-events: none; }
 
-/* ---------- Inspector ---------- */
+/* ---------- Play bar ---------- */
+.playbar { grid-area: play; display: grid; grid-template-columns: 264px minmax(0, 1fr) 132px; align-items: center; }
+.transport { display: flex; align-items: center; gap: var(--s-4); padding-left: var(--s-6); }
+.play { width: 40px; height: 40px; border-radius: var(--r-2); border: var(--hair) solid var(--line-strong); background: var(--bg-raised); color: var(--text-hi); display: grid; place-items: center; }
+.play:hover { background: var(--bg-active); }
+.play .icon { width: 18px; height: 18px; }
+.tc { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.tc .now { font: var(--type-num-lg); font-variation-settings: "wdth" 75; font-variant-numeric: tabular-nums; }
+.tc .num { color: var(--text-lo); }
+
+.beatline { position: relative; display: flex; gap: 3px; height: 40px; margin-right: var(--s-6); }
+.bt { position: relative; min-width: 0; padding: 0; border: 0; background: transparent; text-align: left; display: grid; grid-template-rows: 18px 6px; align-content: center; gap: 6px; color: var(--text-mid); }
+.bt .lbl { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; overflow: hidden; font: var(--type-label); font-size: 13px; }
+.bt .lbl .num { color: var(--text-lo); }
+.bt .bar { position: relative; background: var(--bg-active); border-radius: 1px; overflow: hidden; }
+.bt .bar i { position: absolute; inset: 0 auto 0 0; background: var(--text-lo); }
+.bt.now { color: var(--text-hi); }
+.bt.now .bar i { background: var(--accent); }
+.bt:hover .lbl { color: var(--text-hi); }
+.beatline .ph { position: absolute; top: 22px; bottom: -6px; width: 2px; margin-left: -1px; background: var(--text-hi); pointer-events: none; }
+.loopctl { display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding-right: var(--s-6); color: var(--text-mid); font: var(--type-label); }
+
+/* ---------- Simple: control deck ---------- */
+.deck { grid-area: deck; display: grid; grid-template-columns: 1.12fr 1fr 1fr; }
+.step { padding: 18px var(--s-7) 18px; display: grid; grid-template-rows: 26px minmax(0, 1fr); gap: 14px; min-width: 0; }
+.step + .step { border-left: var(--hair) solid var(--line); }
+.step-head { display: flex; align-items: center; gap: var(--s-4); }
+.step-no { width: 22px; height: 22px; display: grid; place-items: center; border: var(--hair) solid var(--text-hi); border-radius: var(--r-1); font: 500 11px/1 var(--font-mono); }
+.step-head h2 { margin: 0; font: var(--type-title); }
+.step-head .hint { margin-left: auto; font: var(--type-label); color: var(--text-lo); white-space: nowrap; }
+
+.recipes { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 44px; gap: 4px var(--s-3); align-content: start; }
+.recipe { display: flex; align-items: center; gap: var(--s-4); padding: 4px; border: 0; border-radius: var(--r-2); background: transparent; text-align: left; color: var(--text-mid); font: var(--type-label); font-size: 13px; line-height: 16px; min-width: 0;
+  transition: background var(--dur-quick) var(--ease-precise), color var(--dur-quick) var(--ease-precise); }
+.recipe:hover { background: var(--bg-raised); color: var(--text-hi); }
+.recipe svg.th { width: 64px; height: 36px; flex: none; border-radius: var(--r-1); background: var(--d-bg); stroke: var(--d-signal); fill: none; stroke-width: 1.2; outline: var(--hair) solid var(--line-strong); outline-offset: -1px;
+  transition: background var(--dur-swap) var(--ease-precise); }
+.recipe[aria-pressed="true"] { background: var(--accent-wash); color: var(--text-hi); font-weight: 600; }
+.recipe[aria-pressed="true"] svg.th { outline: 2px solid var(--accent); outline-offset: 0; }
+
+.content { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: var(--s-5); align-content: start; }
+.drop { position: relative; width: 148px; height: 148px; border-radius: var(--r-3); overflow: hidden; background: #33373d; border: 0; padding: 0; }
+.drop svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.drop .file { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 6px; padding: 8px 10px; background: rgb(12 13 15 / .78); color: #e6e6e6; }
+.drop .file .num { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e6e6e6; }
+.drop .file span:last-child { font: var(--type-label); color: #fff; text-decoration: underline; text-underline-offset: 2px; }
+.fields { display: grid; gap: var(--s-4); align-content: start; }
+.fld { display: grid; gap: 6px; min-width: 0; }
+.fld label { font: var(--type-label); color: var(--text-mid); }
+.input { height: var(--ctl-h-lg); display: flex; align-items: center; gap: var(--s-3); padding: 0 var(--s-4); background: var(--bg-raised); border: var(--hair) solid var(--line-strong); border-radius: var(--r-2); min-width: 0;
+  transition: border-color var(--dur-quick) var(--ease-precise); }
+.input:hover { border-color: var(--text-lo); }
+.input:focus-within { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.input input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; padding: 0; font: var(--type-field); color: var(--text-hi); }
+.input input.num { font: 400 14px/20px var(--font-mono); font-variation-settings: "wdth" 87.5; }
+.input .unit { font: var(--type-num); color: var(--text-lo); }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) 92px; gap: var(--s-4); }
+.fields .note { font: var(--type-label); color: var(--text-lo); }
+
+.style { display: grid; gap: 12px; align-content: start; }
+.dcards { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-4); }
+.dcard { display: grid; gap: 6px; padding: 0; background: transparent; border: 0; text-align: left; color: var(--text-mid); min-width: 0; }
+.dcard .pv { position: relative; aspect-ratio: 16 / 9; border-radius: var(--r-2); overflow: hidden; outline: var(--hair) solid var(--line-strong); outline-offset: -1px; transition: outline-color var(--dur-quick) var(--ease-precise); }
+.dcard:hover .pv { outline: 2px solid var(--text-lo); outline-offset: 0; }
+.dcard[aria-pressed="true"] .pv { outline: 2px solid var(--accent); outline-offset: 0; }
+.dcard .nm { display: flex; align-items: baseline; gap: 6px; font: var(--type-label); font-size: 13px; }
+.dcard[aria-pressed="true"] .nm { color: var(--text-hi); font-weight: 600; }
+.pv.cathode { background: #031207; font-family: "VT323"; color: #4bff7a; }
+.pv.cathode .big { position: absolute; left: 9%; top: 10%; font-size: 26px; line-height: 1; text-shadow: 0 0 6px rgb(75 255 122 / .7); }
+.pv.cathode .bars { position: absolute; left: 9%; right: 9%; bottom: 14%; display: flex; gap: 2px; }
+.pv.cathode .bars i { flex: 1; height: 7px; background: #4bff7a; box-shadow: 0 0 5px rgb(75 255 122 / .6); }
+.pv.cathode .bars i.off { background: #1f6e3a; box-shadow: none; }
+.pv.cathode::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(to bottom, rgb(0 0 0 / .4) 0 1px, transparent 1px 3px); }
+.pv.mission { background: #0a0d13; color: #e8edf4; font-family: "Jost"; }
+.pv.mission .big { position: absolute; left: 9%; top: 12%; font-size: 18px; line-height: 1; font-weight: 500; letter-spacing: .05em; }
+.pv.mission .rule { position: absolute; left: 9%; right: 9%; top: 48%; height: 1px; background: #56627a; }
+.pv.mission .dot { position: absolute; right: 9%; bottom: 14%; width: 16px; height: 16px; border: 1px solid #4c8dff; border-radius: 50%; }
+.pv.mission .dot::after { content: ""; position: absolute; inset: 5px; background: #4c8dff; border-radius: 50%; }
+.pv.mission .sm { position: absolute; left: 9%; bottom: 15%; font-size: 9px; letter-spacing: .14em; color: #8c97aa; }
+.pv.siren { background: #0c0302; color: #ff4a22; font-family: "Anton"; }
+.pv.siren .big { position: absolute; left: 8%; top: 6%; font-size: 28px; line-height: 1; }
+.pv.siren .stripe { position: absolute; left: 0; right: 0; bottom: 0; height: 22%; background: repeating-linear-gradient(-45deg, #ff4a22 0 6px, transparent 6px 12px); }
+.pv.siren .hex { position: absolute; right: 9%; top: 12%; width: 20px; height: 23px; background: #ffd400; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+
+.export-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-4); align-items: center; }
+.export { display: flex; height: 42px; border-radius: var(--r-2); overflow: hidden; background: var(--accent); color: var(--accent-ink); }
+.export button { border: 0; background: transparent; color: inherit; font: 600 14px/1 var(--font-sans); display: flex; align-items: center; justify-content: center; gap: 10px; }
+.export button:first-child { flex: 1; }
+.export button + button { width: 42px; border-left: 1px solid oklch(from var(--accent-ink) l c h / .22); }
+.export button:hover { background: oklch(from var(--accent-ink) l c h / .08); }
+.export-meta { font: var(--type-num); color: var(--text-lo); line-height: 16px; text-align: right; white-space: nowrap; }
+
+/* ---------- Advanced: library ---------- */
+.library { grid-area: lib; display: flex; flex-direction: column; overflow: hidden; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 var(--s-5); border-bottom: var(--hair) solid var(--line); flex: none; }
+.scroll { overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
+.group { padding: var(--s-3) 0; }
+.group + .group { border-top: var(--hair) solid var(--line); }
+.group-head { padding: var(--s-2) var(--s-5) var(--s-2); }
+.mod { width: 100%; display: flex; align-items: center; gap: 10px; height: var(--row-h); padding: 0 var(--s-5); background: transparent; border: 0; color: var(--text-mid); font: var(--type-label); font-size: 13px; text-align: left; transition: background var(--dur-quick) var(--ease-precise); }
+.mod > span:not(.led) { flex: 1; }
+.mod:hover { background: var(--bg-raised); color: var(--text-hi); }
+.mod.used { color: var(--text-hi); }
+
+/* ---------- Advanced: inspector ---------- */
 .inspector { grid-area: insp; display: flex; flex-direction: column; overflow: hidden; }
-.insp-title { display: flex; align-items: center; gap: var(--s-3); height: 44px; padding: 0 var(--s-4); border-bottom: var(--hair) solid var(--line); flex: none; }
+.insp-title { display: flex; align-items: center; gap: 10px; height: var(--bar-h); padding: 0 var(--s-5); border-bottom: var(--hair) solid var(--line); flex: none; }
 .insp-title h2 { margin: 0; font: var(--type-title); flex: 1; }
 .insp-title .num { color: var(--text-lo); }
-.sect { padding: var(--s-3) var(--s-4) var(--s-4); border-bottom: var(--hair) solid var(--line); }
-.sect-head { display: flex; align-items: center; justify-content: space-between; height: 24px; margin-bottom: var(--s-2); }
+.sect { padding: var(--s-4) var(--s-5) var(--s-5); border-bottom: var(--hair) solid var(--line); }
+.sect-head { display: flex; align-items: center; justify-content: space-between; height: 24px; margin-bottom: var(--s-3); }
 .sect-head .aside { font: var(--type-label); font-size: 11px; color: var(--text-lo); }
-.row { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: var(--s-3); min-height: var(--row-h); }
-.row > label, .row > .lbl { font: var(--type-label); color: var(--text-mid); }
-.field {
-  height: var(--ctl-h); display: flex; align-items: center; gap: var(--s-2); padding: 0 var(--s-3);
-  background: var(--bg-raised); border: var(--hair) solid var(--line); border-radius: var(--r-1); min-width: 0;
-}
+.row { display: grid; grid-template-columns: 80px minmax(0, 1fr); align-items: center; gap: var(--s-3); min-height: var(--row-h); }
+.row > .lbl { font: var(--type-label); color: var(--text-mid); }
+.field { height: var(--ctl-h); display: flex; align-items: center; gap: var(--s-2); padding: 0 var(--s-3); background: var(--bg-raised); border: var(--hair) solid var(--line); border-radius: var(--r-1); min-width: 0; }
 .field input { width: 100%; min-width: 0; background: transparent; border: 0; outline: 0; padding: 0; }
 .field input.num { color: var(--text-hi); }
-.field .unit { color: var(--text-lo); }
+.field .unit { color: var(--text-lo); font: var(--type-label); font-size: 10px; }
 .field.text input { font: var(--type-label); }
-.field:focus-within { border-color: var(--accent); }
-.field.select { justify-content: space-between; color: var(--text-hi); font: var(--type-label); }
+.field.select { justify-content: space-between; font: var(--type-label); }
 .field.select svg { color: var(--text-lo); width: 10px; height: 10px; }
+.field:focus-within { border-color: var(--accent); }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
-.triple { display: grid; grid-template-columns: 1.6fr 1fr; gap: var(--s-2); }
 .quad { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--s-2); }
 .quad .field { padding: 0 6px; }
-.quad .field .unit { font: var(--type-label); font-size: 10px; color: var(--text-lo); }
-.stepper { display: grid; grid-template-columns: 24px 1fr 24px; height: var(--ctl-h); border: var(--hair) solid var(--line); border-radius: var(--r-1); background: var(--bg-raised); }
-.stepper button { border: 0; background: transparent; color: var(--text-mid); padding: 0; }
-.stepper button:hover { color: var(--text-hi); background: var(--bg-active); }
-.stepper .num { display: grid; place-items: center; color: var(--text-hi); border-inline: var(--hair) solid var(--line); }
 
-/* Slider: hairline track, detent ticks, needle thumb, numeric readout */
-.slider { display: grid; grid-template-columns: minmax(0, 1fr) 56px; align-items: center; gap: var(--s-3); }
+.slider { display: grid; grid-template-columns: minmax(0, 1fr) 52px; align-items: center; gap: var(--s-3); }
 .track { position: relative; height: 16px; }
 .track::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--line-strong); }
-.track .ticks { position: absolute; left: 0; right: 0; top: 11px; height: 3px;
-  background: repeating-linear-gradient(to right, var(--line-strong) 0 1px, transparent 1px 10%); }
-.track .ticks::after { content: ""; position: absolute; right: 0; width: 1px; height: 100%; background: var(--line-strong); }
+.track .ticks { position: absolute; left: 0; right: 0; top: 11px; height: 3px; background: repeating-linear-gradient(to right, var(--line-strong) 0 1px, transparent 1px 10%); }
 .track .fill { position: absolute; left: 0; top: calc(50% - 1px); height: 2px; background: var(--accent); }
 .track .needle { position: absolute; top: 2px; width: 3px; height: 12px; margin-left: -1px; background: var(--text-hi); }
 .slider .num { text-align: right; color: var(--text-hi); }
 
-/* Knob: flat dial, detent ring, accent indicator, readout below */
-.knobs { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-3); padding-top: var(--s-2); }
-.knob { display: grid; justify-items: center; gap: var(--s-1); }
+.knobs { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-3); padding-top: var(--s-3); }
+.knob { display: grid; justify-items: center; gap: 2px; }
 .knob svg { width: 52px; height: 52px; overflow: visible; }
 .knob .ring { stroke: var(--line-strong); fill: var(--bg-raised); stroke-width: 1; }
 .knob .dt { stroke: var(--text-faint); stroke-width: 1; }
 .knob .dt.lit { stroke: var(--text-mid); }
 .knob .arc { stroke: var(--accent); fill: none; stroke-width: 2; }
-.knob .ind { stroke: var(--accent); stroke-width: 2; stroke-linecap: square; }
-.knob .num { color: var(--text-hi); }
+.knob .ind { stroke: var(--accent); stroke-width: 2; }
 .knob .lbl { font: var(--type-label); font-size: 11px; color: var(--text-mid); }
-
-.chips { display: flex; gap: var(--s-2); }
+.chips { display: flex; gap: var(--s-2); align-items: center; }
 .chip { width: 28px; height: 24px; border-radius: var(--r-1); border: var(--hair) solid var(--line-strong); padding: 3px; background: transparent; }
 .chip i { display: block; width: 100%; height: 100%; border-radius: 1px; }
 .chip[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-.chips-note { font: var(--type-label); font-size: 11px; color: var(--text-lo); margin-left: auto; align-self: center; }
-
-.motion-row { display: grid; grid-template-columns: 76px 1fr 64px; gap: var(--s-2); align-items: center; min-height: var(--row-h); }
+.motion-row { display: grid; grid-template-columns: 80px 1fr 64px; gap: var(--s-2); align-items: center; min-height: var(--row-h); }
 .motion-row .lbl { display: flex; align-items: center; gap: var(--s-3); font: var(--type-label); color: var(--text-mid); }
-.motion-row .lbl svg { width: 18px; height: 10px; stroke: var(--text-lo); fill: none; }
+.motion-row .lbl svg { width: 18px; height: 10px; fill: var(--text-lo); }
+.btn { height: 30px; padding: 0 var(--s-4); border-radius: var(--r-2); border: var(--hair) solid var(--line-strong); background: transparent; color: var(--text-hi); font: var(--type-label); display: inline-flex; align-items: center; gap: var(--s-3); }
+.btn:hover { background: var(--bg-raised); }
 
-/* ---------- Beat strip ---------- */
-.beats { grid-area: beats; display: grid; grid-template-columns: var(--lib-w) minmax(0, 1fr); grid-template-rows: 32px 56px minmax(0, 1fr); }
-.beats > .names-head { grid-column: 1; display: flex; align-items: center; justify-content: space-between; padding: 0 var(--s-4); border-right: var(--hair) solid var(--line); border-bottom: var(--hair) solid var(--line); }
-.beats > .ruler { grid-column: 2; position: relative; border-bottom: var(--hair) solid var(--line); margin-right: var(--s-5); margin-left: var(--s-4); }
-.ruler .tick { position: absolute; bottom: 0; width: 1px; height: 4px; background: var(--line-strong); }
-.ruler .tick.major { height: 8px; background: var(--text-lo); }
-.ruler .tick .num { position: absolute; bottom: 10px; left: 3px; font-size: 9px; color: var(--text-lo); }
-.beats > .beat-meta { grid-column: 1; grid-row: 2; padding: var(--s-3) var(--s-4); border-right: var(--hair) solid var(--line); display: grid; align-content: center; gap: var(--s-2); }
-.beat-meta .line { display: flex; justify-content: space-between; font: var(--type-label); font-size: 11px; color: var(--text-mid); }
-.beat-meta .line .num { color: var(--text-hi); }
-.beat-row { grid-column: 2; grid-row: 2; position: relative; display: flex; margin: var(--s-3) var(--s-5) var(--s-2) var(--s-4); gap: 2px; }
-.beat {
-  position: relative; min-width: 0; padding: 6px var(--s-3) 0; background: var(--bg-raised); border: 0; border-top: 2px solid var(--line-strong);
-  text-align: left; display: grid; align-content: start; gap: 3px; color: var(--text-mid); border-radius: 0 0 var(--r-1) var(--r-1);
-}
-.beat:hover { background: var(--bg-active); }
-.beat .name { font: var(--type-label); color: var(--text-hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; gap: 6px; align-items: center; }
-.beat .name b { font: var(--type-num); font-variation-settings: "wdth" 87.5; color: var(--text-lo); font-weight: 400; }
-.beat .dur { color: var(--text-lo); display: flex; justify-content: space-between; align-items: center; }
-.beat .dur svg { width: 12px; height: 12px; }
-.beat.active { border-top-color: var(--accent); background: var(--accent-wash); }
-.beat.active .name b, .beat.active .dur { color: var(--accent); }
-
-.lane-names { grid-column: 1; grid-row: 3; border-right: var(--hair) solid var(--line); padding: var(--s-2) 0 var(--s-3); }
-.lane-names div { height: 17px; display: flex; align-items: center; gap: var(--s-3); padding: 0 var(--s-4); font: var(--type-label); font-size: 11px; color: var(--text-mid); }
+/* ---------- Advanced: lanes ---------- */
+.lanes-panel { grid-area: lanes; display: grid; grid-template-columns: 264px minmax(0, 1fr) 132px; padding: var(--s-4) 0; }
+.lane-names div { height: 21px; display: flex; align-items: center; gap: 10px; padding: 0 var(--s-6); font: var(--type-label); color: var(--text-mid); }
 .lane-names div.sel { color: var(--text-hi); background: var(--accent-wash); box-shadow: inset 2px 0 0 var(--accent); }
-.lanes { grid-column: 2; grid-row: 3; position: relative; margin: 0 var(--s-5) 0 var(--s-4); padding: var(--s-2) 0 var(--s-3); }
-.lane { position: relative; height: 17px; }
+.lanes { position: relative; margin-right: var(--s-6); }
+.lane { position: relative; height: 21px; }
 .lane.sel { background: var(--accent-wash); }
-.lane i { position: absolute; top: 4px; height: 9px; }
+.lane i { position: absolute; top: 6px; height: 9px; }
 .lane i.in { background: var(--text-lo); clip-path: polygon(0 100%, 100% 0, 100% 100%); }
 .lane i.loop { background: var(--line-strong); }
 .lane i.out { background: var(--text-lo); clip-path: polygon(0 0, 100% 100%, 0 100%); }
 .lane.sel i.in, .lane.sel i.out { background: var(--accent); }
 .lane.sel i.loop { background: var(--accent-line); }
-.beat-lines { position: absolute; inset: 0; pointer-events: none; }
-.beat-lines span { position: absolute; top: 0; bottom: 0; border-left: var(--hair) dashed var(--line-strong); }
-.playhead { position: absolute; top: -66px; bottom: 0; width: 1px; background: var(--accent); pointer-events: none; }
-.playhead::before { content: ""; position: absolute; top: 0; left: -4px; border: 4px solid transparent; border-top: 6px solid var(--accent); }
+.lanes .bl { position: absolute; top: 0; bottom: 0; border-left: var(--hair) dashed var(--line-strong); }
+.lanes .ph { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text-hi); }
+.lanes-side { padding: 0 var(--s-6); display: grid; align-content: start; gap: 6px; }
+.lanes-side .line { display: flex; justify-content: space-between; font: var(--type-label); font-size: 11px; color: var(--text-mid); }
+.lanes-side .line .num { color: var(--text-hi); }
 
-/* ---------- Dialect switcher ---------- */
-.dialects { grid-area: dial; display: grid; grid-template-rows: 32px 1fr auto; }
-.dialects .panel-head { border-bottom: var(--hair) solid var(--line); }
-.dialect-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-3); padding: var(--s-4); }
-.dcard { display: grid; gap: var(--s-2); padding: 0; background: transparent; border: 0; text-align: left; color: var(--text-mid); }
-.dcard .pv { position: relative; height: 72px; border-radius: var(--r-2); overflow: hidden; border: var(--hair) solid var(--line-strong); outline: 1px solid transparent; outline-offset: 2px;
-  transition: outline-color var(--dur-quick) var(--ease-precise); }
-.dcard:hover .pv { outline-color: var(--line-strong); }
-.dcard[aria-pressed="true"] .pv { outline-color: var(--accent); }
-.dcard .nm { display: flex; align-items: center; gap: 6px; font: var(--type-label); font-size: 11px; }
-.dcard[aria-pressed="true"] .nm { color: var(--text-hi); }
-.pv.cathode { background: #031207; color: #4bff7a; font-family: "VT323"; }
-.pv.cathode .big { position: absolute; left: 8px; top: 4px; font-size: 30px; line-height: 1; text-shadow: 0 0 6px rgb(75 255 122 / .7); }
-.pv.cathode .bars { position: absolute; left: 8px; right: 8px; bottom: 9px; display: flex; gap: 2px; }
-.pv.cathode .bars i { flex: 1; height: 7px; background: #4bff7a; box-shadow: 0 0 5px rgb(75 255 122 / .6); }
-.pv.cathode .bars i.off { background: #1f6e3a; box-shadow: none; }
-.pv.cathode::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(to bottom, rgb(0 0 0 / .4) 0 1px, transparent 1px 3px); }
-.pv.mission { background: #0b0e14; color: #e9eef5; font-family: "Jost"; }
-.pv.mission .big { position: absolute; left: 8px; top: 8px; font-size: 20px; line-height: 1; font-weight: 500; letter-spacing: .04em; }
-.pv.mission .rule { position: absolute; left: 8px; right: 8px; top: 38px; height: 1px; background: #3a4558; }
-.pv.mission .dot { position: absolute; right: 10px; bottom: 9px; width: 16px; height: 16px; border: 1px solid #4c8dff; border-radius: 50%; }
-.pv.mission .dot::after { content: ""; position: absolute; inset: 5px; background: #4c8dff; border-radius: 50%; }
-.pv.mission .sm { position: absolute; left: 8px; bottom: 10px; font-size: 10px; letter-spacing: .12em; color: #8c97aa; }
-.pv.siren { background: #0c0302; color: #ff4a22; font-family: "Anton"; }
-.pv.siren .big { position: absolute; left: 7px; top: 4px; font-size: 30px; line-height: 1; letter-spacing: .01em; }
-.pv.siren .stripe { position: absolute; left: 0; right: 0; bottom: 0; height: 14px; background: repeating-linear-gradient(-45deg, #ff4a22 0 6px, transparent 6px 12px); opacity: .9; }
-.pv.siren .hex { position: absolute; right: 6px; top: 8px; width: 22px; height: 25px; background: #ffd400; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
-.dial-foot { display: flex; align-items: center; justify-content: space-between; padding: 0 var(--s-4) var(--s-4); }
-.dial-foot .hint { font: var(--type-label); font-size: 11px; color: var(--text-lo); }
+/* =====================================================================
+   Compare: three directions side by side (mockup only)
+   ===================================================================== */
+.compare { display: none; }
+body.comparing .studio { display: none; }
+body.comparing { background: #0b0b0c; height: auto; }
+body.comparing .compare { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 20px 16px 32px; }
+.compare figure { margin: 0; min-width: 0; }
+.compare .shot { position: relative; overflow: hidden; border-radius: 4px; background: #222; }
+.compare iframe { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; border: 0; transform-origin: 0 0; }
+.compare figcaption { padding: 10px 2px 0; color: #ddd; font: 500 13px/18px system-ui, sans-serif; }
+.compare figcaption span { color: #888; display: block; font-size: 12px; }
 
-/* ---------- Narrow screens: stack the panels so nothing scrolls sideways ---------- */
-@media (max-width: 1000px) {
-  .studio { height: auto; min-height: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto;
-    grid-template-areas: "top" "stage" "dial" "insp" "beats" "lib"; }
-  .topbar { flex-wrap: wrap; padding: var(--s-3) var(--s-5); gap: var(--s-3); }
-  .brand { width: auto; }
-  .spacer, .vsep, .project, .hide-narrow { display: none; }
-  .stage { min-height: 0; }
-  .stage-body { container-type: normal; padding: 22px 16px 14px 30px; }
-  .frame-wrap { width: 100%; }
-  .beats { grid-template-columns: 112px minmax(0, 1fr); }
-  .beats .beat .name b { display: none; }
+/* =====================================================================
+   Narrow screens: stack, never scroll sideways
+   ===================================================================== */
+@media (max-width: 900px) {
+  .studio { height: auto; min-height: 0; }
+  [data-view] .studio { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
+  [data-view="simple"] .studio { grid-template-areas: "top" "mon" "play" "deck"; }
+  [data-view="advanced"] .studio { grid-template-areas: "top" "mon" "play" "insp" "lanes" "lib"; }
+  .topbar { flex-wrap: wrap; padding: var(--s-4) var(--s-5); min-height: var(--bar-h); }
+  .project, .hide-narrow { display: none; }
+  .mon-body { container-type: normal; padding: 0 var(--s-5); }
+  [data-view="advanced"] .mon-body { padding: 18px 16px 6px 30px; }
+  .frame-wrap, [data-view="advanced"] .frame-wrap { width: 100%; }
+  .playbar { grid-template-columns: minmax(0, 1fr); gap: var(--s-4); padding: var(--s-4) 0; }
+  .beatline { margin: 0 var(--s-5); }
+  .bt .lbl .num { display: none; }
+  .loopctl { display: none; }
+  .deck { grid-template-columns: minmax(0, 1fr); }
+  .step { padding: 20px var(--s-5); }
+  .step + .step { border-left: 0; border-top: var(--hair) solid var(--line); }
+  .content { grid-template-columns: minmax(0, 1fr); }
+  .lanes-panel { grid-template-columns: 120px minmax(0, 1fr); }
+  .lane-names div { padding: 0 var(--s-4); font-size: 11px; }
+  .lanes-side { display: none; }
+  .lanes { margin-right: var(--s-4); }
+  .review { flex-wrap: wrap; height: auto; padding: 6px 12px; }
+  body.comparing .compare { grid-template-columns: minmax(0, 1fr); }
 }
 </style>
 </head>
 <body>
 
-<!-- Icon sprite: 16px line glyphs, one per module job -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <symbol id="i-brackets" viewBox="0 0 16 16"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></symbol>
     <symbol id="i-panel" viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11zM2.5 6.5h11"/></symbol>
     <symbol id="i-rule" viewBox="0 0 16 16"><path d="M2 8h12M2 5.5v5M14 5.5v5"/></symbol>
     <symbol id="i-lock" viewBox="0 0 16 16"><path d="M2.5 5V2.5H5M11 2.5h2.5V5M13.5 11v2.5H11M5 13.5H2.5V11M8 5.5v1.5M8 9v1.5M5.5 8H7M9 8h1.5"/></symbol>
-    <symbol id="i-sweep" viewBox="0 0 16 16"><path d="M2.5 2.5h11v11h-11zM2.5 9h11"/><path d="M4 7h8" stroke-opacity=".4"/></symbol>
+    <symbol id="i-sweep" viewBox="0 0 16 16"><path d="M2.5 2.5h11v11h-11zM2.5 9h11"/></symbol>
     <symbol id="i-readout" viewBox="0 0 16 16"><path d="M2.5 4.5h5M2.5 9h11M2.5 12h7"/></symbol>
-    <symbol id="i-gauge" viewBox="0 0 16 16"><path d="M2.5 6.5v3M5 6.5v3M7.5 6.5v3M10 6.5v3"/><path d="M12.5 6.5v3" stroke-opacity=".4"/></symbol>
+    <symbol id="i-gauge" viewBox="0 0 16 16"><path d="M2.5 6.5v3M5 6.5v3M7.5 6.5v3M10 6.5v3M12.5 6.5v3"/></symbol>
     <symbol id="i-dial" viewBox="0 0 16 16"><path d="M4 12a5.5 5.5 0 1 1 8 0M8 8l2.5-2.5"/></symbol>
     <symbol id="i-wave" viewBox="0 0 16 16"><path d="M1.5 8c1.2 0 1.2-4 2.4-4s1.2 8 2.4 8 1.2-6 2.4-6 1.2 4 2.4 4 1.2-2 2.4-2"/></symbol>
     <symbol id="i-spectrum" viewBox="0 0 16 16"><path d="M3 13.5V9M6 13.5V4M9 13.5V7M12 13.5V10.5"/></symbol>
     <symbol id="i-graph" viewBox="0 0 16 16"><path d="M2.5 2.5v11h11M4.5 10.5l3-3 2 1.5 3.5-4"/></symbol>
-    <symbol id="i-radar" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2.5" stroke-opacity=".5"/><path d="M8 8l3.9-3.9"/></symbol>
+    <symbol id="i-radar" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5"/><path d="M8 8l3.9-3.9"/></symbol>
+    <symbol id="i-map" viewBox="0 0 16 16"><path d="M2.5 3.5l3.5-1 4 1.5 3.5-1v10l-3.5 1-4-1.5-3.5 1zM6 2.5v10M10 4v10"/></symbol>
     <symbol id="i-term" viewBox="0 0 16 16"><path d="M3 5l3 3-3 3M8 11.5h5"/></symbol>
+    <symbol id="i-plate" viewBox="0 0 16 16"><path d="M2.5 9.5h11v4h-11zM2.5 7h6"/></symbol>
+    <symbol id="i-count" viewBox="0 0 16 16"><circle cx="8" cy="9" r="5"/><path d="M8 9V6.5M6.5 2.5h3"/></symbol>
     <symbol id="i-grid" viewBox="0 0 16 16"><path d="M2.5 2.5h11v11h-11zM6.2 2.5v11M9.8 2.5v11M2.5 6.2h11M2.5 9.8h11"/></symbol>
     <symbol id="i-noise" viewBox="0 0 16 16"><path d="M3 4h1M7 4h3M12 4h1M3 8h4M9 8h1M12 8h1M3 12h1M6 12h1M9 12h4"/></symbol>
-    <symbol id="i-grip" viewBox="0 0 16 16"><path d="M6 4.5h.5M9.5 4.5h.5M6 8h.5M9.5 8h.5M6 11.5h.5M9.5 11.5h.5" stroke-width="1.5"/></symbol>
     <symbol id="i-play" viewBox="0 0 16 16"><path d="M5 3.5v9l7-4.5z" fill="currentColor" stroke="none"/></symbol>
-    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M5 3.5v9M11 3.5v9" stroke-width="2"/></symbol>
-    <symbol id="i-start" viewBox="0 0 16 16"><path d="M4 3.5v9M12 3.5v9l-6-4.5z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M5.5 3.5v9M10.5 3.5v9" stroke-width="2"/></symbol>
     <symbol id="i-loop" viewBox="0 0 16 16"><path d="M3 9.5V6.5h9M10 4.5l2 2-2 2M13 6.5v3H4M6 11.5l-2-2 2-2"/></symbol>
-    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3.5v9M3.5 8h9"/></symbol>
     <symbol id="i-fork" viewBox="0 0 16 16"><circle cx="4.5" cy="3.5" r="1.5"/><circle cx="11.5" cy="3.5" r="1.5"/><circle cx="8" cy="12.5" r="1.5"/><path d="M4.5 5v1.5a2 2 0 0 0 2 2h3a2 2 0 0 0 2-2V5M8 8.5V11"/></symbol>
     <symbol id="i-more" viewBox="0 0 16 16"><path d="M3.5 8h.5M7.75 8h.5M12 8h.5" stroke-width="2"/></symbol>
     <symbol id="i-down" viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6" stroke-width="1.5"/></symbol>
@@ -392,135 +425,58 @@ button { cursor: pointer; }
     <symbol id="i-safe" viewBox="0 0 16 16"><path d="M1.5 3.5h13v9h-13z"/><path d="M4 5.5h8v5H4z" stroke-dasharray="1.5 1.5"/></symbol>
     <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 4L3 6.5 5.5 9M3 6.5h7a3 3 0 0 1 0 6H7"/></symbol>
     <symbol id="i-redo" viewBox="0 0 16 16"><path d="M10.5 4L13 6.5 10.5 9M13 6.5H6a3 3 0 0 0 0 6h3"/></symbol>
+    <symbol id="i-full" viewBox="0 0 16 16"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></symbol>
+    <symbol id="i-export" viewBox="0 0 16 16"><path d="M8 10.5V2.5M5 5.5l3-3 3 3M3 9.5v4h10v-4" stroke-width="1.5"/></symbol>
   </defs>
 </svg>
 
+<!-- Review strip: mockup controls, not part of the product -->
+<div class="review">
+  <b>Mockup review</b>
+  <div class="grp">Direction
+    <button data-dir="a">A Orange on cool gray</button>
+    <button data-dir="b">B Ultramarine on off-white</button>
+    <button data-dir="c">C Vermilion on graphite</button>
+  </div>
+  <div class="grp"><button id="cmpBtn">Compare side by side</button></div>
+  <span style="margin-left:auto">Hover a dialect card to preview it on the monitor</span>
+</div>
+
 <div class="studio">
 
-  <!-- ===================== Top bar ===================== -->
+  <!-- ============ Top bar ============ -->
   <header class="topbar">
-    <div class="brand">
-      <div class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-      <span class="brand-name">HUD Studio</span>
+    <div class="brand"><div class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div><span class="brand-name">HUD Studio</span></div>
+    <div class="vsep hide-narrow"></div>
+    <div class="project"><span class="name">Subject scan</span><span class="num">Saved</span></div>
+    <div class="adv-only" style="display:flex;gap:2px">
+      <button class="tbtn" title="Undo (Ctrl+Z)" aria-label="Undo"><svg class="icon"><use href="#i-undo"/></svg></button>
+      <button class="tbtn" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><svg class="icon"><use href="#i-redo"/></svg></button>
     </div>
-    <div class="project">
-      <span class="project-name">Subject scan</span>
-      <span class="num project-state">saved</span>
-    </div>
-    <div class="vsep"></div>
-    <button class="tbtn" title="Undo (Ctrl+Z)" aria-label="Undo"><svg class="icon"><use href="#i-undo"/></svg></button>
-    <button class="tbtn" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><svg class="icon"><use href="#i-redo"/></svg></button>
-
     <div class="spacer"></div>
-
-    <div class="transport">
-      <button class="tbtn" title="Back to start (Home)" aria-label="Back to start"><svg class="icon"><use href="#i-start"/></svg></button>
-      <button class="tbtn play" title="Pause (Space)" aria-label="Pause"><svg class="icon"><use href="#i-pause"/></svg></button>
-      <button class="tbtn on" title="Loop last beat (L)" aria-label="Loop last beat" aria-pressed="true"><svg class="icon"><use href="#i-loop"/></svg></button>
-      <div class="timecode">
-        <span class="now">00:03.60</span>
-        <span class="num total">/ 00:08.00</span>
-        <span class="num beat hide-narrow">3 Lock on</span>
-      </div>
+    <div class="seg" role="group" aria-label="View" id="viewSeg">
+      <button data-view="simple" aria-pressed="true">Simple</button><button data-view="advanced" aria-pressed="false">Advanced</button>
     </div>
-
-    <div class="spacer"></div>
-
-    <div class="seg num-seg hide-narrow" role="group" aria-label="Output size">
-      <button aria-pressed="true">16:9</button><button>9:16</button><button>1:1</button><button>Overlay</button>
-    </div>
-    <span class="num hide-narrow" style="color:var(--text-lo)">1920×1080 30fps</span>
-    <div class="vsep"></div>
-    <div class="seg" role="group" aria-label="Color mode" id="modeSeg">
-      <button data-mode="dark" aria-pressed="true">Dark</button><button data-mode="putty" aria-pressed="false">Putty</button>
-    </div>
-    <button class="btn primary">Export</button>
   </header>
 
-  <!-- ===================== Library ===================== -->
-  <aside class="library" aria-label="Library">
-    <div class="panel-head"><span class="legend">Screens</span><span class="num" style="color:var(--text-lo)">4</span></div>
-    <div class="screens">
-      <button class="screen-card" aria-current="true">
-        <svg viewBox="0 0 96 54"><path d="M6 12V6h6M84 6h6v6M90 42v6h-6M12 48H6v-6"/><rect x="14" y="14" width="26" height="28"/><path d="M20 20v-2h2M32 18h2v2M34 34v2h-2M22 36h-2v-2"/><path d="M46 16h20M46 23h34M46 28h28M46 33h30"/><path d="M46 41c3 0 3-4 6-4s3 6 6 6 3-5 6-5 3 3 6 3 3-2 6-2"/></svg>
-        <span>Scan <span class="led on" style="align-self:center"></span></span>
-      </button>
-      <button class="screen-card">
-        <svg viewBox="0 0 96 54"><path d="M10 16h40M10 22h52M10 28h30"/><path d="M40 28h3" stroke-width="3"/><path d="M10 42h4M16 42h4M22 42h4M28 42h4M34 42h4" stroke-opacity=".6"/><path d="M70 40V26M76 40V20M82 40V30M88 40V24"/></svg>
-        <span>Transmission</span>
-      </button>
-      <button class="screen-card">
-        <svg viewBox="0 0 96 54"><path d="M10 10h22M10 15h30M10 20h18"/><rect x="34" y="26" width="28" height="12"/><path d="M34 44h28"/><path d="M34 47h18" stroke-width="2"/></svg>
-        <span>Boot</span>
-      </button>
-      <button class="screen-card">
-        <svg viewBox="0 0 96 54"><circle cx="24" cy="28" r="12"/><path d="M24 28l7-6"/><circle cx="56" cy="28" r="12"/><path d="M56 28l-3 9"/><path d="M76 14v28M82 22v20M88 18v24"/></svg>
-        <span>Status</span>
-      </button>
-    </div>
-
-    <div class="panel-head"><span class="legend">Modules</span><span class="num" style="color:var(--text-lo)">15</span></div>
-    <div class="scroll" style="flex:1">
-      <div class="group">
-        <div class="group-head"><span class="legend">Frames</span></div>
-        <button class="mod used"><svg class="icon"><use href="#i-brackets"/></svg><span>Corner brackets</span><span class="led on"></span></button>
-        <button class="mod"><svg class="icon"><use href="#i-panel"/></svg><span>Panel frame</span><svg class="icon grip"><use href="#i-grip"/></svg></button>
-        <button class="mod used"><svg class="icon"><use href="#i-rule"/></svg><span>Divider rule</span><span class="led on"></span></button>
-      </div>
-      <div class="group">
-        <div class="group-head"><span class="legend">Scanners</span></div>
-        <button class="mod used"><svg class="icon"><use href="#i-lock"/></svg><span>Lock-on brackets</span><span class="led on"></span></button>
-        <button class="mod used"><svg class="icon"><use href="#i-sweep"/></svg><span>Scan sweep</span><span class="led on"></span></button>
-      </div>
-      <div class="group">
-        <div class="group-head"><span class="legend">Readouts</span></div>
-        <button class="mod used"><svg class="icon"><use href="#i-readout"/></svg><span>Readout</span><span class="led on"></span></button>
-        <button class="mod used"><svg class="icon"><use href="#i-gauge"/></svg><span>Bar gauge</span><span class="led on"></span></button>
-        <button class="mod"><svg class="icon"><use href="#i-dial"/></svg><span>Ring dial</span><svg class="icon grip"><use href="#i-grip"/></svg></button>
-      </div>
-      <div class="group">
-        <div class="group-head"><span class="legend">Data</span></div>
-        <button class="mod used"><svg class="icon"><use href="#i-wave"/></svg><span>Waveform</span><span class="led on"></span></button>
-        <button class="mod"><svg class="icon"><use href="#i-spectrum"/></svg><span>Bar spectrum</span><svg class="icon grip"><use href="#i-grip"/></svg></button>
-        <button class="mod"><svg class="icon"><use href="#i-graph"/></svg><span>Line graph</span><svg class="icon grip"><use href="#i-grip"/></svg></button>
-      </div>
-      <div class="group">
-        <div class="group-head"><span class="legend">Navigation</span></div>
-        <button class="mod"><svg class="icon"><use href="#i-radar"/></svg><span>Radar sweep</span><svg class="icon grip"><use href="#i-grip"/></svg></button>
-      </div>
-      <div class="group">
-        <div class="group-head"><span class="legend">Text</span></div>
-        <button class="mod used"><svg class="icon"><use href="#i-term"/></svg><span>Terminal text</span><span class="led on"></span></button>
-      </div>
-      <div class="group">
-        <div class="group-head"><span class="legend">Ambient</span></div>
-        <button class="mod used"><svg class="icon"><use href="#i-grid"/></svg><span>Background grid</span><span class="led on"></span></button>
-        <button class="mod"><svg class="icon"><use href="#i-noise"/></svg><span>Data noise</span><svg class="icon grip"><use href="#i-grip"/></svg></button>
-      </div>
-    </div>
-  </aside>
-
-  <!-- ===================== Stage ===================== -->
-  <main class="stage" aria-label="Canvas">
-    <div class="stage-bar">
-      <span class="legend">Canvas</span>
-      <span class="num">16:9</span>
+  <!-- ============ Monitor ============ -->
+  <main class="monitor" aria-label="Monitor">
+    <div class="mon-bar">
+      <span class="legend">Monitor</span>
+      <span class="num" id="monRecipe">Scan a subject</span>
       <div class="spacer"></div>
+      <span class="num hide-narrow">1920×1080</span>
+      <span class="num hide-narrow">30 fps</span>
       <span class="led on"></span><span class="num">Live</span>
-      <span class="num">60 fps</span>
+      <button class="tbtn" title="Full screen preview (F)" aria-label="Full screen preview"><svg class="icon"><use href="#i-full"/></svg></button>
     </div>
-
-    <div class="stage-body">
+    <div class="mon-body">
       <div class="frame-wrap">
-        <div class="ruler-x" aria-hidden="true">
-          <span class="num" style="left:0">0</span><span class="num" style="left:25%">480</span><span class="num" style="left:50%">960</span><span class="num" style="left:75%">1440</span>
-        </div>
-        <div class="ruler-y" aria-hidden="true">
-          <span class="num" style="top:0">0</span><span class="num" style="top:44.44%">480</span><span class="num" style="top:88.88%">960</span>
-        </div>
+        <div class="ruler-x adv-only" aria-hidden="true"><span class="num" style="left:0">0</span><span class="num" style="left:25%">480</span><span class="num" style="left:50%">960</span><span class="num" style="left:75%">1440</span></div>
+        <div class="ruler-y adv-only" aria-hidden="true"><span class="num" style="top:0">0</span><span class="num" style="top:44.44%">480</span><span class="num" style="top:88.88%">960</span></div>
 
         <div class="canvas">
-          <svg class="render" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid meet" aria-label="Scan screen in the active dialect">
+          <svg class="render" viewBox="0 0 1920 1080" aria-label="Scan a subject, rendered in the active dialect">
             <defs>
               <filter id="phosphor" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
                 <feGaussianBlur in="SourceGraphic" stdDeviation="2.5" result="b1"/>
@@ -533,45 +489,28 @@ button { cursor: pointer; }
                 <feComponentTransfer in="b" result="bs"><feFuncA type="linear" slope=".55"/></feComponentTransfer>
                 <feMerge><feMergeNode in="bs"/><feMergeNode in="SourceGraphic"/></feMerge>
               </filter>
-              <pattern id="ambientGrid" width="60" height="60" patternUnits="userSpaceOnUse">
-                <path class="grid-line" d="M60 0H0V60"/>
-              </pattern>
-              <pattern id="scanFill" width="8" height="8" patternUnits="userSpaceOnUse">
-                <rect width="8" height="4" class="sig"/>
-              </pattern>
+              <pattern id="ambientGrid" width="60" height="60" patternUnits="userSpaceOnUse"><path class="grid-line" d="M60 0H0V60"/></pattern>
+              <pattern id="scanFill" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="4" class="sig"/></pattern>
               <linearGradient id="lightFall" x1="0" y1="0" x2="1" y2=".35">
-                <stop offset="0" stop-color="#fff" stop-opacity="1"/>
-                <stop offset=".55" stop-color="#fff" stop-opacity=".62"/>
-                <stop offset="1" stop-color="#fff" stop-opacity=".18"/>
+                <stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset=".55" stop-color="#fff" stop-opacity=".62"/><stop offset="1" stop-color="#fff" stop-opacity=".18"/>
               </linearGradient>
-              <mask id="subjectMask" maskUnits="userSpaceOnUse" x="120" y="280" width="640" height="600">
-                <rect x="120" y="280" width="640" height="600" fill="url(#lightFall)"/>
-              </mask>
+              <mask id="subjectMask" maskUnits="userSpaceOnUse" x="120" y="280" width="640" height="600"><rect x="120" y="280" width="640" height="600" fill="url(#lightFall)"/></mask>
               <clipPath id="feedClip"><rect x="122" y="282" width="636" height="596"/></clipPath>
               <linearGradient id="sweepTrail" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stop-color="var(--d-signal)" stop-opacity="0"/>
-                <stop offset="1" stop-color="var(--d-signal)" stop-opacity=".28"/>
+                <stop offset="0" stop-color="var(--d-signal)" stop-opacity="0"/><stop offset="1" stop-color="var(--d-signal)" stop-opacity=".28"/>
               </linearGradient>
             </defs>
 
-            <!-- Ambient: background grid -->
             <rect width="1920" height="1080" fill="url(#ambientGrid)"/>
-
             <g class="g-main">
-              <!-- Frames: corner brackets -->
               <path class="s-sig" d="M48 144V48H144M1776 48H1872V144M1872 936V1032H1776M144 1032H48V936"/>
-
-              <!-- Header -->
               <text x="120" y="160" class="fs-l hot">IDENT-SYS 4</text>
               <text x="120" y="204" class="fs-s sig">BIOMETRIC CROSS-REFERENCE // NODE 07</text>
               <text x="1800" y="160" class="fs-s sig" text-anchor="end">SYS-04 ONLINE</text>
               <text x="1800" y="204" class="fs-s dim" text-anchor="end">T+00:03:36</text>
-
-              <!-- Frames: divider rule -->
               <path class="s-dim" d="M120 236H1800"/>
               <path class="s-sig" style="stroke-width:2px" d="M120 228v16M540 232v8M960 228v16M1380 232v8M1800 228v16"/>
 
-              <!-- Feed panel with subject -->
               <text x="120" y="268" class="fs-xs dim">FEED A / CAM 02</text>
               <text x="760" y="268" class="fs-xs dim" text-anchor="end">0.4 MM</text>
               <g clip-path="url(#feedClip)">
@@ -580,55 +519,44 @@ button { cursor: pointer; }
                   <rect x="398" y="650" width="84" height="90"/>
                   <path d="M150 880C170 770 290 732 398 724L482 724C590 732 710 770 730 880Z"/>
                 </g>
-                <!-- Scanners: scan sweep -->
                 <rect x="120" y="520" width="640" height="80" fill="url(#sweepTrail)"/>
                 <path class="s-hot" style="stroke-width:3px" d="M120 600H760"/>
               </g>
               <rect x="121" y="281" width="638" height="598" class="s-dim"/>
 
-              <!-- Scanners: lock-on brackets -->
-              <g>
-                <path class="s-hot" d="M295 380V340H335M545 340H585V380M585 660V700H545M335 700H295V660"/>
-                <path class="s-sig" style="stroke-width:3px" d="M440 488V506M440 534V552M408 520H426M454 520H472"/>
-                <text x="295" y="328" class="fs-xs hot">LOCK 01</text>
-                <text x="585" y="328" class="fs-xs sig" text-anchor="end">TRK</text>
-                <rect x="292" y="708" width="228" height="34" class="bgc"/>
-                <text x="296" y="736" class="fs-xs sig">X 0440  Y 0520</text>
-              </g>
+              <path class="s-hot" d="M295 380V340H335M545 340H585V380M585 660V700H545M335 700H295V660"/>
+              <path class="s-alert" style="stroke-width:3px" d="M440 488V506M440 534V552M408 520H426M454 520H472"/>
+              <text x="295" y="328" class="fs-xs hot">LOCK 01</text>
+              <text x="585" y="328" class="fs-xs sig" text-anchor="end">TRK</text>
+              <rect x="292" y="708" width="228" height="34" class="bgc"/>
+              <text x="296" y="736" class="fs-xs sig">X 0440  Y 0520</text>
 
-              <!-- Readouts: match block -->
-              <rect x="840" y="280" width="520" height="100" class="sig"/>
-              <text x="866" y="356" class="fs-xl bgc">MATCH FOUND</text>
+              <rect x="840" y="280" width="520" height="100" class="blk"/>
+              <text x="866" y="356" class="fs-xl blk-ink" id="cvStatus">MATCH FOUND</text>
               <text x="1800" y="318" class="fs-s sig" text-anchor="end">RECORD 0447-K</text>
               <text x="1800" y="362" class="fs-s dim" text-anchor="end">CLEARANCE 3</text>
 
-              <!-- Readouts: label + value -->
               <text x="840" y="458" class="fs-s dim">SUBJECT</text>
-              <text x="1040" y="458" class="fs-m hot">KESTREL, A.</text>
+              <text x="1040" y="458" class="fs-m hot" id="cvName">KESTREL, A.</text>
               <text x="840" y="512" class="fs-s dim">ORIGIN</text>
-              <text x="1040" y="512" class="fs-m sig">OUTPOST 9</text>
+              <text x="1040" y="512" class="fs-m sig" id="cvDetail">OUTPOST 9</text>
               <text x="840" y="566" class="fs-s dim">LAST SEEN</text>
               <text x="1040" y="566" class="fs-m sig">DOCK 4  21:07</text>
 
-              <!-- Readouts: the selected readout -->
               <text x="1436" y="452" class="fs-s dim">CONFIDENCE</text>
-              <text x="1430" y="576" class="fs-xxl hot">97.4</text>
+              <text x="1430" y="576" class="fs-xxl hot" id="cvMatch">97.4</text>
               <text x="1704" y="576" class="fs-m sig">%</text>
 
               <path class="s-dim" d="M840 612H1800" stroke-dasharray="6 10"/>
-
-              <!-- Readouts: bar gauge -->
               <text x="840" y="672" class="fs-s dim">SIGNAL</text>
               <g id="gauge"></g>
 
-              <!-- Text: terminal -->
               <text x="840" y="738" class="fs-s sig">&gt; QUERY BIOMETRIC INDEX</text>
               <text x="840" y="778" class="fs-s sig">&gt; 14,203 RECORDS SCANNED</text>
               <text x="840" y="818" class="fs-s sig">&gt; CROSS-REF  ##########  DONE</text>
               <text x="840" y="858" class="fs-s hot">&gt; MATCH FOUND</text>
-              <rect x="1048" y="834" width="18" height="28" class="hot cursor"/>
+              <rect x="1048" y="834" width="18" height="28" class="hot cursor" id="cvCursor"/>
 
-              <!-- Data: waveform -->
               <text x="120" y="952" class="fs-xs dim">SCAN 3 OF 3</text>
               <text x="120" y="988" class="fs-xs dim">VOICE PRINT</text>
               <path class="s-dim" d="M840 940H1800"/>
@@ -639,175 +567,231 @@ button { cursor: pointer; }
           <div class="vignette" aria-hidden="true"></div>
         </div>
 
-        <div class="snap-guide" aria-hidden="true"></div>
-        <div class="selection" aria-hidden="true">
-          <i></i><i></i><i></i><i></i>
-          <span class="tag">Readout <span class="num">READ-02</span></span>
+        <div class="snap-guide adv-only" aria-hidden="true"></div>
+        <div class="selection adv-only" aria-hidden="true"><i></i><i></i><i></i><i></i><span class="tag">Readout <span class="num">READ-02</span></span></div>
+      </div>
+    </div>
+    <div class="mon-bar">
+      <div class="adv-only" style="display:flex;gap:4px;align-items:center">
+        <button class="tbtn on" title="Snap to grid" aria-label="Snap to grid" aria-pressed="true"><svg class="icon"><use href="#i-snap"/></svg></button>
+        <button class="tbtn" title="Safe area" aria-label="Safe area"><svg class="icon"><use href="#i-safe"/></svg></button>
+        <span class="num" style="margin-left:6px">Grid 8 px</span>
+      </div>
+      <div class="spacer"></div>
+      <span class="num adv-only">X 1412  Y 404</span>
+      <span class="num adv-only">Zoom 44%</span>
+
+    </div>
+  </main>
+
+  <!-- ============ Play bar ============ -->
+  <section class="playbar" aria-label="Playback">
+    <div class="transport">
+      <button class="play" title="Pause (Space)" aria-label="Pause"><svg class="icon"><use href="#i-pause"/></svg></button>
+      <div class="tc"><span class="now">00:03.60</span><span class="num">/ 08.00</span></div>
+    </div>
+    <div class="beatline" id="beatline"></div>
+    <div class="loopctl"><button class="tbtn on" aria-pressed="true" title="Loop the last beat (L)" aria-label="Loop the last beat"><svg class="icon"><use href="#i-loop"/></svg></button><span>Loops</span></div>
+  </section>
+
+  <!-- ============ Simple: control deck ============ -->
+  <section class="deck simple-only" aria-label="Make your clip">
+    <div class="step">
+      <div class="step-head"><span class="step-no">1</span><h2>Pick a screen</h2><span class="hint">7 screens</span></div>
+      <div class="recipes" id="recipes"></div>
+    </div>
+
+    <div class="step">
+      <div class="step-head"><span class="step-no">2</span><h2>Your content</h2><span class="hint">Updates live</span></div>
+      <div class="content">
+        <button class="drop" aria-label="Subject photo: photo.jpg. Drop a new photo or click to replace.">
+          <svg viewBox="0 0 168 168" aria-hidden="true">
+            <defs><linearGradient id="ph" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7b8189"/><stop offset="1" stop-color="#3a3e44"/></linearGradient>
+            <linearGradient id="phBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#565b62"/><stop offset="1" stop-color="#2b2e33"/></linearGradient></defs>
+            <rect width="168" height="168" fill="url(#phBg)"/>
+            <ellipse cx="84" cy="70" rx="30" ry="38" fill="url(#ph)"/>
+            <rect x="73" y="100" width="22" height="20" fill="#4a4f56"/>
+            <path d="M18 168C22 136 52 124 74 120h20c22 4 52 16 56 48z" fill="url(#ph)"/>
+          </svg>
+          <span class="file"><span class="num">photo.jpg</span><span>Replace</span></span>
+        </button>
+        <div class="fields">
+          <div class="fld"><label for="in-name">Name</label><div class="input"><input id="in-name" value="Kestrel, A."></div></div>
+          <div class="split">
+            <div class="fld"><label for="in-detail">Detail line</label><div class="input"><input id="in-detail" value="Outpost 9"></div></div>
+            <div class="fld"><label for="in-match">Match</label><div class="input"><input id="in-match" class="num" value="97.4"><span class="unit">%</span></div></div>
+          </div>
+          <span class="note">Your photo sits inside the lock-on frame.</span>
         </div>
       </div>
     </div>
 
-    <div class="stage-bar">
-      <button class="tbtn on" title="Snap to grid" aria-label="Snap to grid" aria-pressed="true"><svg class="icon"><use href="#i-snap"/></svg></button>
-      <button class="tbtn" title="Safe area" aria-label="Safe area"><svg class="icon"><use href="#i-safe"/></svg></button>
-      <span class="num">Grid 8 px</span>
-      <div class="spacer"></div>
-      <span class="num">X 1412  Y 404</span>
-      <span class="num">Zoom 44%</span>
+    <div class="step">
+      <div class="step-head"><span class="step-no">3</span><h2>Dialect and export</h2><span class="hint">Hover to preview</span></div>
+      <div class="style">
+        <div class="dcards" id="dcards">
+          <button class="dcard" data-d="mission" aria-pressed="true"><span class="pv mission" aria-hidden="true"><span class="big">0447</span><span class="rule"></span><span class="sm">ORBIT 2</span><span class="dot"></span></span><span class="nm">Mission</span></button>
+          <button class="dcard" data-d="cathode" aria-pressed="false"><span class="pv cathode" aria-hidden="true"><span class="big">0447</span><span class="bars"><i></i><i></i><i></i><i></i><i></i><i class="off"></i><i class="off"></i></span></span><span class="nm">Cathode</span></button>
+          <button class="dcard" data-d="siren" aria-pressed="false"><span class="pv siren" aria-hidden="true"><span class="big">0447</span><span class="hex"></span><span class="stripe"></span></span><span class="nm">Siren</span></button>
+        </div>
+        <div class="seg lg mono full" role="group" aria-label="Output size">
+          <button aria-pressed="true">16:9</button><button>9:16</button><button>1:1</button><button>Overlay</button>
+        </div>
+        <div class="export-row">
+          <div class="export"><button><svg class="icon"><use href="#i-export"/></svg>Export MP4</button><button aria-label="Choose format"><svg class="icon"><use href="#i-down"/></svg></button></div>
+          <span class="export-meta">1920×1080<br>8.0 s loop</span>
+        </div>
+      </div>
     </div>
-  </main>
+  </section>
 
-  <!-- ===================== Inspector ===================== -->
-  <aside class="inspector" aria-label="Settings">
+  <!-- ============ Advanced: library ============ -->
+  <aside class="library adv-only" aria-label="Module library">
+    <div class="panel-head"><span class="legend">Modules</span><span class="num" style="color:var(--text-lo)">17</span></div>
+    <div class="scroll" style="flex:1" id="library"></div>
+  </aside>
+
+  <!-- ============ Advanced: inspector ============ -->
+  <aside class="inspector adv-only" aria-label="Module settings">
     <div class="insp-title">
-      <svg class="icon" style="color:var(--accent)"><use href="#i-readout"/></svg>
-      <h2>Readout</h2>
-      <span class="num">READ-02</span>
+      <svg class="icon" style="color:var(--accent-text)"><use href="#i-readout"/></svg>
+      <h2>Readout</h2><span class="num">READ-02</span>
       <button class="tbtn" aria-label="More" title="More"><svg class="icon"><use href="#i-more"/></svg></button>
     </div>
     <div class="scroll" style="flex:1">
-
       <section class="sect">
         <div class="sect-head"><span class="legend">Content</span></div>
-        <div class="row"><label for="f-label">Label</label><div class="field text"><input id="f-label" value="Confidence"></div></div>
-        <div class="row"><label for="f-val">Value</label>
-          <div class="triple">
-            <div class="field"><input id="f-val" class="num" value="97.4"></div>
-            <div class="field"><input class="num" value="%" aria-label="Unit"></div>
-          </div>
-        </div>
-        <div class="row"><span class="lbl">Decimals</span>
-          <div class="stepper" style="width:96px"><button aria-label="Fewer decimals">−</button><span class="num">1</span><button aria-label="More decimals">+</button></div>
-        </div>
+        <div class="row"><span class="lbl">Label</span><div class="field text"><input value="Confidence" aria-label="Label"></div></div>
+        <div class="row"><span class="lbl">Value</span><div class="pair"><div class="field"><input class="num" value="97.4" aria-label="Value"></div><div class="field"><input class="num" value="%" aria-label="Unit"></div></div></div>
       </section>
-
       <section class="sect">
         <div class="sect-head"><span class="legend">Data source</span><span class="aside">Drives the value</span></div>
-        <div class="seg full" role="group" aria-label="Data source" style="margin-bottom:var(--s-3)">
-          <button>Static</button><button aria-pressed="true">Noise</button><button>Timer</button><button>Audio</button>
-        </div>
-        <div class="row"><span class="lbl">Range</span>
-          <div class="pair">
-            <div class="field"><input class="num" value="90.0" aria-label="Minimum"></div>
-            <div class="field"><input class="num" value="99.9" aria-label="Maximum"></div>
-          </div>
-        </div>
-        <div class="row"><span class="lbl">Rate</span>
-          <div class="slider"><div class="track"><span class="ticks"></span><span class="fill" style="width:25%"></span><span class="needle" style="left:25%"></span></div><span class="num">0.25 Hz</span></div>
-        </div>
+        <div class="seg full" role="group" aria-label="Data source" style="margin-bottom:var(--s-3)"><button>Static</button><button aria-pressed="true">Noise</button><button>Timer</button><button>Audio</button></div>
+        <div class="row"><span class="lbl">Range</span><div class="pair"><div class="field"><input class="num" value="90.0" aria-label="Minimum"></div><div class="field"><input class="num" value="99.9" aria-label="Maximum"></div></div></div>
+        <div class="row"><span class="lbl">Rate</span><div class="slider"><div class="track"><span class="ticks"></span><span class="fill" style="width:25%"></span><span class="needle" style="left:25%"></span></div><span class="num">0.25 Hz</span></div></div>
       </section>
-
       <section class="sect">
-        <div class="sect-head"><span class="legend">Look</span><span class="aside" id="lookAside">Within Cathode</span></div>
+        <div class="sect-head"><span class="legend">Look</span><span class="aside" id="lookAside">Within Mission</span></div>
         <div class="row"><span class="lbl">Color</span>
           <div class="chips" role="group" aria-label="Palette color">
-            <button class="chip" aria-pressed="false" title="Signal" aria-label="Signal"><i style="background:var(--d-signal)"></i></button>
-            <button class="chip" aria-pressed="true" title="Hot" aria-label="Hot"><i style="background:var(--d-hot)"></i></button>
-            <button class="chip" aria-pressed="false" title="Dim" aria-label="Dim"><i style="background:var(--d-dim)"></i></button>
-            <button class="chip" aria-pressed="false" title="Alert" aria-label="Alert"><i style="background:var(--d-alert)"></i></button>
-            <span class="chips-note">Hot</span>
+            <button class="chip" aria-pressed="false" aria-label="Signal" title="Signal"><i style="background:var(--d-signal)"></i></button>
+            <button class="chip" aria-pressed="true" aria-label="Hot" title="Hot"><i style="background:var(--d-hot)"></i></button>
+            <button class="chip" aria-pressed="false" aria-label="Dim" title="Dim"><i style="background:var(--d-dim)"></i></button>
+            <button class="chip" aria-pressed="false" aria-label="Alert" title="Alert"><i style="background:var(--d-alert)"></i></button>
           </div>
         </div>
         <div class="knobs" id="knobs"></div>
       </section>
-
       <section class="sect">
-        <div class="sect-head"><span class="legend">Motion</span><span class="aside">Cathode steps</span></div>
-        <div class="motion-row"><span class="lbl"><svg viewBox="0 0 18 10"><path d="M1 9L17 1V9z"/></svg>In</span><div class="field select">Type-on<svg class="icon"><use href="#i-down"/></svg></div><div class="field"><input class="num" value="0.40" aria-label="In duration"><span class="num unit">s</span></div></div>
-        <div class="motion-row"><span class="lbl"><svg viewBox="0 0 18 10"><path d="M1 3h16v4H1z"/></svg>Loop</span><div class="field select">Tick<svg class="icon"><use href="#i-down"/></svg></div><div class="field"><input class="num" value="0.12" aria-label="Loop interval"><span class="num unit">s</span></div></div>
-        <div class="motion-row"><span class="lbl"><svg viewBox="0 0 18 10"><path d="M1 1L17 9H1z"/></svg>Out</span><div class="field select">Cut<svg class="icon"><use href="#i-down"/></svg></div><div class="field"><input class="num" value="0.00" aria-label="Out duration"><span class="num unit">s</span></div></div>
+        <div class="sect-head"><span class="legend">Motion</span></div>
+        <div class="motion-row"><span class="lbl"><svg viewBox="0 0 18 10"><path d="M1 9L17 1V9z"/></svg>In</span><div class="field select">Count up<svg class="icon"><use href="#i-down"/></svg></div><div class="field"><input class="num" value="0.40" aria-label="In duration"><span class="unit">s</span></div></div>
+        <div class="motion-row"><span class="lbl"><svg viewBox="0 0 18 10"><path d="M1 3h16v4H1z"/></svg>Loop</span><div class="field select">Drift<svg class="icon"><use href="#i-down"/></svg></div><div class="field"><input class="num" value="0.12" aria-label="Loop interval"><span class="unit">s</span></div></div>
+        <div class="motion-row"><span class="lbl"><svg viewBox="0 0 18 10"><path d="M1 1L17 9H1z"/></svg>Out</span><div class="field select">Fade<svg class="icon"><use href="#i-down"/></svg></div><div class="field"><input class="num" value="0.20" aria-label="Out duration"><span class="unit">s</span></div></div>
       </section>
-
       <section class="sect">
         <div class="sect-head"><span class="legend">Position</span><span class="aside">Canvas px</span></div>
         <div class="quad">
-          <div class="field"><span class="unit">X</span><input class="num" value="1412"></div>
-          <div class="field"><span class="unit">Y</span><input class="num" value="404"></div>
-          <div class="field"><span class="unit">W</span><input class="num" value="396"></div>
-          <div class="field"><span class="unit">H</span><input class="num" value="192"></div>
+          <div class="field"><span class="unit">X</span><input class="num" value="1412" aria-label="X"></div>
+          <div class="field"><span class="unit">Y</span><input class="num" value="404" aria-label="Y"></div>
+          <div class="field"><span class="unit">W</span><input class="num" value="396" aria-label="Width"></div>
+          <div class="field"><span class="unit">H</span><input class="num" value="192" aria-label="Height"></div>
         </div>
       </section>
-
       <section class="sect">
-        <div class="sect-head"><span class="legend">Dialect surface</span><span class="aside" id="dialectAside">Cathode</span></div>
-        <div class="row" style="margin-bottom:var(--s-2)"><span class="lbl">Phosphor</span>
-          <div class="seg full" role="group" aria-label="Phosphor"><button aria-pressed="true">Green</button><button>Amber</button><button>White</button></div>
-        </div>
+        <div class="sect-head"><span class="legend">Dialect</span><button class="btn" style="height:24px"><svg class="icon" style="width:14px;height:14px"><use href="#i-fork"/></svg><span id="forkLbl">Fork Mission</span></button></div>
+        <div class="seg full" role="group" aria-label="Dialect" id="advDialect" style="margin-bottom:var(--s-4)"><button data-d="mission" aria-pressed="true">Mission</button><button data-d="cathode">Cathode</button><button data-d="siren">Siren</button></div>
         <div id="surface"></div>
       </section>
     </div>
   </aside>
 
-  <!-- ===================== Beat strip ===================== -->
-  <section class="beats" aria-label="Beats">
-    <div class="names-head">
-      <span class="legend">Beats</span>
-      <button class="tbtn" title="Add beat" aria-label="Add beat"><svg class="icon"><use href="#i-plus"/></svg></button>
-    </div>
-    <div class="ruler" id="ruler"></div>
-    <div class="beat-meta">
+  <!-- ============ Advanced: lanes ============ -->
+  <section class="lanes-panel adv-only" aria-label="Module beat lanes">
+    <div class="lane-names" id="laneNames"></div>
+    <div class="lanes" id="lanes"></div>
+    <div class="lanes-side">
       <div class="line"><span>Beats</span><span class="num">5</span></div>
       <div class="line"><span>Length</span><span class="num">8.00 s</span></div>
       <div class="line"><span>Loop</span><span class="num">Hold</span></div>
     </div>
-    <div class="beat-row">
-      <button class="beat" style="flex:0.8"><span class="name"><b>1</b>Boot</span><span class="num dur">0.8 s</span></button>
-      <button class="beat" style="flex:2.4"><span class="name"><b>2</b>Search</span><span class="num dur">2.4 s</span></button>
-      <button class="beat active" style="flex:1.2"><span class="name"><b>3</b>Lock on</span><span class="num dur">1.2 s</span></button>
-      <button class="beat" style="flex:1.6"><span class="name"><b>4</b>Match</span><span class="num dur">1.6 s</span></button>
-      <button class="beat" style="flex:2.0"><span class="name"><b>5</b>Hold</span><span class="num dur">2.0 s<svg class="icon"><use href="#i-loop"/></svg></span></button>
-    </div>
-    <div class="lane-names" id="laneNames"></div>
-    <div class="lanes" id="lanes">
-      <div class="beat-lines"><span style="left:10%"></span><span style="left:40%"></span><span style="left:55%"></span><span style="left:75%"></span></div>
-      <div class="playhead" style="left:45%"></div>
-    </div>
-  </section>
-
-  <!-- ===================== Dialect switcher ===================== -->
-  <section class="dialects" aria-label="Dialect">
-    <div class="panel-head"><span class="legend">Dialect</span><span class="dial-foot hint" style="padding:0">Hover to preview</span></div>
-    <div class="dialect-cards">
-      <button class="dcard" data-d="cathode" aria-pressed="true">
-        <span class="pv cathode" aria-hidden="true"><span class="big">0447</span><span class="bars"><i></i><i></i><i></i><i></i><i></i><i class="off"></i><i class="off"></i></span></span>
-        <span class="nm"><span class="led on"></span>Cathode</span>
-      </button>
-      <button class="dcard" data-d="mission" aria-pressed="false">
-        <span class="pv mission" aria-hidden="true"><span class="big">0447</span><span class="rule"></span><span class="sm">ORBIT 2</span><span class="dot"></span></span>
-        <span class="nm"><span class="led"></span>Mission</span>
-      </button>
-      <button class="dcard" data-d="siren" aria-pressed="false">
-        <span class="pv siren" aria-hidden="true"><span class="big">0447</span><span class="hex"></span><span class="stripe"></span></span>
-        <span class="nm"><span class="led"></span>Siren</span>
-      </button>
-    </div>
-    <div class="dial-foot">
-      <button class="btn" id="forkBtn"><svg class="icon"><use href="#i-fork"/></svg><span>Fork Cathode</span></button>
-      <span class="num hint">3 of 3</span>
-    </div>
   </section>
 </div>
 
+<div class="compare" id="compare"></div>
+
 <script>
-// Static mockup helpers: draw repeated marks, wire the mode and dialect switches.
 const NS = "http://www.w3.org/2000/svg";
 const el = (tag, attrs, parent) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); parent && parent.appendChild(n); return n; };
+const root = document.documentElement;
+const q = new URLSearchParams(location.search);
 
-// Bar gauge: 22 blocks, 17 lit
+/* ---------- Canvas details ---------- */
 const gauge = document.getElementById("gauge");
 for (let i = 0; i < 22; i++) el("rect", { x: 1008 + i * 36, y: 646, width: 28, height: 30, class: i < 17 ? "sig" : "dim" }, gauge);
-
-// Waveform: deterministic sum of sines with an envelope
 let d = "";
 for (let x = 840; x <= 1800; x += 4) {
-  const t = (x - 840) / 960;
-  const env = Math.sin(Math.PI * t) ** 0.6;
+  const t = (x - 840) / 960, env = Math.sin(Math.PI * t) ** 0.6;
   const y = 940 + env * (26 * Math.sin(x * 0.06) + 14 * Math.sin(x * 0.173 + 1.3) + 6 * Math.sin(x * 0.41));
   d += (x === 840 ? "M" : "L") + x + " " + y.toFixed(1);
 }
 document.getElementById("wave").setAttribute("d", d);
 
-// Knobs: flat dials with 11 detents
+/* ---------- Beats (play bar) ---------- */
+const beats = [["Boot", 0.8], ["Search", 2.4], ["Lock on", 1.2], ["Match", 1.6], ["Hold", 2.0]];
+const total = 8, now = 3.6;
+const bl = document.getElementById("beatline");
+let t0 = 0;
+beats.forEach(([n, dur]) => {
+  const fill = Math.max(0, Math.min(1, (now - t0) / dur));
+  const isNow = now >= t0 && now < t0 + dur;
+  bl.insertAdjacentHTML("beforeend", `<button class="bt${isNow ? " now" : ""}" style="flex:${dur}" title="Jump to ${n}"><span class="lbl">${n}<span class="num">${dur.toFixed(1)} s</span></span><span class="bar"><i style="width:${fill * 100}%"></i></span></button>`);
+  t0 += dur;
+});
+bl.insertAdjacentHTML("beforeend", `<span class="ph" style="left:${now / total * 100}%"></span>`);
+
+/* ---------- Recipes ---------- */
+const recipes = [
+  ["Scan a subject", '<path d="M4 4h18v28H4z"/><path d="M8 11V9h2M16 9h2v2M18 25v2h-2M10 27H8v-2"/><path d="M27 7h14M27 13h30M27 17h24M27 21h28" /><path d="M27 29c2 0 2-3 4-3s2 5 4 5 2-4 4-4 2 2 4 2 2-1 4-1 2 1 4 1 2-2 4-2"/>'],
+  ["Location lock", '<circle cx="18" cy="18" r="12"/><circle cx="18" cy="18" r="6" stroke-opacity=".5"/><path d="M18 18l8.5-8.5"/><path d="M36 6h22v24H36z" stroke-opacity=".5"/><path d="M41 6v24M47 6v24M53 6v24M36 12h22M36 18h22M36 24h22" stroke-opacity=".3"/><path d="M45 15h6v6h-6z"/>'],
+  ["Data readout", '<path d="M10 9h8v18h-8zM22 9h8v18h-8z" stroke-width="2.4"/><path d="M34 27h2" stroke-width="2.4"/><path d="M40 9h8v18h-8z" stroke-width="2.4"/><path d="M10 31h44" stroke-opacity=".5"/>'],
+  ["Boot intro", '<path d="M8 8h16M8 12h22M8 16h12" stroke-opacity=".6"/><path d="M18 22h28" stroke-width="2.4"/><path d="M48 19v6" stroke-width="3"/><path d="M18 29h28" stroke-opacity=".5"/><path d="M18 29h17"/>'],
+  ["Lower third", '<path d="M6 22h30v8H6z"/><path d="M9 26h18" stroke-width="2"/><path d="M6 19h14" stroke-opacity=".6"/><path d="M36 22l4 4-4 4" stroke-opacity=".6"/>'],
+  ["Starting soon", '<path d="M14 10h7v14h-7zM24 10h7v14h-7zM36 10h7v14h-7zM46 10h7v14h-7z" stroke-width="1.6"/><path d="M33.5 14v1M33.5 19v1" stroke-width="2"/><path d="M14 29h39" stroke-opacity=".5"/><path d="M14 29h24"/>'],
+  ["Incoming message", '<path d="M6 26v4M10 22v8M14 18v12M18 14v16" stroke-width="1.8"/><path d="M26 10h28M26 16h24M26 22h14" /><path d="M42 20v4" stroke-width="2.4"/>'],
+];
+const rWrap = document.getElementById("recipes");
+recipes.forEach(([n, svg], i) => {
+  rWrap.insertAdjacentHTML("beforeend", `<button class="recipe" aria-pressed="${i === 0}"><svg class="th" viewBox="0 0 64 36" aria-hidden="true">${svg}</svg><span>${n}</span></button>`);
+});
+rWrap.addEventListener("click", e => {
+  const b = e.target.closest(".recipe"); if (!b) return;
+  rWrap.querySelectorAll(".recipe").forEach(x => x.setAttribute("aria-pressed", x === b));
+  document.getElementById("monRecipe").textContent = b.textContent;
+});
+
+/* ---------- Live content fields (simple view) ---------- */
+const bind = (id, target, fmt) => document.getElementById(id).addEventListener("input", e => { document.getElementById(target).textContent = fmt(e.target.value); });
+bind("in-name", "cvName", v => v.toUpperCase());
+bind("in-detail", "cvDetail", v => v.toUpperCase());
+bind("in-match", "cvMatch", v => v);
+
+/* ---------- Library (advanced) ---------- */
+const lib = [
+  ["Frames", [["i-brackets", "Corner brackets", 1], ["i-panel", "Panel frame"], ["i-rule", "Divider rule", 1]]],
+  ["Scanners", [["i-lock", "Lock-on brackets", 1], ["i-sweep", "Scan sweep", 1]]],
+  ["Readouts", [["i-readout", "Readout", 1], ["i-gauge", "Bar gauge", 1], ["i-dial", "Ring dial"]]],
+  ["Data", [["i-wave", "Waveform", 1], ["i-spectrum", "Bar spectrum"], ["i-graph", "Line graph"]]],
+  ["Navigation", [["i-radar", "Radar sweep"], ["i-map", "Map grid"]]],
+  ["Text", [["i-term", "Terminal text", 1], ["i-plate", "Name plate"]]],
+  ["Timing", [["i-count", "Countdown"]]],
+  ["Ambient", [["i-grid", "Background grid", 1], ["i-noise", "Data noise"]]],
+];
+document.getElementById("library").innerHTML = lib.map(([g, items]) =>
+  `<div class="group"><div class="group-head"><span class="legend">${g}</span></div>` +
+  items.map(([ic, n, used]) => `<button class="mod${used ? " used" : ""}"><svg class="icon"><use href="#${ic}"/></svg><span>${n}</span>${used ? '<span class="led on" title="On this screen"></span>' : ""}</button>`).join("") +
+  `</div>`).join("");
+
+/* ---------- Knobs ---------- */
 function knob(label, value, frac) {
   const wrap = document.createElement("div"); wrap.className = "knob";
   const s = el("svg", { viewBox: "-26 -26 52 52" }, wrap);
@@ -823,24 +807,20 @@ function knob(label, value, frac) {
   wrap.insertAdjacentHTML("beforeend", `<span class="num">${value}</span><span class="lbl">${label}</span>`);
   return wrap;
 }
-const knobs = document.getElementById("knobs");
-knobs.append(knob("Weight", "2.0 px", 0.4), knob("Size", "1.25×", 0.6), knob("Tracking", "+0.02", 0.5));
+document.getElementById("knobs").append(knob("Weight", "2.0 px", 0.4), knob("Size", "1.25×", 0.6), knob("Tracking", "+0.02", 0.5));
 
-// Dialect surface sliders
-const surface = document.getElementById("surface");
-[["Bloom", .62], ["Scanlines", .80], ["Curvature", .18], ["Noise", .12], ["Flicker", .05]].forEach(([n, v]) => {
-  surface.insertAdjacentHTML("beforeend",
-    `<div class="row"><span class="lbl">${n}</span><div class="slider"><div class="track"><span class="ticks"></span><span class="fill" style="width:${v * 100}%"></span><span class="needle" style="left:${v * 100}%"></span></div><span class="num">${v.toFixed(2)}</span></div></div>`);
-});
-
-// Beat ruler: 0.5 s ticks over 8 s
-const ruler = document.getElementById("ruler");
-for (let i = 0; i <= 16; i++) {
-  const major = i % 2 === 0;
-  ruler.insertAdjacentHTML("beforeend", `<span class="tick${major ? " major" : ""}" style="left:${i / 16 * 100}%">${major && i < 16 ? `<span class="num">${i / 2}</span>` : ""}</span>`);
+/* ---------- Dialect surface sliders (advanced) ---------- */
+const surfaces = {
+  mission: [["Bloom", 0], ["Scanlines", 0], ["Curvature", 0], ["Noise", .04], ["Flicker", 0]],
+  cathode: [["Bloom", .62], ["Scanlines", .8], ["Curvature", .18], ["Noise", .12], ["Flicker", .05]],
+  siren: [["Bloom", .35], ["Scanlines", .2], ["Curvature", 0], ["Noise", .08], ["Flicker", .15]],
+};
+function renderSurface(dn) {
+  document.getElementById("surface").innerHTML = surfaces[dn].map(([n, v]) =>
+    `<div class="row"><span class="lbl">${n}</span><div class="slider"><div class="track"><span class="ticks"></span><span class="fill" style="width:${v * 100}%"></span><span class="needle" style="left:${v * 100}%"></span></div><span class="num">${v.toFixed(2)}</span></div></div>`).join("");
 }
 
-// Module lanes: in / loop / out spans in percent of 8 s
+/* ---------- Lanes (advanced) ---------- */
 const lanes = [
   ["i-grid", "Background grid", [0, 5], [5, 100]],
   ["i-brackets", "Corner brackets", [0, 10], [10, 100]],
@@ -850,46 +830,84 @@ const lanes = [
   ["i-readout", "Readout", [55, 60], [60, 100], null, true],
   ["i-wave", "Waveform", [10, 15], [15, 100]],
 ];
-const names = document.getElementById("laneNames"), laneBox = document.getElementById("lanes");
-const ph = laneBox.querySelector(".playhead");
-lanes.forEach(([ic, n, inn, loop, out, sel]) => {
-  names.insertAdjacentHTML("beforeend", `<div class="${sel ? "sel" : ""}"><svg class="icon" style="width:12px;height:12px"><use href="#${ic}"/></svg>${n}</div>`);
-  const seg = (c, r) => r ? `<i class="${c}" style="left:${r[0]}%;width:${r[1] - r[0]}%"></i>` : "";
-  ph.insertAdjacentHTML("beforebegin", `<div class="lane${sel ? " sel" : ""}">${seg("in", inn)}${seg("loop", loop)}${seg("out", out)}</div>`);
+const seg = (c, r) => r ? `<i class="${c}" style="left:${r[0]}%;width:${r[1] - r[0]}%"></i>` : "";
+document.getElementById("laneNames").innerHTML = lanes.map(([ic, n, , , , sel]) => `<div class="${sel ? "sel" : ""}"><svg class="icon" style="width:13px;height:13px"><use href="#${ic}"/></svg>${n}</div>`).join("");
+document.getElementById("lanes").innerHTML =
+  [10, 40, 55, 75].map(p => `<span class="bl" style="left:${p}%"></span>`).join("") +
+  lanes.map(([, , inn, loop, out, sel]) => `<div class="lane${sel ? " sel" : ""}">${seg("in", inn)}${seg("loop", loop)}${seg("out", out)}</div>`).join("") +
+  `<span class="ph" style="left:${now / total * 100}%"></span>`;
+
+/* ---------- Dialect: hover previews, click commits. Canvas only; chrome never changes. ---------- */
+const names = { mission: "Mission", cathode: "Cathode", siren: "Siren" };
+let committed = "mission";
+function showDialect(dn) {
+  root.dataset.dialect = dn;
+  document.getElementById("lookAside").textContent = "Within " + names[dn];
+  renderSurface(dn);
+}
+function commitDialect(dn) {
+  committed = dn; showDialect(dn);
+  document.querySelectorAll(".dcard").forEach(c => c.setAttribute("aria-pressed", c.dataset.d === dn));
+  document.querySelectorAll("#advDialect button").forEach(c => c.setAttribute("aria-pressed", c.dataset.d === dn));
+  document.getElementById("forkLbl").textContent = "Fork " + names[dn];
+}
+document.querySelectorAll(".dcard, #advDialect button").forEach(c => {
+  c.addEventListener("mouseenter", () => showDialect(c.dataset.d));
+  c.addEventListener("mouseleave", () => showDialect(committed));
+  c.addEventListener("focus", () => showDialect(c.dataset.d));
+  c.addEventListener("blur", () => showDialect(committed));
+  c.addEventListener("click", () => commitDialect(c.dataset.d));
 });
 
-// Color mode
-const root = document.documentElement;
-function setMode(m) {
-  root.dataset.theme = m;
-  document.querySelectorAll("#modeSeg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === m));
+/* ---------- View toggle ---------- */
+function setView(v) {
+  root.dataset.view = v;
+  document.querySelectorAll("#viewSeg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.view === v));
 }
-document.querySelectorAll("#modeSeg button").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
+document.querySelectorAll("#viewSeg button").forEach(b => b.addEventListener("click", () => setView(b.dataset.view)));
 
-// Dialect: hover previews, click commits. Re-tints chrome accent and canvas together.
-let committed = "cathode";
-const label = { cathode: "Cathode", mission: "Mission", siren: "Siren" };
-function show(dname) {
-  root.dataset.dialect = dname;
-  document.getElementById("dialectAside").textContent = label[dname];
-  document.getElementById("lookAside").textContent = "Within " + label[dname];
+/* ---------- Chrome direction (mockup review) ---------- */
+const dirs = {
+  a: { surface: "gray", accent: "orange", title: "A  Signal orange on cool gray", note: "Light mode: cool instrument gray. Lab equipment, safety orange." },
+  b: { surface: "paper", accent: "ultramarine", title: "B  Ultramarine on warm off-white", note: "Light mode: warm off-white. Drafting paper, blueprint ink." },
+  c: { surface: "graphite", accent: "vermilion", title: "C  Vermilion on graphite", note: "Dark mode: graphite. Studio rack gear, record-light red." },
+};
+function setDir(k) {
+  const dd = dirs[k] || dirs.a;
+  root.dataset.surface = dd.surface; root.dataset.accent = dd.accent;
+  document.querySelectorAll(".review [data-dir]").forEach(b => b.setAttribute("aria-pressed", b.dataset.dir === k));
 }
-document.querySelectorAll(".dcard").forEach(c => {
-  c.addEventListener("mouseenter", () => show(c.dataset.d));
-  c.addEventListener("mouseleave", () => show(committed));
-  c.addEventListener("click", () => {
-    committed = c.dataset.d; show(committed);
-    document.querySelectorAll(".dcard").forEach(x => {
-      const on = x === c; x.setAttribute("aria-pressed", on); x.querySelector(".led").classList.toggle("on", on);
-    });
-    document.querySelector("#forkBtn span").textContent = "Fork " + label[committed];
+document.querySelectorAll(".review [data-dir]").forEach(b => b.onclick = () => { setDir(b.dataset.dir); history.replaceState(null, "", "?dir=" + b.dataset.dir + "&view=" + root.dataset.view); });
+
+/* ---------- Compare: three iframes of this page, scaled to fit ---------- */
+function buildCompare(view) {
+  document.body.classList.add("comparing");
+  const c = document.getElementById("compare");
+  c.innerHTML = Object.entries(dirs).map(([k, dd]) =>
+    `<figure><div class="shot"><iframe src="?embed=1&dir=${k}&view=${view}" title="${dd.title}" loading="eager"></iframe></div><figcaption>${dd.title}<span>${dd.note}</span></figcaption></figure>`).join("");
+  const fit = () => c.querySelectorAll(".shot").forEach(s => {
+    const k = s.clientWidth / 1440; s.style.height = 900 * k + "px"; s.querySelector("iframe").style.transform = `scale(${k})`;
   });
-});
+  fit(); addEventListener("resize", fit);
+}
+document.getElementById("cmpBtn").onclick = () => { location.search = "?compare=1&view=" + root.dataset.view; };
 
-// Deep links for screenshots: ?mode=putty&dialect=mission
-const q = new URLSearchParams(location.search);
-if (q.get("mode")) setMode(q.get("mode"));
-if (q.get("dialect")) document.querySelector(`.dcard[data-d="${q.get("dialect")}"]`)?.click();
+/* ---------- Init from URL: ?dir=a|b|c &view=simple|advanced &dialect=… &embed=1 &compare=1 &clean=1 ---------- */
+if (q.get("embed")) document.body.classList.add("embed");
+if (q.get("clean")) document.body.classList.add("clean");
+setDir(q.get("dir") || "a");
+setView(q.get("view") === "advanced" ? "advanced" : "simple");
+commitDialect(names[q.get("dialect")] ? q.get("dialect") : "mission");
+if (q.get("compare")) {
+  buildCompare(root.dataset.view);
+  document.getElementById("cmpBtn").setAttribute("aria-pressed", "true");
+  document.querySelectorAll(".review [data-dir]").forEach(b => b.setAttribute("aria-pressed", "false"));
+  document.getElementById("cmpBtn").textContent = "Back to single view";
+  document.getElementById("cmpBtn").onclick = () => { location.search = "?view=" + root.dataset.view; };
+  document.querySelectorAll(".review [data-dir]").forEach(b => { b.onclick = () => { location.search = "?dir=" + b.dataset.dir + "&view=" + root.dataset.view; }; });
+  document.querySelector(".review").insertAdjacentHTML("beforeend", `<div class="grp">Compare <button data-cv="simple" aria-pressed="${root.dataset.view === "simple"}">Simple</button><button data-cv="advanced" aria-pressed="${root.dataset.view === "advanced"}">Advanced</button></div>`);
+  document.querySelectorAll("[data-cv]").forEach(b => b.onclick = () => { location.search = "?compare=1&view=" + b.dataset.cv; });
+}
 </script>
 </body>
 </html>
