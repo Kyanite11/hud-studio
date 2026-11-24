@@ -3,6 +3,7 @@
 import { createPost, SURFACE_DEFAULTS } from "./post.js";
 import { DIALECTS, DIALECT_ORDER, FONT_LOADS } from "./dialects.js";
 import { MODULES, LIBRARY_ORDER } from "./modules.js";
+import "./modules3d.js";
 import { TEMPLATES, TEMPLATE_GROUPS, templateById } from "./templates.js";
 import { renderScene, W, H } from "./scene.js";
 import { loadWeather, sampleWeather } from "./weather.js";

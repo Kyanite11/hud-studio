@@ -1271,3 +1271,5 @@ def("datastream", {
 });
 
 export const LIBRARY_ORDER = ["pane", "text", "terminal", "plate", "readout", "gauge", "table", "graph", "waveform", "datastream", "radar", "map", "lock", "scan", "wireframe", "marks", "image", "countdown", "weather", "lamps"];
+
+export { def, stepT, typed, cross, ticks, shape, glass, tag };

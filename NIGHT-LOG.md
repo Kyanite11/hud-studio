@@ -36,3 +36,38 @@
 **Rough**
 - Group resize isn't there yet; the handles only show for a single element.
 - There's no undo button in the UI, only the shortcuts (listed in the Screen inspector).
+
+## Phase 3: 3D wireframes and space graphics
+
+**Changed**
+- three.js r160 is vendored in `app/vendor/` (MIT, license file alongside). It's used for geometry, transforms and cameras only.
+- New `vector.js` projects three.js line scenes and draws them as strokes into the 2D source canvas, so they go through the dialect surface like everything else.
+  - Strokes are batched by role (line, mark, dim) and depth band, so each scene is a few draw calls.
+  - Distant lines fade.
+  - Spheres hide what's behind them (a planet's back face).
+  - It clips the near plane and the element box.
+  - In Mission it adds a soft phosphor glow under the nearest lines. In Cathode it snaps lines to a 3 px raster.
+- New modules in a "Space" library group:
+  - **Spacecraft**: a capsule with service module, engine bell, RCS quads, antenna and solar wings; or a deep-space probe with dish, magnetometer boom and RTGs. Callout leaders are optional.
+  - **Planet and orbits**: a lat/long sphere with hidden-line fade, a parking orbit, a transfer ellipse, an approach arc with chevrons, a craft marker riding the orbit and periapsis labels.
+  - **Terrain mesh**: a ridged height field flying toward the camera, with a landing-site marker and altitude readout.
+  - **Docking alignment**: a station face with docking ring and guide petals, a standoff cross target (parallax shows the error), receding corridor gates and a fixed boresight reticle. It reads out range and lateral/vertical error, then turns ALIGNED.
+  - **Schematic object**: a rocket engine or a reactor core, turning slowly, with lettered callouts.
+  - **Star field and trajectory**: magnitude classes, sun and orbits, a transfer half-ellipse that draws on with tick marks, DEP/ARR/TCM labels and a craft marker.
+- The original wireframe module (pod, ring station, globe, lattice) now renders through the same 3D path, so the 2001 pod and the weather globe get depth fade and glow.
+- Where they're used:
+  - Mission console: a true 3D terrain in the trajectory screen.
+  - Docking console: docking alignment as the hero, planet approach on the side.
+  - Be right back: the capsule.
+  - Starting soon: the trajectory plot as the hero.
+  - Channel intro: a small reactor core.
+
+**Checks**: all touched templates hold 60 fps in both dialects (median 16.7 ms, p95 16.8 ms). Still one WebGL context.
+
+**Decisions**
+- No three.js WebGLRenderer. A second GL context per module would break the context cap and skip the surface pipeline. Drawing as 2D strokes keeps one context and makes thumbnails and export match.
+- Callouts and labels are 2D, placed from projected 3D anchors.
+
+**Rough**
+- Hidden-line removal only knows spheres. Spacecraft lines show through their own hulls (it reads as a wireframe, which suits the look).
+- Terrain is rewritten each frame (about 2,000 segments). That's cheap now, but it's the heaviest module.
