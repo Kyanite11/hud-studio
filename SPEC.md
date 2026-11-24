@@ -4,11 +4,10 @@ A browser studio for designing beautiful retrofuturist fictional interfaces (FUI
 
 **Status (Nov 2026):** a working end-to-end prototype lives in `app/`. It is plain ES modules with three.js vendored, and runs with the `app` launch config on port 5179 (`tools/serve.py`, no-cache).
 - **Templates:** 21, grouped by use, ten of them live (weather, the space station, launches, sun and moon, earthquakes, a mission clock, the Deep Space Network, an orrery, space weather, satellite passes), plus blank layouts to build from.
-- **Screens:** every screen is a window of glass; content is clipped to its screen and nothing draws on the housing. Each screen has its own glass color and surface amounts.
-- **Editing:** one model in both views: click anything on the canvas to edit it in a contextual inspector, right-click for the same actions everywhere, double-click text to type in place, drop images on the canvas, hover any visual choice to preview it. Advanced adds blank layouts, a gallery of elements with live thumbnails, and timing lanes. Undo and redo, smart snapping, multi-select, group resize, align/distribute. First-run coach marks and tooltips with shortcuts.
+- **Devices:** each dialect is its own hardware. Mission is a console with one to three glass screens in a metal housing, with or without the console interior. Cathode is one terminal tube divided into ruled panes. Templates hold content and have a layout designed for each device; switching dialect re-lays the content onto the other device. Screens power on like CRTs, and every element is clipped to its screen or pane.
+- **Editing:** one model in both views: click anything on the artboard to edit it in a contextual inspector, right-click for the same actions everywhere, double-click text to type in place, drop images on the artboard or into the inspector, hover any visual choice to preview it. Advanced has everything Simple has, plus templates, the gallery and layers in one panel, blank layouts and timing lanes. A per-screen grid, snapping with guides, Alt to measure, align to screen or artboard, undo and redo. First-run coach marks and tooltips.
 - **3D:** a vector wireframe system with original hardware (wheel station, shuttle, lunar lander, interplanetary ship, capsule, probe).
 - **Scan:** a dropped photo is analysed on the device: face landmarks, measurements and an ID-match sequence for faces; contour, dominant colors and size for anything else.
-- **Frame:** none, or console (Mission): the screens set into a console interior.
 - **Export:** WebM and PNG, both optionally with a transparent background.
 - **Ambient:** any screen fullscreen with no UI, looping, from the studio or a shareable link (`app/ambient.html`) for wallpapers and OBS.
 - **Showcase:** `app/showcase.html` shows six screens in use.
@@ -26,6 +25,24 @@ Three layers:
 3. **Dialect**: a complete visual language applied to the whole screen. Every module renders in the active dialect.
 
 The key rule: **modules never hard-code style.** Every color, font, line weight, corner, texture and motion behavior comes from the active dialect. Switching dialect restyles the whole screen instantly. This switch is the signature moment of the product.
+
+## Terms
+
+These words mean one thing everywhere, in the interface and in the code:
+- **Workspace:** the gray area round everything.
+- **Artboard:** the output frame (1920×1080), exactly what gets exported.
+- **Backdrop:** the part of the artboard outside the device. No content can sit there.
+- **Device:** the dialect's hardware: the Mission console, the Cathode terminal tube.
+- **Screens** (Mission) and **panes** (Cathode): where elements live. Every element belongs to exactly one and is clipped to it.
+
+## Devices
+
+A dialect is a device, not a skin. Content is what transfers between dialects: titles, numbers, images, live data, each element's text and settings. Layout and hardware do not.
+- **Mission console** (`devices.js`): one to three glass CRT screens set into a metal housing. Layouts: 1 screen, 2 screens, 2 stacked, 3 screens, 1 + 2. Each comes in the plain housing or set into the console interior (key strips, ring keys, maker's plate). Each screen has its own glass color, glow and title.
+- **Cathode terminal**: one monochrome tube divided into panes on a 12 px character grid. Layouts: full terminal, two panes, sidebar + main, header + three columns. No console, no glass, no housing options. The tube has one phosphor (P1 green, P31 mint, P4 white, P7 blue-white, P3 amber) and one set of tube effects. Each pane has a title printed into its top rule.
+- **Templates store content, never positions.** Each template has a layout per device (`layouts.js`): which screen each element goes in and how they stack. `devices.js` flows that into boxes. Every element keeps a box per dialect, so edits on one device survive a trip to the other. An element added on one device goes into the same-numbered screen on the other.
+- **Power-on.** Every screen starts as black glass, then a dot opens into a line, the line into the raster, the phosphor warms up, and only then does the content build. In Mission the housing is there, unlit, before power-on. The outro collapses the raster back to a line and a dot.
+- **Controls appear only where they apply.** Each dialect declares what it supports, and the inspector shows nothing else.
 
 ## Dialects
 
@@ -47,29 +64,29 @@ Each dialect defines:
 
 ### V1 dialects (original designs, inspired by references, never copied)
 
-Two dialects ship in v1. They differ in structure, not only color: each has its own layout grammar, frame shapes, module variants, type and motion, so switching changes the whole feel. The difference lives in data (`layout`, `shape`, `motion` in `app/src/dialects.js`) and in per-dialect module variants.
+Two dialects ship in v1. Each is its own device (see Devices) with its own layouts, frame shapes, module variants, type and motion, so switching changes the whole thing, not only the color. The look lives in data (`shape`, `motion`, `surface` in `app/src/dialects.js`), the hardware in `devices.js`, and each template's layouts in `layouts.js`.
 
 1. **Mission** (default): the flight-dynamics consoles of a 1960s deep-space program, after 2001: A Space Odyssey.
-   - **Layout grammar:** glass screens composed as authored. One hero visual per screen, small instrument clusters, lots of dark space. With Frame: console, the screens sit in a console interior (see below).
+   - **Layout:** one hero visual per screen, small instrument clusters, lots of dark space, on the console's own layouts (see Devices).
    - **Frames:** each screen is a little TV with one corner radius, 30 px at 1080p (`radiusPx`), on every screen in every template. The rounded CRT face runs edge to edge with a soft hot spot above center falling to darker edges, and no stroke or mask ring. Faces come in the colors of the 2001 consoles and the screen wall around HAL: teal, dark, navy blue, lilac, rose, periwinkle, vermilion, jade, magenta, cyan, violet. Most screens are teal or dark; a template gets at most one or two colored faces.
-   - **Console interior (Frame: console):** a dark brushed-metal panel with:
+   - **Console interior (Mount: Console):** a dark brushed-metal panel with:
      - a thin pale outline round the screen bank
      - an embossed maker's plate above it, showing the screen's title
      - separate outlined key strips below with small lit keys
      - two glowing ring keys each side, level with the top of the screens and just above their middle
-     Only the interior is drawn, not the console housing. CRT effects (scanlines, mask, aberration, flicker, hum, uneven phosphor) apply to the glass only; the metal stays physical.
+     The keys are drawn unlit until the screens power on. Without the console, the screens sit in recesses in a plain dark metal housing. Glow applies to the glass only; the metal stays physical.
    - **Modules:** thin hairline rules and ticks; round radar with a soft sweep; smooth traces; arc gauges; 3D vector wireframes with depth fade and a soft phosphor glow; red X and + registration marks.
    - **Type:** Michroma (wide, extended) for the few big words, Share Tech Mono for data. Tiny dim labels.
    - **Motion:** screens and elements fade up cleanly (0.3 s) and fade out on the outro, smooth easing, slow rotation, staggered builds as authored.
    - **Surface:** crisp, like the film: no grain, noise, flicker, scanlines, RGB mask, aberration or persistence. Only a soft glass glow and a slight bloom on vector lines.
 2. **Cathode**: the mainframe of a working deep-space tug, built cheap and run for decades. Cold industrial, after the Nostromo's screens in Alien.
-   - **Layout grammar:** one terminal frame for the whole screen, with a header line (system name, screen title, stepping clock) and a prompt line. Content is refitted inside it on a 12 px character grid. Ornaments (indicator keys, ring keys, registration marks, data streams, bezels) are dropped, so it is very sparse.
+   - **Layout:** one terminal tube for the whole artboard, with a header line (system name, screen title, stepping clock) and a prompt line, divided into ruled panes on a 12 px character grid (see Devices). Ornaments (indicator keys, ring keys, registration marks, data streams) aren't part of a terminal and aren't offered, so it is very sparse.
    - **Frames:** thick ruled boxes with dotted inner rules, inverse title blocks.
    - **Modules:** dotted rules and dot leaders; bar gauges as rows of square dots, dials as dotted arcs; a square search scope with a dot grid and a 16-step sweep; waveforms as bar histograms; graphs as stepped traces; wireframes flat and snapped to a 3 px raster; countdowns signed (T-/T+).
    - **Type:** Sixtyfour (wide, blocky) for display, VT323 for data. All caps.
    - **Motion:** elements print in reading order (top to bottom, left to right) in 1/6 s steps; everything moves in 1/12 s mechanical steps; typed text with a block cursor.
    - **Surface:** cold green phosphor, heavy bloom and persistence, slot mask, light curvature.
-   - **Not Fallout:** no amber, no rounded friendly UI, no icons or mascots, no heavy fisheye. Cold, blocky, dotted and sparse.
+   - **Not Fallout:** no rounded friendly UI, no icons or mascots, no heavy fisheye. Cold, blocky, dotted and sparse. Green is the default phosphor; amber is offered as one choice of tube, not as the look.
 
 ### Planned dialects (later, each built from its own references)
 
@@ -120,7 +137,7 @@ Grouped by job.
   - Kp index (7 days of bars with the storm line)
   - satellite sky (polar az/el plot, next pass tracks, satellites above the horizon now)
 
-Each module has a variant per dialect where the structure differs (see Dialects). Type scales with the layout grammar, so text always fits when Cathode or the console frame shrinks a box (wrap, shrink, then cut with an ellipsis). Still to come: bar spectrum.
+Each module has a variant per dialect where the structure differs (see Dialects). Text always fits its box (wrap, shrink, then cut with an ellipsis). Screens and panes are hardware, not elements; the Borders group has a plain Panel (outline, lit field or dark inset). Still to come: bar spectrum.
 
 Every module:
 
@@ -159,7 +176,7 @@ Built in the prototype (`app/src/templates.js`), grouped in the picker by use, e
 | Live | **Space weather** | title | the aurora oval, 7 days of Kp, Kp now, solar wind speed and Bz, NOAA scales, how far south aurora may reach |
 | Live | **Satellite passes** | title, your place | visible passes of bright satellites in the next 24 h on a sky plot, the next one with a countdown, a table of six |
 
-Every template works in both dialects. Stream screens and live screens run on the wall clock and hold rather than loop. Mission console and Docking console default to Frame: console; everything else to none.
+Every template has a layout designed for each device. Stream screens and live screens run on the wall clock and hold rather than loop. Mission console and Docking console are set into the console; Lower third is an overlay with no hardware.
 
 ## Live data
 
@@ -178,7 +195,7 @@ Text reads any source with placeholders: `{iss.alt}`, `{l0.tminus}`, `{q1.place}
 
 ## Ambient, wallpapers and stream sources
 
-- **Ambient button** (monitor bar): the monitor alone, fullscreen, no UI, looping forever (live screens hold), full surface, cursor hidden after 3 s, capped at 30 fps. Esc returns.
+- **Ambient button** (artboard bar): the artboard alone, fullscreen, no UI, looping forever (live screens hold), full surface, cursor hidden after 3 s, capped at 30 fps. Esc returns.
 - **Shareable link:** `ambient.html#s1.<deflated base64url>` holds the template, dialect, changed fields, edited layout, frame and transparency. Nothing is uploaded; images stay out. Options: `?fit=cover`, `?fps=`, `?quiet`. Double-click or F for fullscreen. Drawing stops while hidden.
 - **Help dialog** ("Wallpaper and OBS"): copy and open the link, plus three uses: a fullscreen tab or screensaver; a desktop wallpaper in Lively Wallpaper, Wallpaper Engine or Plash; an OBS browser source at 1920×1080, transparent if the toggle is on.
 - Until the app is hosted, links point at the local studio.
@@ -196,32 +213,42 @@ Two views of the same project. The default is simple and result-first; the full 
 
 ### One editing model, two depths
 
-Both views share one canvas model:
-- **Click anything** on the canvas to select it. A contextual inspector shows only that thing's controls: for a screen, its glass color, surface amounts (glow, scanlines and tube, grain and flicker), title and frame; for an element, its text, color, size and data. In Simple it floats over the monitor while something is selected; in Advanced it is the right column. With nothing selected, Advanced shows the dialect, the surface and the main screen.
-- **Right-click** any element, screen or the empty canvas for the same actions everywhere: edit, color or glass, duplicate, bring forward, send backward, reset, delete.
-- **On the canvas:** double-click (or Enter) to type text in place; text made only of content fields edits those fields. Drop an image on an image element or the screen.
-- **Hover to preview** every visual choice (color, glass, frame, dialect, gallery elements, choices that used to be dropdowns); a click commits it.
-- **First run:** three coach marks (pick a screen, click anything to edit, export or go Ambient), skippable and replayable with `?`. Every control has a tooltip, with its shortcut where it has one.
+Both views share one artboard model, and Advanced has everything Simple has:
+- **Click anything** on the artboard to select it. A contextual inspector shows only that thing's controls. For an element: its content (the template fields it shows, and a photo drop if it shows a picture), its own settings, its ink, position relative to its screen, and align. For a Mission screen: glass, glow and title. For a Cathode pane: its title. With nothing selected: the device and the surface, plus (in Advanced) the template's content and the dialect. Clicking the housing, the backdrop or the workspace, or pressing Esc, deselects.
+- **Right-click** any element, screen or the empty artboard for the same actions everywhere: edit, color or glass, duplicate, bring forward, send backward, reset, delete.
+- **On the artboard:** double-click (or Enter) to type text in place; text made only of content fields edits those fields. Double-click a photo element to choose its picture. Drop an image on an image element.
+- **Hover to preview** every visual choice (color, glass, phosphor, layout, console, dialect, gallery elements); a click commits it.
+- **Tooltips:** one short line saying what the control does, and the shortcut on a muted second line where one exists. Sliders and fields are explained by their label word.
+- **First run:** three coach marks (pick a screen, click anything to edit, export or go Ambient), skippable and replayable with `?`.
+
+### Placement
+
+- **Grid** per screen or pane, from its inner bounds: 8 px by default in Mission (4, 8, 16, 32), the 12 px character cell in Cathode (1, 2 or 4 cells). Ctrl/Cmd + ' shows it.
+- **A floating toolbar** under the artboard, always visible: undo, redo, grid, snap, grid size, and the selection's position in its screen.
+- **Snapping** to the grid, to screen edges and centers, and to other elements' edges and centers, with thin guides that show what is being snapped to.
+- **Measuring:** hold Alt with an element selected to see the distances to its neighbours and the screen edges. X and Y, or W and H, show live while dragging.
+- **Align and distribute** relative to the element's screen by default, with "Align to: Screen n / Artboard" (and Selection for several).
+- **Layers** (Advanced): grouped by screen or pane, to select, reorder, hide and lock elements.
+- An element dropped into another screen moves there and is clipped to it; one dropped into a smaller screen shrinks to fit.
 
 ### Simple view (default): templates
 
-- **Monitor** on top: large, the canvas at output size, playing live and editable.
-- **Play bar** under the monitor: play, timecode, beat names as a strip, loop.
+- **Artboard** on top, in the workspace: large, at output size, playing live and editable. The inspector is docked beside it and never covers it.
+- **Play bar** under the artboard: play, timecode, beat names as a strip, loop.
 - **Control deck** below, three numbered sections read left to right:
   1. **Pick a screen**: the template list with small previews.
   2. **Your content**: a photo drop (where the template uses one) plus that template's own text and data fields.
-  3. **Dialect and export**: the dialect cards (hover previews on the monitor), Frame (none or console, hover previews), Transparent background, and one Export button.
+  3. **Dialect and device**: the dialect cards (hover previews), the active device's layouts (and Housing or Console in Mission, the phosphor in Cathode), and Transparent background.
+- Export (video and PNG) is in the top bar in both views.
 
 ### Advanced view: build your own
 
-- Left: **New layout** (1, 2 or 3 screens, with or without the console) and a **gallery** of every element with a live thumbnail, grouped by type. Hovering a tile previews it on the canvas; clicking adds it.
-- Center: the monitor, with selection, multi-select (Shift/Ctrl-click, drag box, Ctrl+A), smart snapping with visible guides, Shift to keep proportions or lock an axis, arrow-key nudging, `]` and `[` for order.
-- Undo and redo for every edit (top-bar buttons, Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z), group resize, align and distribute, align to screen.
-- The editor follows the active dialect's layout grammar (Cathode refits content into its terminal frame).
-- Right: the contextual inspector; with nothing selected, the dialect surface and the main screen.
+- Left: three tabs. **Templates**; the **Gallery** of every element the device has, drawn live in the active dialect, with New layout (the device's own layouts, empty) at the top; and **Layers**. Hovering a gallery tile previews it in the selected screen; clicking adds it there.
+- Center: the artboard in the workspace, with the toolbar under it.
+- Right: the contextual inspector. With nothing selected: the template's content (photo and fields), the dialect, the device, the surface and the shortcuts.
 - Bottom: the play bar plus per-element timing lanes.
 
-Every change shows live in both views. Hovering a dialect previews it on the canvas.
+Every change shows live in both views. Hovering a dialect previews the content re-laid on its device.
 
 ### The app's own design system
 
@@ -250,9 +277,10 @@ The studio itself must be as art-directed as its output. Direction: **a precisio
 - Local-first static web app, no accounts, no backend. Saves to browser storage; project export/import as a file.
 - The prototype is plain ES modules with no build step. Its one dependency is three.js r160 (approved), vendored in `app/vendor/` under MIT. Modules render to a 1920×1080 Canvas 2D layer; then the WebGL2 surface pass (`app/src/post.js`, grown from look-dev) applies the dialect's surface. Moving to Vite + TypeScript remains an option once the prototype settles.
 - 3D: three.js supplies geometry, transforms and cameras only. `vector.js` projects line scenes and strokes them into the 2D layer, batched by role and depth band, with sphere occlusion and near-plane clipping. There is no second WebGL context, so 3D goes through the dialect surface and the context cap holds.
-- Layout grammar: `scene.js` applies a dialect's layout rules at render time (refit, character grid, hidden ornaments, print order). The console frame is a layout rule too: content is refitted to a template's `frameBox` inside the console. The editor maps pointer input through the same transform, and a module context carries the text scale.
-- Screens: `screensOf()` in `scene.js` turns glass panes into screen regions and gives every element to the smallest screen that holds its center (the rest belong to the main screen: the whole frame, or one glass screen round the layout in the console). Each element is clipped to its screen.
-- Screen mask: the scene reports every screen with its surface amounts; the surface pass reads them from a 480×270 mask (red: tube effects, green: grain and flicker, blue: glow; re-uploaded only when it changes). Glow is masked at the bloom source, so it only comes from glass. The housing is zero on all three.
+- Devices: `devices.js` defines each dialect's hardware and layouts (screen and pane rects in artboard px), the phosphors, and the flow that turns a template's per-device layout (`layouts.js`) into boxes. `project.js` keeps one box per dialect on each element (`lay`), mirrors the active one into x, y, w, h for the editor, and re-lays elements when the layout or the console changes.
+- Rendering: `scene.js` draws the device (housing or console with black glass; or the Cathode tube and its ruled panes), powers each screen on, then draws every element inside the screen or pane that holds its center (else the nearest), clipped to it and to the opening raster. Cathode still prints in reading order.
+- Screen mask: the scene reports what is glass (Mission's screens, each with its glow; or Cathode's whole tube). The surface pass reads it from a 480×270 mask (red: tube effects, green: grain and flicker, blue: glow; re-uploaded only when it changes). Glow is masked at the bloom source, so it only comes from glass. The housing is zero on all three.
+- Dev checks: `app/sheet.html` renders every template on each device; `app/audit.html` changes every element control in both dialects and counts the pixels that change.
 - On-device vision: MediaPipe Face Landmarker (approved), loaded lazily from a pinned CDN build only when a photo is dropped into Scan; the image never leaves the page.
 - Dialects are plain data files (JSON/TS) so new ones can be added without touching module code.
 - Deterministic animation driven by a single clock (time → frame), so playback and export always match.

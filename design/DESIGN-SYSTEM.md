@@ -1,6 +1,17 @@
 # HUD Studio: design system
 
-The studio is a precision instrument with a monitor in it. The monitor is the only thing that glows. The chrome is quiet, flat and exact, and has its own fixed accent that never changes with the dialect.
+The studio is a precision instrument with an artboard in it. The artboard is the only thing that glows. The chrome is quiet, flat and exact, and has its own fixed accent that never changes with the dialect.
+
+## Terms
+
+Used the same way in the interface, the docs and the code:
+- **Workspace:** the gray area round everything.
+- **Artboard:** the output frame (1920×1080), exactly what gets exported.
+- **Backdrop:** the part of the artboard outside the device. No content goes there.
+- **Device:** the dialect's hardware: the Mission console (glass screens in a metal housing, optionally in the console interior) or the Cathode terminal (one tube, ruled panes).
+- **Screens** (Mission) and **panes** (Cathode): where elements live. Each element belongs to one and is clipped to it.
+
+A dialect is a device, not a skin. Content moves between dialects; layout and hardware belong to the device.
 
 - Tokens: [tokens.css](tokens.css) (source of truth)
 - Mockup: [studio-mockup.html](studio-mockup.html), served with the `design` launch config (`python -m http.server 5178 --directory design`).
@@ -27,21 +38,27 @@ The studio is a precision instrument with a monitor in it. The monitor is the on
 ```
 ┌ top bar ─ brand · project ··························· [Simple|Advanced] ┐
 │                                                                          │
-│                     MONITOR  (canvas, 16:9, live)                        │
+│                     ARTBOARD (16:9, live) + docked inspector             │
 │                                                                          │
 ├ play bar ─ [❚❚] 00:03.60 / 08.00   Boot  Search  Lock on  Match  Hold  ⟲ ┤
-├ 1 Pick a screen ──────┬ 2 Your content ───────┬ 3 Dialect and export ───┤
+├ 1 Pick a screen ──────┬ 2 Your content ───────┬ 3 Dialect and device ───┤
 │ ▣ Scan a subject      │ ┌──────┐ Name         │ [Mission][Cathode][Siren]│
 │ ▣ Location lock  ...  │ │photo │ Detail Match │ [16:9|9:16|1:1|Overlay]  │
 │ (7 recipes, 2 cols)   │ └──────┘              │ [  Export MP4       ▾ ]  │
 └───────────────────────┴───────────────────────┴──────────────────────────┘
 ```
 
-The monitor recess stays dark in every theme, so the output always reads true. In the light themes the console looks like lab equipment with a screen set into it. Recipe thumbnails are drawn in the active dialect's colors, so step 1 previews step 3.
+The workspace stays dark in every theme, so the output always reads true. In the light themes the console looks like lab equipment with a screen set into it. Recipe thumbnails are drawn in the active dialect's colors, so step 1 previews step 3.
 
-In Simple, the canvas is editable too: selecting anything opens a floating inspector over the right side of the monitor (300 px, raised panel, 4 px radius). It appears only while something is selected, so nothing shifts.
+Export (video, then PNG) sits at the right of the top bar in both views; it is the only full-accent control. Step 3 of the deck is **Dialect and device**: the dialect cards, then the active device's layout tiles (each a tiny diagram of its screens or panes), Housing or Console (Mission) or the phosphor chips (Cathode), then Transparent background.
 
-**Advanced view**: New layout and the element gallery (left; tiles are live thumbnails in a two-column grid), the monitor with selection and snapping (center), the contextual inspector (right), and per-element timing lanes (bottom). The lanes line up with the play bar's beat strip.
+In Simple, the artboard is editable too. The inspector is docked in its own column beside the artboard (`--insp-w`), so it never covers the artwork and nothing shifts when something is selected.
+
+**The workspace**: the artboard centered, with a floating toolbar centered below it (always dark, 40 px, 4 px radius): Undo, Redo | Grid, Snap | grid size | the selection's position in its screen. Toggles show on with a lit icon and a 2 px underline in the toolbar's own light accent. The empty-state hint sits beside the toolbar, never on the artwork.
+
+**On the artboard**: the selection is a 1 px soft-accent outline with corner handles and a name tag above; a selected screen or pane gets a dashed outline 2 px outside it. While dragging, X and Y (or W and H) show in a small tag under the selection. Snap guides are 1 px: cyan for a screen edge or center, magenta for another element. Alt-measuring draws 1 px red lines with the distance in a red pill. The grid is 1 px white at 10 % with every fourth line at 22 %, never denser than 5 device px.
+
+**Advanced view**: a left panel with three tabs (Templates, Gallery, Layers). The gallery has New layout at the top (the device's own layouts), then live thumbnails in a two-column grid, drawn in the active dialect and phosphor. Layers are grouped by screen, with eye and lock buttons that show on hover or when on. The workspace is in the center, the contextual inspector on the right, and per-element timing lanes at the bottom. The lanes line up with the play bar's beat strip.
 
 ## Color modes (decided)
 
@@ -103,9 +120,11 @@ The accent is used only where something is active or primary: Export, the select
 - **Sliders**: no box. A 2 px track in `--line-strong` with a `--text-mid` fill, a 12 px round knob, and a 1 px tick at the default value. Double-click resets to the default; Shift-drag moves at a tenth of the speed; arrows step (Shift for fine), Home and End jump. The value beside it is an editable number in the mono face, boxed only on hover or focus.
 - **Visual choices are pickers, not dropdowns.** Colors are chips from the dialect palette; glass is a row of small glass swatches (each a radial gradient of its face); two or three options are a segmented control filling the row; more are a wrap of small choice buttons. All of them preview on hover and commit on click.
 - **Context menu**: 220 px minimum, raised panel, a legend-style header, 28 px rows with the shortcut right-aligned in a key cap, swatches inline, a divider before Delete.
-- **Tooltips**: dark on light (inverted from the surface), 11 px label type, after 450 ms, with the shortcut as a key cap. Every control has one; controls without a title use their accessible name.
+- **Tooltips**: dark on light (inverted from the surface), after 450 ms. One short line in plain words saying what the control does (11 px label type), and the shortcut on a second, muted line in the mono face, only where one exists. Sliders and fields don't get one on the control: their label word carries it, marked with a dotted underline. Slider behaviour (double-click resets, Shift-drag for fine) is explained once, in the Shortcuts list.
+- **Controls appear only where they apply.** Each dialect declares what it supports, and nothing else is shown. Mission: glass and glow per screen, Housing or Console, three surface sliders (Glow, Glass haze, Vignette). Cathode: the phosphor, the tube's effects, a title per pane. An element's Color row is hidden when it draws in fixed colors. Every element control was checked to change the render (`app/audit.html`).
 - **Coach marks**: a soft-accent ring around the target with the rest dimmed, a 300 px card with a step count, a title and one sentence, Skip and Next.
-- **Empty states**: say what is empty and the one next step, on the canvas itself (for example, empty screens point at the gallery).
+- **Empty states**: say what is empty and the one next step, in the workspace beside the toolbar, never over the artwork (for example, empty screens point at the gallery). Hidden once something is added.
+- **States, measured**: every button keeps text at 3:1 or better against its real background at rest and on hover, in both modes. Buttons in the always-dark artboard bar and toolbar keep light text and their own light accent in light mode.
 
 ## Open questions
 
@@ -255,6 +274,12 @@ Everything updates in 1/12 s mechanical steps.
 | 3 | Better, but the face still didn't read; the clock format was wrong | Three-quarter yaw with elevation; `DAY 241 03:47:28` |
 | 4 | The ellipsoid can't become a person | Rebuilt the head from a real profile curve (brow, nasion, nose, lips, chin, skull, neck) |
 | 5 | The profile was there but quiet | Traced the centerline profile in the hot phosphor level; trimmed it to the slice range |
+
+## Devices on the canvas
+
+- **Mission console.** One to three screens: 1, 2, 2 stacked, 3, or 1 + 2. They sit in recesses in a dark brushed-metal housing, or in the console interior with its outline, key strips, ring keys and maker's plate. One 30 px corner radius on every screen. Each screen has its own glass color.
+- **Cathode terminal.** One tube with a header and a prompt line, divided by 1 px rules into panes on the 12 px cell: full, two panes, sidebar + main, header + three columns. A pane's title is printed inverted into its top rule.
+- **Power-on.** Screens start as black glass (dark, with a faint reflection along the top). A dot opens into a bright line in 0.12 s, the line opens into the raster in 0.16 s, and the phosphor warms from 30 % to full in 0.6 s. Content builds after that. Mission's screens come on 0.16 s apart, while the housing is visible and unlit; Cathode's tube comes on once. The outro collapses the raster to a line, then a dot.
 
 ## Known limits
 

@@ -1,5 +1,46 @@
 # Night log
 
+## How HUD Studio works now (run 4)
+
+**Each dialect is a device, not a skin.** Picking Mission or Cathode picks a piece of hardware. Your content moves with you; the layout and the hardware don't.
+
+- **Mission** is a console: one to three glass TV screens set into a dark metal housing. You can also set them into the console interior with its key strips and ring keys. Each screen has its own glass color.
+- **Cathode** is one green terminal tube split into ruled panes on a character grid. It has no console and no glass, just the tube and its phosphor.
+
+Every template stores what it says (titles, numbers, photos, live data), not where things sit. It has a layout designed for each device. Switching dialect lays the same content out again on the other device. If you move something on one device, it stays where you put it when you come back.
+
+**The words**, used the same way everywhere:
+- **Workspace:** the gray area round everything.
+- **Artboard:** the 1920×1080 frame you export.
+- **Backdrop:** the part of the artboard outside the device. Nothing can be placed there.
+- **Device:** the hardware (the Mission console, the Cathode terminal).
+- **Screens** (Mission) and **panes** (Cathode): where elements live. Each element belongs to one, is clipped to it, and moves there when you drag it in.
+
+## Summary, run 4
+
+**Done.** Five phases, each checked in the browser, committed and pushed to `main`.
+1. **Device model.** Devices and their layouts (`devices.js`), a designed layout per template per device (`layouts.js`), and one box per element per dialect (`project.js`). The renderer draws the hardware first, then each element clipped to its own screen. The layout picker shows only the active dialect's layouts. There is no Frame switch any more; Console on and off is Mission-only. The Frames gallery group is now Borders.
+2. **Controls only where they apply.** Mission: glass and glow per screen, Housing or Console, Glow, Glass haze, Vignette. Cathode: the phosphor (five tubes) and the tube effects. An audit page changed every element control in both dialects (435 checks). Eight dead controls were removed or fixed; what's left in the audit are test artifacts. Gallery thumbnails follow the dialect and phosphor.
+3. **Screens behave like screens.** Black glass, then a dot, a line, the raster opening, the phosphor warming, and only then the content. The Mission housing is visible and unlit first. Dropped elements settle inside their screen, and shrink when moved into a smaller one. Also fixed: paused edits left the old frame on screen in Mission.
+4. **Precise placement.** A grid per screen (8 px in Mission, the 12 px cell in Cathode) with a size picker, and a floating toolbar under the artboard: undo, redo, grid (Ctrl+'), snap, size. Snapping to the grid, screen edges and centers, and other elements, with guides. Alt shows distances; X/Y and W/H show live. Align to Screen or Artboard. Layers grouped by screen, with select, reorder, hide and lock.
+5. **UX fixes.** Advanced now has everything Simple has: templates, content fields and photo drop in the inspector, and Export in the top bar. Selecting Scan's photo shows its drop; double-clicking it opens the picker. Scan's overlays stay on the photo. Esc or a workspace click deselects. The empty hint sits beside the toolbar, and Simple's inspector is docked beside the artboard. Hover contrast was measured for every button in both modes; the one failure is fixed. Tooltips are one plain line, with the shortcut on a second line.
+
+**Verified at the end**: 21 templates plus a blank 3-screen console, on both devices, at three moments each: no module errors. Steady frames at most 12 ms. The first frame after loading a template can take up to 165 ms, one-time (3D builds, the moon map).
+
+**Rough**
+- Some flowed layouts are plain. Cathode's Channel intro side pane is sparse, and a few Mission side screens stack a lot into a small screen. The flow is designed per template, but the boxes come from a simple row algorithm, so a hand pass per template would make each one sing.
+- Screens can't be resized by dragging; layouts are fixed presets per device. A template can set its own screen geometry in code, but the editor can't yet.
+- An element that exists on only one device is listed in Layers under "Not on this device", with Add. It isn't flagged anywhere else.
+- Older saved projects (before this run) open as the Mission console template, because the save format changed.
+- Share links carry the per-dialect layouts and devices. A link made before this run opens with the template's default layout.
+- Not run: the cold-cache incognito check from the graphics standards.
+
+**Recommended next**
+1. Open a few templates and switch between Mission and Cathode. Say which device layouts feel wrong; they're quick to redesign in `layouts.js`.
+2. Try building from blank: Advanced, New layout, then the gallery into a selected screen, with the grid on and Alt to measure.
+3. Let screens be resized and split on the artboard (still within the device's rules).
+4. A hand pass on Cathode's sparser panes.
+
 ## Summary, run 3
 
 **Done.** Six phases, each checked in the browser with screenshots, committed and pushed to `main` (one commit per phase, then this one).
