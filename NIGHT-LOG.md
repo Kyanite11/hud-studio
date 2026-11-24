@@ -385,3 +385,16 @@ Your notes after the last run changed the brief: don't build the whole physical 
 
 **Rough**
 - The second-monitor desk is flat-on, with no perspective on the monitors. It reads as a mock-up rather than a photo.
+
+# Run 3
+
+## Phase 1: screens and the console
+
+- **Screen regions.** `scene.js` now has `screensOf()`. Every glass pane is a screen. Everything else belongs to the root screen: the whole frame, or with Frame: console, one glass screen round the layout (tone "deep"). Each element is assigned to the smallest screen that holds its center and is clipped to it, so nothing draws on the housing.
+  - Decision: screens stay derived from panes rather than a separate `screens` list. Saved projects, share links and all 17 templates keep working, and a pane is already "a window of glass" in the editor.
+  - In Frame: console, an element outside every screen goes to the nearest screen (only possible after manual edits). Templates are authored so this never happens; an audit found no element sticking out of its screen or overlapping a pane it doesn't belong to.
+- **Housing vs. glass.** The post pass's mask now carries per-screen amounts in three channels: tube effects (scanlines, RGB mask, aberration, hum, uneven), noise (grain, flicker) and glow. The bloom and halation passes read the glow channel at the source, so glow only comes from glass. The housing is zero on all three.
+- **Per screen settings.** Panes gained Glow, Scanlines and tube, and Grain and flicker (0 to 2, 1 = as the dialect), next to the glass color.
+- **Crisp Mission.** Grain, flicker, hum, uneven, scanlines, mask, aberration and persistence are all 0. Bloom 0.5 at threshold 0.6, halation 0.2, vignette 0.3. Screens fade up in 0.3 s instead of flickering on, and fade out on the outro. Cathode is unchanged.
+- **One corner radius.** `radiusPx: 30` in the Mission dialect, used by every screen, the root screen and outline panes through `cornerOf()` (shrinks with the console scale, never below 60%).
+- Checked: 17 templates × 2 dialects × 2 frames, no errors, at most 9 ms per frame. Screenshots of Mission console, Stat callout (none and console), Cathode weather.

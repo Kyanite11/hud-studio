@@ -763,6 +763,11 @@ function fieldControl(spec, get, set) {
     const b = el("button", { class: "toggle", "aria-pressed": String(!!get()), "aria-label": spec.label, onclick: () => { const v = !get(); set(v); b.setAttribute("aria-pressed", String(v)); } });
     return b;
   }
+  if (k === "range") {
+    const out = el("span", { class: "num" }, (+get()).toFixed(2));
+    return el("div", { class: "slider" }, el("input", { type: "range", min: spec.min, max: spec.max, step: spec.step, value: get(), "aria-label": spec.label,
+      oninput: (ev) => { set(+ev.target.value); out.textContent = (+ev.target.value).toFixed(2); } }), out);
+  }
   if (k === "number") {
     return el("div", { class: "field" }, el("input", { class: "num", type: "number", value: get(), min: spec.min, max: spec.max, step: spec.step, "aria-label": spec.label,
       oninput: (ev) => { const v = parseFloat(ev.target.value); if (!isNaN(v)) set(v); } }));

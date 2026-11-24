@@ -46,19 +46,21 @@ export const DIALECTS = {
     // Colors a user may assign to an element (always from this palette)
     swatches: ["signal", "vector", "mark", "dim", "alert"],
     line: { hair: 1.25, rule: 1.6, stroke: 2, wire: 1.6, mark: 2.4 },
-    shape: { pane: "glass", radius: 0.07, frame: "hairline", marks: "cross", image: "duotone", cursor: "none", gauge: "hairline" },
-    motion: { step: 0, on: "flicker", onDur: 0.24, cps: 26, rot: 0.16, sweep: 4.5 },
+    shape: { pane: "glass", radius: 0.07, radiusPx: 30, frame: "hairline", marks: "cross", image: "duotone", cursor: "none", gauge: "hairline" },
+    motion: { step: 0, on: "fade", onDur: 0.3, cps: 26, rot: 0.16, sweep: 4.5 },
     // Layout grammar: glass screens set in a console, composed as authored.
     // Frame: console wraps the screens in the console interior: a white
     // outline round the screen bank, key strips below, ring keys either side.
     layout: { grammar: "console", frame: { inset: [210, 104, 210, 196] } },
     surface: {
-      persistence: 0.58, blackLift: 0.018, blackTint: [0.25, 0.75, 1.0],
-      bloomThreshold: 0.56, bloomKnee: 0.22, bloomStrength: 0.7, bloomRadius: 1.6,
-      halationStrength: 0.32, halationRadius: 1.9, halationTint: [0.45, 0.88, 1.0],
-      aberration: 1.4, maskType: 1, maskStrength: 0.12, maskScale: 1,
-      scanStrength: 0.08, scanLines: 540, curvature: 0.0, corner: 0.0,
-      vignette: 0.62, grain: 0.075, grainSize: 1.5, flicker: 0.025, hum: 0.02, uneven: 0.14,
+      // Crisp, like the film: no grain, noise, flicker, scanlines or mask.
+      // Only a soft glass glow and a slight bloom on the vector lines.
+      persistence: 0, blackLift: 0.01, blackTint: [0.25, 0.75, 1.0],
+      bloomThreshold: 0.6, bloomKnee: 0.2, bloomStrength: 0.5, bloomRadius: 1.3,
+      halationStrength: 0.2, halationRadius: 1.8, halationTint: [0.45, 0.88, 1.0],
+      aberration: 0, maskType: 0, maskStrength: 0, maskScale: 1,
+      scanStrength: 0, scanLines: 540, curvature: 0.0, corner: 0.0,
+      vignette: 0.3, grain: 0, grainSize: 1.5, flicker: 0, hum: 0, uneven: 0,
     },
   },
 

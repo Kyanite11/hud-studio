@@ -1,7 +1,7 @@
 // Renders a project at time t into a 2D context in the 1920x1080 frame.
 // One clock drives everything, so playback, thumbnails and export match.
 
-import { MODULES, say, measure, dotted } from "./modules.js";
+import { MODULES, say, measure, dotted, glassFace, cornerOf } from "./modules.js";
 import { DIALECTS } from "./dialects.js";
 import { hash1, hexA, pad } from "./util.js";
 import { consoleChrome } from "./console.js";
@@ -34,6 +34,8 @@ export function resolver(fields, data) {
 
 function appear(D, lt, seed) {
   if (lt < 0) return 0;
+  // Mission: a clean fade-up, the way the film's screens come on
+  if (D.motion.on === "fade") return lt < D.motion.onDur ? lt / D.motion.onDur : 1;
   if (D.motion.on === "flicker" && lt < D.motion.onDur) {
     const f = Math.floor(lt * 60);
     return hash1(seed + f * 1.7) > 0.4 ? 0.45 + 0.55 * (lt / D.motion.onDur) : 0.07;
@@ -44,6 +46,7 @@ function appear(D, lt, seed) {
 function outro(D, rem, seed) {
   if (rem > 0.5) return 1;
   if (rem <= 0) return 0;
+  if (D.motion.on === "fade") return Math.min(1, rem / 0.4);
   if (D.motion.on === "flicker") {
     const k = rem / 0.5, f = Math.floor(rem * 60);
     return hash1(seed * 3 + f) > 0.35 ? k : k * 0.2;
@@ -84,6 +87,64 @@ export function boxIn(el, lay) {
   const q = (v) => (lay.cell ? Math.round(v / lay.cell) * lay.cell : v);
   const x = q(el.x * lay.s + lay.ox), y = q(el.y * lay.s + lay.oy);
   return { x, y, w: Math.max(lay.cell || 1, q((el.x + el.w) * lay.s + lay.ox) - x), h: Math.max(lay.cell || 1, q((el.y + el.h) * lay.s + lay.oy) - y) };
+}
+
+// ------------------------------------------------------------- screens
+// A screen is a window of glass. Every element belongs to exactly one
+// screen and is clipped to it; nothing is drawn on the housing. Glass
+// panes are screens; whatever sits outside them belongs to the root
+// screen: the whole frame, or (Frame: console) one glass screen round the
+// layout. Each screen carries its own surface amounts (glow, tube, noise),
+// which the post pass reads from its screen mask.
+export const isScreenPane = (e) => e.type === "pane" && e.props.tone !== "outline" && e.props.tone !== "bezel";
+export { cornerOf };
+const fxOf = (p) => ({ glow: p.glow ?? 1, tube: p.tube ?? 1, noise: p.noise ?? 1 });
+export function screensOf(els, lay, D, opts) {
+  const list = [];
+  for (const e of els) if (isScreenPane(e)) {
+    const b = boxIn(e, lay);
+    list.push({ ...b, r: cornerOf(D, b.w, b.h, lay.s), id: e.id, tone: e.props.tone, fx: fxOf(e.props), el: e });
+  }
+  const within = (s, x, y) => x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h;
+  const owner = new Map();
+  let loose = [];
+  for (const e of els) {
+    if (isScreenPane(e)) continue;
+    const b = boxIn(e, lay), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    let best = null;
+    for (const s of list) if (within(s, cx, cy) && (!best || s.w * s.h < best.w * best.h)) best = s;
+    if (best) owner.set(e.id, best); else loose.push(e);
+  }
+  let root = null;
+  const rfx = fxOf((opts && opts.rootFx) || {});
+  if (lay.console) {
+    if (loose.length) {
+      // one glass screen round the whole layout
+      const src = els.map((e) => boxIn(e, lay)), pad = 22;
+      const x0 = Math.min(...src.map((b) => b.x)) - pad, y0 = Math.min(...src.map((b) => b.y)) - pad;
+      const x1 = Math.max(...src.map((b) => b.x + b.w)) + pad, y1 = Math.max(...src.map((b) => b.y + b.h)) + pad;
+      root = { x: x0, y: y0, w: x1 - x0, h: y1 - y0, id: "root", tone: (opts && opts.rootTone) || "deep", fx: rfx, root: true };
+      root.r = cornerOf(D, root.w, root.h, 1);
+    } else {
+      // a stray element with no screen goes to the nearest one (and is clipped)
+      for (const e of loose) {
+        const b = boxIn(e, lay), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+        let best = list[0], bd = Infinity;
+        for (const s of list) { const d = Math.hypot(cx - (s.x + s.w / 2), cy - (s.y + s.h / 2)); if (d < bd) { bd = d; best = s; } }
+        if (best) owner.set(e.id, best);
+      }
+    }
+  } else {
+    root = { x: 0, y: 0, w: W, h: H, r: 0, id: "root", tone: null, fx: rfx, root: true };
+  }
+  if (root) for (const e of loose) owner.set(e.id, root);
+  for (const s of list) owner.set(s.id, s);
+  return { list, root, owner, all: root ? [root, ...list] : list };
+}
+function clipTo(g, s) {
+  g.beginPath();
+  if (s.r) g.roundRect(s.x, s.y, s.w, s.h, s.r); else g.rect(s.x, s.y, s.w, s.h);
+  g.clip();
 }
 
 // Cathode prints its screen in reading order; late narrative beats keep
@@ -139,19 +200,22 @@ export function renderScene(g, project, t, opts) {
   const els = project.elements.filter((e) => shownIn(e, opts.dialect) && !(lay.console && e.type === "pane" && e.props.tone === "bezel"));
   const printed = printTimes(els, lay.L);
   if (lay.L.grammar === "terminal") terminalChrome(g, D, P, t, opts, opts.outro ? outro(D, rem, 7) : 1);
-  // Console frame: the screens are the glass panes; the bank outline hugs them
-  const screens = [];
+  const S = screensOf(els, lay, D, opts);
   if (lay.console) {
-    for (const e of els) if (e.type === "pane" && e.props.tone !== "outline") { const b = boxIn(e, lay); screens.push({ ...b, r: D.shape.radius * Math.min(b.w, b.h) }); }
-    // the outline wraps everything on the console, so nothing sits on the metal
-    const src = els.map((e) => boxIn(e, lay));
-    const pad = 22;
-    const x0 = Math.min(...src.map((b) => b.x)) - pad, y0 = Math.min(...src.map((b) => b.y)) - pad;
-    const x1 = Math.max(...src.map((b) => b.x + b.w)) + pad, y1 = Math.max(...src.map((b) => b.y + b.h)) + pad;
-    const bank = src.length ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : { x: 300, y: 160, w: 1320, h: 680 };
+    // the outline hugs the screen bank
+    const src = S.all, pad = S.root ? 14 : 22;
+    const bank = src.length ? {
+      x: Math.min(...src.map((b) => b.x)) - pad, y: Math.min(...src.map((b) => b.y)) - pad,
+    } : { x: 300, y: 160, w: 1320, h: 680 };
+    if (src.length) {
+      bank.w = Math.max(...src.map((b) => b.x + b.w)) + pad - bank.x;
+      bank.h = Math.max(...src.map((b) => b.y + b.h)) + pad - bank.y;
+    }
     const power = clampN((t - 0.15) / 0.3) * (opts.outro ? outro(D, rem, 11) : 1);
     // the maker's plate reads the screen's own title when it has one
-    consoleChrome(g, D, P, t, { ...opts, title: (opts.fields && opts.fields.title) ? txt(opts.fields.title) : opts.title }, bank, screens, power);
+    consoleChrome(g, D, P, t, { ...opts, title: (opts.fields && opts.fields.title) ? txt(opts.fields.title) : opts.title }, bank, S.all, power);
+    // the root screen's glass, under everything else
+    if (S.root) { g.save(); g.globalAlpha = power; glassFace(g, D, P, S.root); g.restore(); }
   }
   for (const el of els) {
     const mod = MODULES[el.type];
@@ -165,6 +229,8 @@ export function renderScene(g, project, t, opts) {
     if (a <= 0) continue;
     const b = boxIn(el, lay);
     g.save();
+    const own = S.owner.get(el.id);
+    if (own && (own !== S.root || lay.console)) clipTo(g, own);
     g.translate(b.x, b.y);
     g.globalAlpha = a;
     g.lineCap = "butt"; g.lineJoin = "miter";
@@ -177,6 +243,6 @@ export function renderScene(g, project, t, opts) {
     g.restore();
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
-  return { screens: lay.console ? screens : null };
+  return { screens: S.all.map((s) => ({ x: s.x, y: s.y, w: s.w, h: s.h, r: s.r, fx: s.fx, id: s.id })), console: !!lay.console };
 }
 const clampN = (v) => Math.max(0, Math.min(1, v));

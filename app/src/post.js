@@ -45,12 +45,13 @@ uniform vec2 uTexel;
 uniform float uThresh;
 uniform float uKnee;
 uniform float uLumaPow; // 0 = threshold mode, >0 = luminance-weighted (halation feed)
+uniform sampler2D uMask; // per-screen amounts: r tube, g noise, b glow (0.5 = 1x)
 void main() {
   vec3 c = texture(uTex, vUv + uTexel * vec2(-0.5, -0.5)).rgb
          + texture(uTex, vUv + uTexel * vec2( 0.5, -0.5)).rgb
          + texture(uTex, vUv + uTexel * vec2(-0.5,  0.5)).rgb
          + texture(uTex, vUv + uTexel * vec2( 0.5,  0.5)).rgb;
-  c *= 0.25;
+  c *= 0.25 * texture(uMask, vUv).b * 2.0;
   float l = max(c.r, max(c.g, c.b));
   float w = smoothstep(uThresh - uKnee, uThresh + uKnee, l);
   float lw = pow(max(l, 1e-4), uLumaPow);
@@ -104,8 +105,7 @@ uniform float uBlackLift;
 uniform vec3 uBlackTint;
 uniform float uSplit;       // >0: left of this x shows the raw source
 uniform float uAlpha;       // 1: transparent output (alpha from content and glow)
-uniform sampler2D uMask;    // where the screens are (console frame)
-uniform float uUseMask;     // 0: the whole frame is screen
+uniform sampler2D uMask;    // per-screen amounts: r tube, g noise, b glow (0.5 = 1x); 0 on the housing
 
 float hash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -126,8 +126,10 @@ void main() {
   float sd = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uCorner;
   float edge = 1.0 - smoothstep(-0.004, 0.0, sd);
 
-  // Screen mask: tube effects only on glass, never on the console's metal
-  float sm = mix(1.0, texture(uMask, uv).r, uUseMask);
+  // Screen mask: effects only on glass, never on the housing, each screen
+  // with its own amounts
+  vec3 mk = texture(uMask, uv).rgb * 2.0;
+  float sm = mk.r, sn = mk.g;
 
   // Lateral chromatic aberration, growing toward the edges
   vec2 ca = c * (uCA / uSrcRes.x) * sm;
@@ -169,12 +171,12 @@ void main() {
 
   // Flicker: 24 fps stepped, the way a camera sees a screen
   float fs = floor(uTime * 24.0);
-  col *= 1.0 - uFlicker * sm * hash(vec2(fs, 3.7));
+  col *= 1.0 - uFlicker * sn * hash(vec2(fs, 3.7));
 
   // Grain, stronger in mid-tones
   float g = hash(floor(gl_FragCoord.xy / uGrainSize) + vec2(fs * 17.0, fs * 31.0)) - 0.5;
   float luma = dot(col, vec3(0.299, 0.587, 0.114));
-  col += g * uGrain * sa * (0.45 + 0.55 * sm) * (0.35 + 0.65 * (1.0 - abs(luma * 2.0 - 1.0)));
+  col += g * uGrain * sa * sn * (0.35 + 0.65 * (1.0 - abs(luma * 2.0 - 1.0)));
 
   // Soft shoulder so bloomed highlights roll off instead of clipping flat
   vec3 over = max(col - 0.82, 0.0);
@@ -258,7 +260,7 @@ export function createPost(host, { srcW = 1920, srcH = 1080, onReady } = {}) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 128, 255]));
     srcTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, srcTex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -326,12 +328,22 @@ export function createPost(host, { srcW = 1920, srcH = 1080, onReady } = {}) {
   function setMask(rects) {
     const key = JSON.stringify(rects);
     if (key === maskKey) return;
+    if (!rects) {
+      maskKey = key;
+      gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, maskTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([128, 128, 128, 255]));
+      return;
+    }
     maskKey = key;
     const g = maskCv.getContext("2d"), k = maskCv.width / srcW;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.fillStyle = "#000"; g.fillRect(0, 0, maskCv.width, maskCv.height);
-    g.fillStyle = "#fff";
-    for (const r of rects) { g.beginPath(); g.roundRect(r.x * k, r.y * k, r.w * k, r.h * k, (r.r || 0) * k); g.fill(); }
+    const ch = (v) => Math.round(Math.max(0, Math.min(2, v ?? 1)) * 127.5);
+    for (const r of rects) {
+      const f = r.fx || {};
+      g.fillStyle = `rgb(${ch(f.tube)},${ch(f.noise)},${ch(f.glow)})`;
+      g.beginPath(); g.roundRect(r.x * k, r.y * k, r.w * k, r.h * k, (r.r || 0) * k); g.fill();
+    }
     gl.activeTexture(gl.TEXTURE3); // unit 3: never disturbs the composite's other inputs
     gl.bindTexture(gl.TEXTURE_2D, maskTex);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
@@ -339,7 +351,7 @@ export function createPost(host, { srcW = 1920, srcH = 1080, onReady } = {}) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, maskCv);
   }
 
-  // mask: screen rects in source px (console frame); null = all screen
+  // mask: screen regions in source px with per-screen fx; null = all screen at 1x
   function render(source, s, time, { split = 0, alpha = false, mask = null } = {}) {
     if (!alive || !gl || gl.isContextLost() || !pollReady()) return false;
     gl.bindVertexArray(vao);
@@ -363,8 +375,10 @@ export function createPost(host, { srcW = 1920, srcH = 1080, onReady } = {}) {
     draw(cur);
     prevIdx ^= 1;
 
+    setMask(mask || null);
     // 2. bloom: threshold, half res, tight blur
     p = use(progs.bright);
+    bindTex(p, "uMask", 3, maskTex);
     bindTex(p, "uTex", 0, cur.tex);
     gl.uniform2f(U(p, "uTexel"), 1 / srcW, 1 / srcH);
     gl.uniform1f(U(p, "uThresh"), s.bloomThreshold);
@@ -412,10 +426,7 @@ export function createPost(host, { srcW = 1920, srcH = 1080, onReady } = {}) {
     gl.uniform3fv(U(p, "uBlackTint"), s.blackTint);
     gl.uniform1f(U(p, "uSplit"), split);
     gl.uniform1f(U(p, "uAlpha"), alpha ? 1 : 0);
-    if (mask) setMask(mask);
-    p = use(progs.comp);
     bindTex(p, "uMask", 3, maskTex);
-    gl.uniform1f(U(p, "uUseMask"), mask ? 1 : 0);
     draw(null);
     return true;
   }

@@ -146,6 +146,18 @@ function bezel(c, x, y, w, h) {
   g.strokeStyle = hexA(P.dim, 0.22); g.lineWidth = D.line.hair; g.stroke();
 }
 
+// One corner radius for every screen in a dialect (Mission: 30 px at 1080p).
+// s: the layout scale (the console frame shrinks screens a little).
+export function cornerOf(D, w, h, s = 1) {
+  const r = (D.shape.radiusPx || 0) * Math.max(0.6, Math.min(1, s));
+  return Math.min(r, Math.min(w, h) / 2);
+}
+
+// A screen's glass face drawn straight from a screen region (output px).
+export function glassFace(g, D, P, sc) {
+  glass({ g, D, P, ts: 1, rr: sc.r }, sc.x, sc.y, sc.w, sc.h, sc.tone || "deep");
+}
+
 function glass(c, x, y, w, h, tone) {
   const { g, P, D } = c;
   if (tone === "bezel" && D.shape.pane === "glass") { bezel(c, x, y, w, h); return; }
@@ -153,11 +165,11 @@ function glass(c, x, y, w, h, tone) {
     if (D.shape.pane === "glass") {
       const gr = g.createLinearGradient(0, y, 0, y + h);
       gr.addColorStop(0, "rgba(255,255,255,0.028)"); gr.addColorStop(1, "rgba(255,255,255,0.008)");
-      rrect(g, x, y, w, h, Math.min(w, h) * 0.04); g.fillStyle = gr; g.fill();
+      rrect(g, x, y, w, h, cornerOf(D, w, h, c.ts || 1)); g.fillStyle = gr; g.fill();
     }
     g.strokeStyle = hexA(P.dim, D.shape.pane === "glass" ? 0.28 : 0.5);
     g.lineWidth = D.line.hair;
-    rrect(g, x, y, w, h, D.shape.pane === "glass" ? Math.min(w, h) * 0.04 : 0); g.stroke();
+    rrect(g, x, y, w, h, D.shape.pane === "glass" ? cornerOf(D, w, h, c.ts || 1) : 0); g.stroke();
     return;
   }
   if (D.shape.pane === "glass") {
@@ -166,7 +178,7 @@ function glass(c, x, y, w, h, tone) {
     // and no mask ring: the glass simply ends against the panel.
     const F = D.faces || {};
     const [hi, lo] = F[tone] || (tone === "field" ? [P.fieldHi, P.fieldLo] : tone === "deep" ? [P.deepHi, P.deepLo] : [P.glassHi, P.glassLo]);
-    const r = D.shape.radius * Math.min(w, h);
+    const r = c.rr ?? cornerOf(D, w, h, c.ts || 1);
     const gr = g.createRadialGradient(x + w * 0.5, y + h * 0.34, 0, x + w * 0.5, y + h * 0.52, Math.hypot(w, h) * 0.62);
     gr.addColorStop(0, hi); gr.addColorStop(0.42, hexMix(hi, lo, 0.32)); gr.addColorStop(0.78, hexMix(hi, lo, 0.74)); gr.addColorStop(1, lo);
     rrect(g, x, y, w, h, r); g.fillStyle = gr; g.fill();
@@ -228,9 +240,12 @@ function cross(g, x, y, s, kind) {
 
 def("pane", {
   label: "Frame", group: "Frames", w: 520, h: 600, color: "dim",
-  props: { tone: "glass", title: "" },
+  props: { tone: "glass", title: "", glow: 1, tube: 1, noise: 1 },
   fields: [
     { key: "title", label: "Title" },
+    { key: "glow", label: "Glow", kind: "range", min: 0, max: 2, step: 0.05 },
+    { key: "tube", label: "Scanlines and tube", kind: "range", min: 0, max: 2, step: 0.05 },
+    { key: "noise", label: "Grain and flicker", kind: "range", min: 0, max: 2, step: 0.05 },
     { key: "tone", label: "Glass", kind: "select", options: [["glass", "Teal glass"], ["deep", "Dark glass"], ["blue", "Blue glass"], ["lilac", "Lilac glass"], ["rose", "Rose glass"], ["periwinkle", "Periwinkle glass"], ["vermilion", "Vermilion glass"], ["jade", "Jade glass"], ["magenta", "Magenta glass"], ["cyan", "Cyan glass"], ["violet", "Violet glass"], ["field", "Lit field"], ["outline", "Outline only"]] },
   ],
   draw(c) {
@@ -240,6 +255,7 @@ def("pane", {
     let k = 1;
     if (D.motion.on === "flicker" && p.tone !== "outline" && p.tone !== "bezel") k = easeOut(lt / 0.32);
     g.save();
+    if (D.motion.on === "fade") g.globalAlpha *= easeOut(clamp(lt / 0.3));
     if (k < 1) { const hh = Math.max(3, h * k); g.beginPath(); g.rect(-4, (h - hh) / 2, w + 8, hh); g.clip(); }
     glass(c, 0, 0, w, h, p.tone);
     if (k < 1) { g.fillStyle = hexA(c.P.signal, 0.5 * (1 - k)); g.fillRect(0, h / 2 - 2, w, 4); }
@@ -1079,7 +1095,7 @@ def("image", {
       return;
     }
     const pic = treated(c, img, w, h);
-    const k = D.motion.on === "flicker" ? easeOut(t / 0.9) : clamp(Math.floor(t * 12) / 10);
+    const k = D.motion.on !== "step" ? easeOut(t / 0.9) : clamp(Math.floor(t * 12) / 10);
     const rh = Math.round(h * k);
     g.drawImage(pic, 0, 0, w, rh, 0, 0, w, rh);
     if (k < 1) { g.fillStyle = c.col; g.fillRect(0, rh - 2, w, 3); }
@@ -1265,7 +1281,7 @@ def("scan", {
     const img = c.image(p.slot) || sampleSpecimen();
     const pic = treated(c, img, w, h);
     // picture rasters in
-    const k = D.motion.on === "flicker" ? easeOut(t / 0.9) : clamp(Math.floor(t * 12) / 10);
+    const k = D.motion.on !== "step" ? easeOut(t / 0.9) : clamp(Math.floor(t * 12) / 10);
     const rh = Math.round(h * k);
     g.drawImage(pic, 0, 0, w, rh, 0, 0, w, rh);
     g.strokeStyle = hexA(c.col, 0.7); g.lineWidth = D.line.hair;

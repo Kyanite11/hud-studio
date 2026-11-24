@@ -249,7 +249,7 @@ function frame(now) {
     // persistence off: the trail buffer is shared between the four scenes
     const surface = { ...SURFACE_DEFAULTS, ...DIALECTS[c.dialect].surface, persistence: 0 };
     post.resetTrail();
-    const ok = post.ready && post.render(src, surface, tt, { mask: r && r.screens && r.screens.map((s) => ({ x: s.x * SW / W, y: s.y * SW / W, w: s.w * SW / W, h: s.h * SW / W, r: s.r * SW / W })) });
+    const ok = post.ready && post.render(src, surface, tt, { mask: r && r.screens && r.screens.map((s) => ({ ...s, x: s.x * SW / W, y: s.y * SW / W, w: s.w * SW / W, h: s.h * SW / W, r: s.r * SW / W })) });
     c.draw(c, ok && post.canvas ? post.canvas : src, tt);
   }
 }
