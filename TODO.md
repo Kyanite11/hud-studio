@@ -43,3 +43,12 @@ Done 2026-11-24: in flowed layouts, pictures, maps and plots stay within 1.2× o
 
 - **Templates:** finished screens (Launch watch, Docking console).
 - **Elements:** the individual items in the Gallery that you add to a screen (Docking alignment, Ring gauge, Scan). Each one has its own settings in the inspector.
+
+## Before adding new dialects (suggested 2026-11-24)
+
+- **Dialect contract.** One file per dialect that declares its device and layouts, palette and ink rules, the controls it supports, per-element variants, and its power-on behaviour. Today these are spread across dialects.js, devices.js, layouts.js and scene.js.
+- **Every template's layout per device in one place,** with a fallback that flows reading order into any device, so a new dialect works on day one without hand layouts.
+- **The self-check page** (top of this list) runs every template × layout × glass × dialect and flags overlap, stretching, cut-off text and contrast below the floor. A new dialect has to pass it before it ships.
+- **Shared rules that are already systemic:** the stretch cap (devices.js), readable glass (readableFace), and the controls-only-where-they-apply list. Keep new fixes in this form, not per template.
+- **A first-run walkthrough of the hard parts:** templates vs elements, screens vs backdrop, layouts.
+- **Keep hand-placed boxes on layout switch** (today the template's design wins; Ctrl+Z undoes it).
