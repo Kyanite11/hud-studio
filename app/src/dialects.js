@@ -38,6 +38,8 @@ export const DIALECTS = {
     line: { hair: 1.25, rule: 1.6, stroke: 2, wire: 1.6, mark: 2.4 },
     shape: { pane: "glass", radius: 0.07, frame: "hairline", marks: "cross", image: "duotone", cursor: "none", gauge: "hairline" },
     motion: { step: 0, on: "flicker", onDur: 0.24, cps: 26, rot: 0.16, sweep: 4.5 },
+    // Layout grammar: glass screens set in a console, composed as authored.
+    layout: { grammar: "console" },
     surface: {
       persistence: 0.58, blackLift: 0.018, blackTint: [0.25, 0.75, 1.0],
       bloomThreshold: 0.4, bloomKnee: 0.2, bloomStrength: 0.82, bloomRadius: 1.6,
@@ -48,40 +50,50 @@ export const DIALECTS = {
     },
   },
 
-  // Cathode: a 30-year-old monochrome mainframe terminal on a working ship.
-  // Green phosphor on black, bitmap type, inverse blocks for alerts, heavy
-  // bloom and persistence, everything moves in mechanical 1/12 s steps.
+  // Cathode: the mainframe of a working deep-space tug, built cheap and run
+  // for decades. Cold green phosphor on black, wide blocky display type,
+  // dotted rules, thick ruled boxes, very sparse. Everything prints in order
+  // and moves in mechanical 1/12 s steps. Industrial, not cosy: no rounded
+  // bezels, no amber, no friendly icons.
   cathode: {
     name: "Cathode",
-    blurb: "Green phosphor terminal. Bitmap type, inverse blocks, heavy glow.",
-    world: "Lower-deck terminal of an old ore hauler. CENTRAL DATA 2.1.",
-    fonts: { display: "VT323", data: "VT323" },
-    type: { displayScale: 1.45, dataScale: 1.45, displayTrack: 0, dataTrack: 0, upper: true, numFace: "display" },
+    blurb: "Cold mainframe terminal. Blocky type, dotted rules, sparse and mechanical.",
+    world: "Engineering deck mainframe of a deep-space tug. INTERFACE 2037.",
+    fonts: { display: "Sixtyfour", data: "VT323" },
+    type: { displayScale: 0.6, dataScale: 1.45, displayTrack: 0.05, dataTrack: 0, upper: true, numFace: "display" },
     palette: {
-      bg: "#020803",
-      glassHi: "#041a0b", glassLo: "#020803",
-      deepHi: "#031208", deepLo: "#020803",
-      fieldHi: "#0d3a1b", fieldLo: "#082611",
-      fieldInk: "#d8ffe4",
-      signal: "#6dff9a",
-      vector: "#6dff9a",
-      mark: "#d8ffe4",      // monochrome: marks are overdriven phosphor, not a new hue
-      dim: "#2f9e57",
-      faint: "#0e3a1d",
-      alert: "#d8ffe4",
-      lamp: "#6dff9a",
-      bezelHi: "#020803", bezelLo: "#020803", bezelEdge: "#2f9e57",
+      bg: "#010604",
+      glassHi: "#03160e", glassLo: "#010604",
+      deepHi: "#021009", deepLo: "#010604",
+      fieldHi: "#0c3a26", fieldLo: "#072818",
+      fieldInk: "#e2fff1",
+      signal: "#7dffc0",
+      vector: "#7dffc0",
+      mark: "#e2fff1",      // monochrome: marks are overdriven phosphor, not a new hue
+      dim: "#34a57d",
+      faint: "#0d3a2a",
+      alert: "#e2fff1",
+      lamp: "#7dffc0",
+      bezelHi: "#010604", bezelLo: "#010604", bezelEdge: "#34a57d",
     },
     swatches: ["signal", "mark", "dim"],
     line: { hair: 2, rule: 2.5, stroke: 3, wire: 2.6, mark: 3 },
     shape: { pane: "box", radius: 0, frame: "box", marks: "cross", image: "dither", cursor: "block", gauge: "blocks" },
     motion: { step: 1 / 12, on: "step", onDur: 0.17, cps: 40, rot: 0.24, sweep: 3.6 },
+    // Layout grammar: one terminal frame with a header and a prompt line;
+    // content is refitted inside it on a 12 px character grid; ornaments
+    // are dropped; elements print top to bottom.
+    layout: {
+      grammar: "terminal", inset: [72, 124, 72, 104], cell: 12,
+      hide: ["lamps", "knobs", "datastream", "marks"], hideTones: ["bezel", "outline"],
+      print: { start: 0.2, step: 1 / 6, keepAfter: 2.5 },
+    },
     surface: {
-      persistence: 0.86, blackLift: 0.035, blackTint: [0.2, 0.55, 0.3],
+      persistence: 0.86, blackLift: 0.035, blackTint: [0.2, 0.6, 0.45],
       bloomThreshold: 0.32, bloomKnee: 0.18, bloomStrength: 1.05, bloomRadius: 1.4,
-      halationStrength: 0.75, halationRadius: 1.8, halationTint: [0.45, 1.0, 0.6],
-      aberration: 1.6, maskType: 2, maskStrength: 0.38, maskScale: 1.5,
-      scanStrength: 0.42, scanLines: 300, curvature: 0.07, corner: 0.05,
+      halationStrength: 0.75, halationRadius: 1.8, halationTint: [0.45, 1.0, 0.75],
+      aberration: 1.4, maskType: 2, maskStrength: 0.3, maskScale: 1.5,
+      scanStrength: 0.32, scanLines: 360, curvature: 0.03, corner: 0.03,
       vignette: 0.62, grain: 0.07, grainSize: 1.6, flicker: 0.05, hum: 0.06, uneven: 0.16,
     },
   },
@@ -90,5 +102,5 @@ export const DIALECTS = {
 export const DIALECT_ORDER = ["mission", "cathode"];
 
 export const FONT_LOADS = [
-  '400 40px "Michroma"', '400 40px "Share Tech Mono"', '400 40px "VT323"',
+  '400 40px "Michroma"', '400 40px "Share Tech Mono"', '400 40px "VT323"', '400 40px "Sixtyfour"',
 ];

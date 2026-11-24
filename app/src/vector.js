@@ -142,7 +142,7 @@ export function drawVector(c, root, camera, o = {}) {
 
   // depth bands: near lines bright, far lines dim (aerial perspective of a CRT)
   const glassy = D.shape.pane === "glass";
-  const bands = o.bands || (glassy ? [1, 0.62, 0.34] : [1, 0.42]);
+  const bands = o.bands || (glassy ? [1, 0.62, 0.34] : [1, 0.6]);
   const nb = bands.length;
   const span = Math.max(1e-6, dmax - dmin);
   const bandOf = (d) => Math.min(nb - 1, Math.floor(((d - dmin) / span) * nb));

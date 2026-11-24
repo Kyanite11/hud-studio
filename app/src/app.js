@@ -5,7 +5,7 @@ import { DIALECTS, DIALECT_ORDER, FONT_LOADS } from "./dialects.js";
 import { MODULES, LIBRARY_ORDER } from "./modules.js";
 import "./modules3d.js";
 import { TEMPLATES, TEMPLATE_GROUPS, templateById } from "./templates.js";
-import { renderScene, W, H } from "./scene.js";
+import { renderScene, layoutOf, shownIn, W, H } from "./scene.js";
 import { loadWeather, sampleWeather } from "./weather.js";
 import { clamp, nextId } from "./util.js";
 
@@ -101,7 +101,7 @@ function sceneOpts(dialect, t, forExport) {
   return {
     dialect, fields: state.fields, data: state.data, images: state.images,
     wall: T.live && !forExport ? (Date.now() - state.epoch) / 1000 : null,
-    outro: T.outro && state.loop, duration: T.duration,
+    outro: T.outro && state.loop, duration: T.duration, title: T.name,
   };
 }
 
@@ -157,7 +157,7 @@ function thumb(canvas, templateId, dialect) {
   const fields = isCurrent ? state.fields : Object.fromEntries(T.fields.map((f) => [f.key, f.value]));
   const elements = isCurrent ? state.elements : (T.__els || (T.__els = instantiate(T)));
   const tt = T.beats[T.beats.length - 1][1] + 1.2;
-  renderScene(g, { elements }, tt, { dialect, fields, data: state.data, images: isCurrent ? state.images : {}, wall: null, outro: false, duration: T.duration, scale: canvas.width / W });
+  renderScene(g, { elements }, tt, { dialect, fields, data: state.data, images: isCurrent ? state.images : {}, wall: null, outro: false, duration: T.duration, title: T.name, scale: canvas.width / W });
 }
 let thumbTimer = 0;
 function thumbsSoon() { clearTimeout(thumbTimer); thumbTimer = setTimeout(() => renderThumbs(true), 250); }
@@ -257,6 +257,7 @@ function setDialect(id) {
   if (!state.playing) prerollTo = state.t;
   document.querySelectorAll(".dcard").forEach((b) => b.setAttribute("aria-pressed", String(b.querySelector("canvas").dataset.d === id)));
   updateMonitorLabels(); renderThumbs(); save();
+  positionSel();
   if (state.view === "advanced") buildInspector();
 }
 
@@ -449,7 +450,14 @@ const bbox = (els) => {
   const x1 = Math.max(...els.map((e) => e.x + e.w)), y1 = Math.max(...els.map((e) => e.y + e.h));
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 };
-const pct = (r) => ({ left: (r.x / W * 100) + "%", top: (r.y / H * 100) + "%", width: (r.w / W * 100) + "%", height: (r.h / H * 100) + "%" });
+// The overlay works in authored coordinates; a dialect's layout grammar
+// (Cathode refits everything into its terminal frame) maps them to screen.
+const lay = () => layoutOf(activeDialect());
+const pct = (r) => {
+  const L = lay();
+  const x = r.x * L.s + L.ox, y = r.y * L.s + L.oy, w = r.w * L.s, h = r.h * L.s;
+  return { left: (x / W * 100) + "%", top: (y / H * 100) + "%", width: (w / W * 100) + "%", height: (h / H * 100) + "%" };
+};
 
 function positionSel() {
   const s = $("#sel"), els = selEls();
@@ -488,21 +496,25 @@ function bestSnap(edges, targets, tol) {
   }
   return best;
 }
-const tolerance = () => 7 * W / overlay.getBoundingClientRect().width;
+const tolerance = () => 7 * W / overlay.getBoundingClientRect().width / lay().s;
 function showGuides(gx, gy) {
   const box = $("#guides");
   const kids = [];
-  for (const x of gx) { const d = el("div", { class: "guide v" }); d.style.left = (x / W * 100) + "%"; kids.push(d); }
-  for (const y of gy) { const d = el("div", { class: "guide h" }); d.style.top = (y / H * 100) + "%"; kids.push(d); }
+  const L = lay();
+  for (const x of gx) { const d = el("div", { class: "guide v" }); d.style.left = ((x * L.s + L.ox) / W * 100) + "%"; kids.push(d); }
+  for (const y of gy) { const d = el("div", { class: "guide h" }); d.style.top = ((y * L.s + L.oy) / H * 100) + "%"; kids.push(d); }
   box.replaceChildren(...kids);
 }
 
 // ---- pointer editing on the monitor
 const overlay = $("#overlay");
 let drag = null;
-const toCanvas = (ev) => { const r = overlay.getBoundingClientRect(); return [(ev.clientX - r.left) / r.width * W, (ev.clientY - r.top) / r.height * H]; };
+const toCanvas = (ev) => {
+  const r = overlay.getBoundingClientRect(), L = lay();
+  return [((ev.clientX - r.left) / r.width * W - L.ox) / L.s, ((ev.clientY - r.top) / r.height * H - L.oy) / L.s];
+};
 const grid = (v) => (state.snap ? Math.round(v / 10) * 10 : Math.round(v));
-const hitTest = (x, y) => { for (let i = state.elements.length - 1; i >= 0; i--) { const q = state.elements[i]; if (x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h) return q; } return null; };
+const hitTest = (x, y) => { for (let i = state.elements.length - 1; i >= 0; i--) { const q = state.elements[i]; if (!shownIn(q, activeDialect())) continue; if (x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h) return q; } return null; };
 
 overlay.addEventListener("pointerdown", (ev) => {
   const [x, y] = toCanvas(ev);
@@ -534,7 +546,7 @@ overlay.addEventListener("pointermove", (ev) => {
   if (drag.marquee) {
     const r = { x: Math.min(x, drag.x0), y: Math.min(y, drag.y0), w: Math.abs(dx), h: Math.abs(dy) };
     const m = $("#marquee"); m.hidden = false; Object.assign(m.style, pct(r));
-    const hits = state.elements.filter((e) => e.x < r.x + r.w && e.x + e.w > r.x && e.y < r.y + r.h && e.y + e.h > r.y).map((e) => e.id);
+    const hits = state.elements.filter((e) => shownIn(e, activeDialect()) && e.x < r.x + r.w && e.x + e.w > r.x && e.y < r.y + r.h && e.y + e.h > r.y).map((e) => e.id);
     state.sel = [...new Set([...drag.base, ...hits])];
     positionSel();
     return;

@@ -163,11 +163,13 @@ function glass(c, x, y, w, h, tone) {
     g.strokeStyle = hexA(P.bg, 0.9); g.lineWidth = 3; rrect(g, x - 1, y - 1, w + 2, h + 2, r + 1); g.stroke();
     g.strokeStyle = hexA(P.signal, tone === "field" ? 0.14 : 0.06); g.lineWidth = 1.5; rrect(g, x + 2, y + 2, w - 4, h - 4, r - 1); g.stroke();
   } else {
+    // Cathode: a thick ruled box, dotted rules inside top and bottom
     g.fillStyle = tone === "field" ? P.fieldLo : P.bg;
     g.fillRect(x, y, w, h);
-    g.strokeStyle = P.dim; g.lineWidth = D.line.hair;
-    g.strokeRect(x + 1, y + 1, w - 2, h - 2);
-    if (tone === "field") { g.strokeRect(x + 8, y + 8, w - 16, h - 16); }
+    g.strokeStyle = tone === "field" ? P.signal : P.dim; g.lineWidth = D.line.stroke;
+    g.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+    dotted(g, P.dim, x + 12, y + h - 12, x + w - 12, y + h - 12);
+    if (tone === "field") dotted(g, P.dim, x + 12, y + 12, x + w - 12, y + 12);
   }
 }
 
@@ -182,6 +184,14 @@ function tag(c, s, x, y, size = 14) {
     return w + 12;
   }
   return say(c, s, x, y, { size, color: P.dim });
+}
+
+// A rule made of square dots, one fill call (Cathode's dotted rules).
+export function dotted(g, color, x0, y0, x1, y1, gap = 12, size = 3) {
+  const len = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.floor(len / gap));
+  const p = new Path2D();
+  for (let i = 0; i <= n; i++) { const k = i / n; p.rect(x0 + (x1 - x0) * k - size / 2, y0 + (y1 - y0) * k - size / 2, size, size); }
+  g.fillStyle = color; g.fill(p);
 }
 
 // Corner ticks around a box.
@@ -300,9 +310,12 @@ def("readout", {
     const raw = c.txt(String(p.value));
     const num = parseFloat(raw.replace(/[^0-9.\-]/g, ""));
     const dec = +p.decimals || 0;
-    say(c, label, 0, 22, { size: 17, color: P.dim });
-    g.strokeStyle = hexA(P.dim, 0.6); g.lineWidth = D.line.hair;
-    line(g, 0, 38, w * clamp(c.lt / 0.6), 38);
+    if (D.shape.pane === "box") { if (label) tag(c, label, 6, 24, 17); dotted(g, P.dim, 0, 42, w * clamp(stepT(c, c.lt) / 0.6), 42); }
+    else {
+      say(c, label, 0, 22, { size: 17, color: P.dim });
+      g.strokeStyle = hexA(P.dim, 0.6); g.lineWidth = D.line.hair;
+      line(g, 0, 38, w * clamp(c.lt / 0.6), 38);
+    }
     let s;
     if (isNaN(num)) s = typed(c, raw, c.lt - 0.2, 0);
     else {
@@ -340,6 +353,15 @@ def("gauge", {
     if (p.kind === "ring") {
       const r = Math.min(w, h) / 2 - 18, cx = w / 2, cy = h / 2 + r * 0.08;
       const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;
+      if (D.shape.gauge === "blocks") {
+        const n = 28, on = new Path2D(), off = new Path2D(), sz = Math.max(7, r * 0.08);
+        for (let i = 0; i < n; i++) { const a = lerp(a0, a1, i / (n - 1)); (i / (n - 1) <= v + 1e-6 && v > 0 ? on : off).rect(cx + Math.cos(a) * (r - 4) - sz / 2, cy + Math.sin(a) * (r - 4) - sz / 2, sz, sz); }
+        g.fillStyle = c.col; g.fill(on); g.fillStyle = P.faint; g.fill(off);
+        const size = r * 0.46;
+        sayNum(c, fmtNum(v * 100, 0), cx, cy + size * 0.32, { size, align: "center" });
+        say(c, label, cx, cy + r * 0.62, { size: 15, align: "center", color: P.dim });
+        return;
+      }
       g.lineWidth = D.line.hair;
       g.strokeStyle = hexA(P.dim, 0.7);
       g.beginPath();
@@ -365,12 +387,11 @@ def("gauge", {
     sayNum(c, fmtNum(v * 100, 0) + "%", w, 16, { size: 15, role: "data", align: "right" });
     const y = h - 16, th = Math.min(12, h * 0.22);
     if (D.shape.gauge === "blocks") {
-      const n = 24, bw = w / n;
+      const n = Math.max(8, Math.floor(w / 18)), bw = w / n, sz = Math.min(11, bw * 0.62);
       const lit = Math.round(v * n);
-      g.fillStyle = c.col;
-      for (let i = 0; i < lit; i++) g.fillRect(i * bw + 1, y - th, bw - 4, th);
-      g.fillStyle = P.faint;
-      for (let i = lit; i < n; i++) g.fillRect(i * bw + 1, y - th, bw - 4, th);
+      const on = new Path2D(), off = new Path2D();
+      for (let i = 0; i < n; i++) (i < lit ? on : off).rect(i * bw, y - sz, sz, sz);
+      g.fillStyle = c.col; g.fill(on); g.fillStyle = P.faint; g.fill(off);
       return;
     }
     g.strokeStyle = hexA(P.dim, 0.55); g.lineWidth = D.line.hair;
@@ -383,6 +404,40 @@ def("gauge", {
   },
 });
 
+// Cathode's search scope: a square tube face with a dot grid and a
+// sweep that advances in 16 hard steps.
+function squareScope(c) {
+  const { g, el, w, h, P, D, lt } = c, p = el.props;
+  const s = Math.min(w, h - 50), x0 = (w - s) / 2, y0 = 26, cx = x0 + s / 2, cy = y0 + s / 2;
+  g.strokeStyle = c.col; g.lineWidth = D.line.stroke; g.strokeRect(x0, y0, s, s);
+  const dp = new Path2D(), n = 8;
+  for (let i = 1; i < n; i++) for (let j = 1; j < n; j++) dp.rect(x0 + (s * i) / n - 1.5, y0 + (s * j) / n - 1.5, 3, 3);
+  g.fillStyle = P.dim; g.fill(dp);
+  g.lineWidth = D.line.hair; g.strokeStyle = P.dim;
+  g.beginPath(); g.moveTo(cx, y0); g.lineTo(cx, y0 + s); g.moveTo(x0, cy); g.lineTo(x0 + s, cy); g.stroke();
+  say(c, c.txt(p.label), x0, 16, { size: 15, color: P.dim });
+  if (lt < 0.3) return;
+  const steps = 16;
+  const k = Math.floor((lt / D.motion.sweep) * steps);
+  const a = (k / steps) * Math.PI * 2 - Math.PI / 2;
+  g.save(); g.beginPath(); g.rect(x0, y0, s, s); g.clip();
+  g.strokeStyle = c.col; g.lineWidth = D.line.stroke;
+  line(g, cx, cy, cx + Math.cos(a) * s, cy + Math.sin(a) * s);
+  const nb = +p.blips || 0;
+  for (let i = 0; i < nb; i++) {
+    const bx = x0 + s * (0.12 + 0.76 * hash1(c.seed + i * 3.1)), by = y0 + s * (0.12 + 0.76 * hash1(c.seed + i * 7.7));
+    const th = Math.atan2(by - cy, bx - cx);
+    const age = (((a - th) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    if (age > Math.PI * 1.2) continue;
+    const sz = i === 0 ? 14 : 9;
+    g.fillStyle = i === 0 ? P.mark : c.col;
+    g.fillRect(Math.round(bx / 3) * 3 - sz / 2, Math.round(by / 3) * 3 - sz / 2, sz, sz);
+  }
+  g.restore();
+  say(c, "BRG " + String(Math.round(((a + Math.PI / 2) * 180) / Math.PI) % 360).padStart(3, "0"), x0, y0 + s + 22, { size: 15, color: P.dim });
+  say(c, c.txt(p.range), x0 + s, y0 + s + 22, { size: 15, color: P.dim, align: "right" });
+}
+
 def("radar", {
   label: "Radar", group: "Navigation", w: 420, h: 420, color: "vector",
   props: { label: "SEARCH", range: "40 KM", blips: 7 },
@@ -393,6 +448,7 @@ def("radar", {
   ],
   draw(c) {
     const { g, el, w, h, P, D, lt } = c, p = el.props;
+    if (D.shape.pane === "box") { squareScope(c); return; }
     const cx = w / 2, cy = h / 2, r = Math.min(w, h) / 2 - 26;
     const build = easeOut(lt / 0.8);
     g.lineWidth = D.line.hair;
@@ -454,27 +510,40 @@ def("waveform", {
   draw(c) {
     const { g, el, w, h, P, D, lt } = c, p = el.props;
     const top = 26, H = h - top - 4, mid = top + H / 2;
-    g.strokeStyle = hexA(P.dim, 0.35); g.lineWidth = D.line.hair;
-    g.beginPath();
-    for (let i = 0; i <= 10; i++) { const x = w * i / 10; g.moveTo(x, top); g.lineTo(x, top + H); }
-    g.moveTo(0, mid); g.lineTo(w, mid);
-    g.stroke();
+    if (D.shape.pane === "box") dotted(g, P.dim, 0, top + H + 2, w, top + H + 2, 12, 3);
+    else {
+      g.strokeStyle = hexA(P.dim, 0.35); g.lineWidth = D.line.hair;
+      g.beginPath();
+      for (let i = 0; i <= 10; i++) { const x = w * i / 10; g.moveTo(x, top); g.lineTo(x, top + H); }
+      g.moveTo(0, mid); g.lineTo(w, mid);
+      g.stroke();
+    }
     say(c, c.txt(p.label), 0, 16, { size: 14, color: P.dim });
     const t = stepT(c, lt);
     const amp = (+p.amp || 0.7) * H / 2 * easeOut(lt / 0.6);
-    const N = Math.round(w / 3);
     const reveal = clamp(lt / 0.9);
+    const sample = (x) => {
+      if (p.kind === "sine") return Math.sin(x * 18 - t * 4) * (0.7 + 0.3 * Math.sin(x * 3 + t));
+      if (p.kind === "noise") return vnoise(x * 40 + t * 9, c.seed) * 0.8 + vnoise(x * 130 - t * 20, c.seed + 2) * 0.2;
+      const ph = (x * 3.2 - t * 0.8) % 1, q = ph < 0 ? ph + 1 : ph;
+      return Math.exp(-Math.pow((q - 0.3) * 30, 2)) * 1.0 - Math.exp(-Math.pow((q - 0.36) * 40, 2)) * 0.45 + Math.exp(-Math.pow((q - 0.6) * 12, 2)) * 0.18 + vnoise(x * 60 + t * 5, c.seed) * 0.03;
+    };
+    if (D.shape.pane === "box") {
+      // Cathode: a bar histogram rising from the baseline
+      const n = Math.max(8, Math.floor(w / 18)), bw = w / n, bars = new Path2D();
+      for (let i = 0; i < Math.floor(n * reveal); i++) {
+        const v = Math.abs(sample((i + 0.5) / n));
+        const bh = Math.max(3, Math.round((v * amp * 1.8) / 6) * 6);
+        bars.rect(i * bw + 2, top + H - bh, bw - 6, bh);
+      }
+      g.fillStyle = c.col; g.fill(bars);
+      return;
+    }
+    const N = Math.round(w / 3);
     g.strokeStyle = c.col; g.lineWidth = D.line.stroke;
     g.beginPath();
     for (let i = 0; i <= N * reveal; i++) {
-      const x = i / N, X = x * w;
-      let y;
-      if (p.kind === "sine") y = Math.sin(x * 18 - t * 4) * (0.7 + 0.3 * Math.sin(x * 3 + t));
-      else if (p.kind === "noise") y = vnoise(x * 40 + t * 9, c.seed) * 0.8 + vnoise(x * 130 - t * 20, c.seed + 2) * 0.2;
-      else {
-        const ph = (x * 3.2 - t * 0.8) % 1, q = ph < 0 ? ph + 1 : ph;
-        y = Math.exp(-Math.pow((q - 0.3) * 30, 2)) * 1.0 - Math.exp(-Math.pow((q - 0.36) * 40, 2)) * 0.45 + Math.exp(-Math.pow((q - 0.6) * 12, 2)) * 0.18 + vnoise(x * 60 + t * 5, c.seed) * 0.03;
-      }
+      const x = i / N, X = x * w, y = sample(x);
       i ? g.lineTo(X, mid - y * amp) : g.moveTo(X, mid - y * amp);
     }
     g.stroke();
@@ -552,14 +621,21 @@ def("graph", {
     }
     say(c, labels[0], L - 6, top + 12, { size: 11, color: P.dim, align: "right" });
     say(c, labels[1], L - 6, B, { size: 11, color: P.dim, align: "right" });
+    const boxy = D.shape.pane === "box";
+    if (boxy) { const src = ys; ys = Array.from({ length: 24 }, (_, i) => src[Math.round((i * (src.length - 1)) / 23)]); }
     const n = ys.length, reveal = easeInOut(t / 1.8);
     const X = (i) => lerp(L, R, i / (n - 1)), Y = (v) => lerp(B, top + 6, (v - lo) / (hi - lo || 1));
     g.strokeStyle = c.col; g.lineWidth = D.line.stroke;
     g.beginPath();
     const last = (n - 1) * reveal;
-    for (let i = 0; i <= Math.floor(last); i++) i ? g.lineTo(X(i), Y(ys[i])) : g.moveTo(X(i), Y(ys[i]));
-    const fi = Math.floor(last), ff = last - fi;
-    if (fi < n - 1) g.lineTo(lerp(X(fi), X(fi + 1), ff), lerp(Y(ys[fi]), Y(ys[fi + 1]), ff));
+    if (boxy) {
+      // Cathode: a stepped trace, one tread per sample
+      for (let i = 0; i <= Math.floor(last); i++) { if (!i) g.moveTo(X(0), Y(ys[0])); else { g.lineTo(X(i), Y(ys[i - 1])); g.lineTo(X(i), Y(ys[i])); } }
+    } else {
+      for (let i = 0; i <= Math.floor(last); i++) i ? g.lineTo(X(i), Y(ys[i])) : g.moveTo(X(i), Y(ys[i]));
+      const fi = Math.floor(last), ff = last - fi;
+      if (fi < n - 1) g.lineTo(lerp(X(fi), X(fi + 1), ff), lerp(Y(ys[fi]), Y(ys[fi + 1]), ff));
+    }
     g.stroke();
     // a marker rides the curve once drawn
     if (reveal >= 1) {
@@ -583,13 +659,15 @@ def("table", {
   draw(c) {
     const { g, el, w, P, D, lt } = c, p = el.props;
     const rows = c.txt(p.rows).split("\n").map((r) => r.trim().split(/\s{2,}|\s*\|\s*/));
-    const size = 17;
+    // shrink to fit the box, so dialects with larger data faces still fit
+    const header = c.txt(p.header);
+    const need = (rows.length + (header ? 1.4 : 0.2)) * 17 * D.type.dataScale * 1.45;
+    const size = need > c.h ? Math.max(10, (17 * c.h) / need) : 17;
     const { px } = setFont(c, "data", size);
     const lh = px * 1.45;
-    const header = c.txt(p.header);
     let y = 0;
     if (header) {
-      say(c, header, 0, px * 0.8, { size: 15, color: P.dim });
+      say(c, header, 0, px * 0.8, { size: size * 0.88, color: P.dim });
       g.strokeStyle = hexA(P.dim, 0.5); g.lineWidth = D.line.hair;
       line(g, 0, px * 1.25, w * clamp(lt / 0.4), px * 1.25);
       y = px * 1.25 + lh * 0.95;
@@ -605,6 +683,7 @@ def("table", {
       const hl = ri === +p.highlight;
       if (hl) { g.fillStyle = hexA(c.col, D.shape.pane === "box" ? 1 : 0.18); g.fillRect(-6, y - px * 0.85, w + 12, px * 1.15); }
       let x = 0;
+      if (D.shape.pane === "box" && r.length > 1 && !hl) dotted(g, hexA(P.dim, 0.8), widths[0] + 12, y - px * 0.18, widths[0] + gap - 12, y - px * 0.18, 10, 2.5);
       r.forEach((s, i) => {
         const right = isNum(s) && i > 0;
         say(c, s, right ? x + widths[i] : x, y, { size, align: right ? "right" : "left", color: hl && D.shape.pane === "box" ? P.bg : i === 0 ? c.col : hexMix(c.col, P.dim, 0.25) });
@@ -882,7 +961,7 @@ def("countdown", {
     const mins = parseFloat(c.txt(String(p.minutes))) || 0;
     const clock = c.wall != null ? c.wall : c.lt;
     const sec = p.mode === "up" ? mins * 60 + clock : mins * 60 - clock;
-    const s = hms(sec);
+    const s = (D.shape.pane === "box" ? (p.mode === "up" ? "+" : "-") : "") + hms(sec);
     const al = p.align === "right" || p.align === "center" ? p.align : "left";
     const X = al === "right" ? w : al === "center" ? w / 2 : 0;
     say(c, c.txt(p.label), X, 18, { size: 15, color: P.dim, align: al });

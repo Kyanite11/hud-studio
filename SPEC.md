@@ -36,11 +36,31 @@ Each dialect defines:
 
 ### V1 dialects (original designs, inspired by references, never copied)
 
-1. **Cathode**: 70s–80s monochrome CRT, heavy surface. Green or amber phosphor on black, blocky bitmap mono type, heavy scanlines and bloom, curvature, mechanical stepping motion. (Refs: Alien's Nostromo screens, Fallout terminals.)
-2. **Mission** (default): the flight-dynamics consoles of a 1960s deep-space program. Deep teal-blue CRT glass set into black bezels, cyan wireframe vector graphics, red registration marks, thin rules, tiny labels, wide extended type (Michroma) for the few big words, a mono data face (Share Tech Mono). Clear hierarchy: one hero visual per screen with small instrument clusters around it, lots of dark empty space, calm and precise. Moderate surface: glass glow, bloom and scanlines, no curvature. (Refs in `refs/mission/`: 2001: A Space Odyssey pod and HAL screens, plus modern FUI work for quality.)
-3. **Siren**: high-alert command. Black with red/orange, huge condensed type, hex patterns, stark warning blocks, fast aggressive motion. (Refs: Neon Genesis Evangelion command displays.)
+Two dialects ship in v1. They differ in structure, not only color: each has its own layout grammar, frame shapes, module variants, type and motion, so switching changes the whole feel. The difference lives in data (`layout`, `shape`, `motion` in `app/src/dialects.js`) and in per-dialect module variants.
 
-Later: **Tactical** (vector wireframe holo, cyan/red; refs: Star Wars targeting computers) and **Bunker** (friendly retro phosphor diagrams).
+1. **Mission** (default): the flight-dynamics consoles of a 1960s deep-space program, after 2001: A Space Odyssey.
+   - **Layout grammar:** glass screens set in a physical console, composed as authored. One hero visual per screen, small instrument clusters, lots of dark space.
+   - **Frames:** rounded CRT glass with a soft hot spot and edges that shade away, set into a machined bezel (wider at the top) with ring keys and framed key strips.
+   - **Modules:** thin hairline rules and ticks; round radar with a soft sweep; smooth traces; arc gauges; 3D vector wireframes with depth fade and a soft phosphor glow; red X and + registration marks.
+   - **Type:** Michroma (wide, extended) for the few big words, Share Tech Mono for data. Tiny dim labels.
+   - **Motion:** flicker-on, CRT power-on (a raster opening from a line), smooth easing, slow rotation, staggered builds as authored.
+   - **Surface:** soft glass glow, bloom on vectors, light scanlines, no curvature.
+2. **Cathode**: the mainframe of a working deep-space tug, built cheap and run for decades. Cold industrial, after the Nostromo's screens in Alien.
+   - **Layout grammar:** one terminal frame for the whole screen, with a header line (system name, screen title, stepping clock) and a prompt line. Content is refitted inside it on a 12 px character grid. Ornaments (indicator keys, ring keys, registration marks, data streams, bezels) are dropped, so it is very sparse.
+   - **Frames:** thick ruled boxes with dotted inner rules, inverse title blocks.
+   - **Modules:** dotted rules and dot leaders; bar gauges as rows of square dots, dials as dotted arcs; a square search scope with a dot grid and a 16-step sweep; waveforms as bar histograms; graphs as stepped traces; wireframes flat and snapped to a 3 px raster; countdowns signed (T-/T+).
+   - **Type:** Sixtyfour (wide, blocky) for display, VT323 for data. All caps.
+   - **Motion:** elements print in reading order (top to bottom, left to right) in 1/6 s steps; everything moves in 1/12 s mechanical steps; typed text with a block cursor.
+   - **Surface:** cold green phosphor, heavy bloom and persistence, slot mask, light curvature.
+   - **Not Fallout:** no amber, no rounded friendly UI, no icons or mascots, no heavy fisheye. Cold, blocky, dotted and sparse.
+
+### Planned dialects (later, each built from its own references)
+
+- **Siren**: high-alert command. Black with red/orange, huge condensed type, hex patterns, stark warning blocks, fast aggressive motion.
+- **Tactical**: vector wireframe holo targeting, cyan and red, tunnel perspectives and range ladders.
+- **Bunker**: friendly retro phosphor diagrams and instructional schematics.
+
+None of these is built yet. Each starts with its own reference set in `refs/<name>/`, then look-dev, then data in `dialects.js`.
 
 ## Modules (prototype: 17)
 

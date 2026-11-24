@@ -102,3 +102,29 @@ Three rounds, each checked in screenshots against `refs/mission/03` (pod console
 **Rough**
 - The ring keys are static. They could pulse on beats.
 - The console text plate is an invented stencil. A real logo slot for the bezel would be good.
+
+## Phase 5: Mission and Cathode differ in structure
+
+**Changed**
+- Dialects carry a **layout grammar** as data.
+  - Mission is "console": glass screens in a bezel, composed as authored.
+  - Cathode is "terminal": one terminal frame per screen.
+    - A header line shows INTERFACE 2037, the screen title and a stepping T+ clock. A prompt line shows READY, a block cursor and status words.
+    - Every element is refitted inside that frame on a 12 px character grid.
+    - Ornaments (indicator keys, ring keys, registration marks, data streams, bezels) are dropped, which makes it sparse.
+    - Elements print in reading order in 1/6 s steps. Late narrative beats keep their authored times.
+- **Frames**: Mission has rounded glass in a machined bezel. Cathode has thick ruled boxes with dotted inner rules and inverse title blocks.
+- **Module variants in Cathode**: square dot-row gauges, dotted-arc dials, a square search scope with a dot grid and a 16-step sweep, bar-histogram waveforms, stepped graph traces, dot leaders in tables, inverse label blocks on readouts, signed countdowns (T-/T+), flatter 3D wireframes.
+- **Type**: Cathode's display face is now Sixtyfour (open-licensed, wide and blocky, close to the Nostromo lettering), with VT323 for data.
+- **Palette and surface**: Cathode's phosphor is colder (#7dffc0), with less curvature (0.07 to 0.03) and lighter scanlines, which keeps it away from the Fallout look.
+- The editor follows the layout grammar. Selection, hit testing, snapping guides and the drag box map through the same transform, and hidden ornaments can't be grabbed.
+- Data tables shrink their type to fit their box, so larger data faces never overflow.
+- SPEC: the dialect section describes both grammars. Siren, Tactical and Bunker are listed as planned, each to be built from its own references.
+
+**Decisions**
+- Cathode's structure comes from rules (refit, grid, drop ornaments, print order), not a second hand-made layout per template. Every template, including new ones, gets the terminal grammar automatically.
+- Ornaments are hidden, not deleted. Switching back to Mission brings them back.
+
+**Rough**
+- Refitting scales boxes but not type, so dense Mission layouts get tighter in Cathode. The tables handle this; long text elements can still crowd.
+- There are no per-template Cathode overrides yet, though the hook (layout rules in data) is there.

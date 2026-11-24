@@ -1,9 +1,9 @@
 // Renders a project at time t into a 2D context in the 1920x1080 frame.
 // One clock drives everything, so playback, thumbnails and export match.
 
-import { MODULES } from "./modules.js";
+import { MODULES, say, measure, dotted } from "./modules.js";
 import { DIALECTS } from "./dialects.js";
-import { hash1 } from "./util.js";
+import { hash1, hexA, pad } from "./util.js";
 
 export const W = 1920, H = 1080;
 
@@ -43,7 +43,67 @@ function outro(D, rem, seed) {
   return rem < 0.08 + hash1(seed) * 0.34 ? 0 : 1;
 }
 
-// opts: { dialect, fields, data, images, wall, outro, duration, selectedId, scale }
+// ---------------------------------------------------------- layout grammar
+// A dialect may refit the authored layout (Cathode puts everything inside
+// a terminal frame). The editor uses the same transform for hit testing.
+export function layoutOf(dialect) {
+  const D = DIALECTS[dialect] || DIALECTS.mission;
+  const L = D.layout || {};
+  if (!L.inset) return { s: 1, ox: 0, oy: 0, cell: 0, L };
+  const [l, t, r, b] = L.inset;
+  const s = Math.min((W - l - r) / W, (H - t - b) / H);
+  return { s, ox: l + (W - l - r - W * s) / 2, oy: t + (H - t - b - H * s) / 2, cell: L.cell || 0, L };
+}
+export function shownIn(el, dialect) {
+  const L = (DIALECTS[dialect] || DIALECTS.mission).layout || {};
+  if (L.hide && L.hide.includes(el.type)) return false;
+  if (el.type === "pane" && L.hideTones && L.hideTones.includes(el.props.tone)) return false;
+  return true;
+}
+// Box of an element as drawn in a dialect
+export function boxIn(el, lay) {
+  if (lay.s === 1 && !lay.cell) return { x: el.x, y: el.y, w: el.w, h: el.h };
+  const q = (v) => (lay.cell ? Math.round(v / lay.cell) * lay.cell : v);
+  const x = q(el.x * lay.s + lay.ox), y = q(el.y * lay.s + lay.oy);
+  return { x, y, w: Math.max(lay.cell || 1, q((el.x + el.w) * lay.s + lay.ox) - x), h: Math.max(lay.cell || 1, q((el.y + el.h) * lay.s + lay.oy) - y) };
+}
+
+// Cathode prints its screen in reading order; late narrative beats keep
+// their authored times.
+function printTimes(els, L) {
+  const map = new Map();
+  if (!L.print) return map;
+  const early = els.filter((e) => e.at < L.print.keepAfter);
+  const sorted = [...early].sort((a, b) => Math.round(a.y / 90) - Math.round(b.y / 90) || a.x - b.x);
+  sorted.forEach((e, i) => map.set(e.id, Math.round((L.print.start + i * L.print.step) * 12) / 12));
+  return map;
+}
+
+// The terminal frame: header line, rules, prompt. Drawn in Cathode only.
+function terminalChrome(g, D, P, t, opts, a) {
+  const c = { g, D, P, col: P.signal, lt: t, t };
+  g.save();
+  g.globalAlpha = a;
+  g.strokeStyle = P.dim; g.lineWidth = D.line.stroke;
+  g.strokeRect(40, 40, W - 80, H - 80);
+  g.lineWidth = D.line.hair;
+  g.strokeRect(50, 50, W - 100, H - 100);
+  g.fillStyle = P.signal; g.fillRect(50, 50, 22, 48);
+  const title = String(opts.title || "").toUpperCase();
+  say(c, "INTERFACE 2037", 92, 86, { size: 22, color: P.signal });
+  say(c, "//  " + title, 92 + measure(c, "INTERFACE 2037", "data", 22) + 20, 86, { size: 22, color: P.dim });
+  const tt = Math.floor(t);
+  say(c, "T+" + pad(Math.floor(tt / 60), 3) + ":" + pad(tt % 60, 2), W - 92, 86, { size: 22, color: P.signal, align: "right" });
+  dotted(g, P.dim, 50, 108, W - 50, 108, 12, 3);
+  dotted(g, P.dim, 50, H - 92, W - 50, H - 92, 12, 3);
+  const prompt = "> READY";
+  say(c, prompt, 92, H - 58, { size: 22, color: P.signal });
+  if (Math.floor(t * 1.9) % 2 === 0) { g.fillStyle = P.signal; g.fillRect(92 + measure(c, prompt, "data", 22) + 10, H - 76, 14, 22); }
+  say(c, "MEM 64K   LINK OK   DECK 4", W - 92, H - 58, { size: 22, color: P.dim, align: "right" });
+  g.restore();
+}
+
+// opts: { dialect, fields, data, images, wall, outro, duration, selectedId, scale, title }
 export function renderScene(g, project, t, opts) {
   const D = DIALECTS[opts.dialect] || DIALECTS.mission;
   const P = D.palette;
@@ -56,21 +116,27 @@ export function renderScene(g, project, t, opts) {
   const txt = D.type.upper ? (s) => upper(txt0(s)) : txt0;
   const image = (slot) => (opts.images && opts.images[slot]) || null;
   const rem = opts.outro ? opts.duration - t : 1;
-  for (const el of project.elements) {
+  const lay = layoutOf(opts.dialect);
+  const els = project.elements.filter((e) => shownIn(e, opts.dialect));
+  const printed = printTimes(els, lay.L);
+  if (lay.L.grammar === "terminal") terminalChrome(g, D, P, t, opts, opts.outro ? outro(D, rem, 7) : 1);
+  for (const el of els) {
     const mod = MODULES[el.type];
     if (!mod) continue;
     for (const k in mod.props) if (!(k in el.props)) el.props[k] = mod.props[k];
     const seed = el.seed ?? (el.seed = seedOf(el.id));
-    const lt = t - el.at;
+    const at = printed.has(el.id) ? printed.get(el.id) : el.at;
+    const lt = t - at;
     let a = appear(D, lt, seed);
     if (opts.outro) a *= outro(D, rem, seed);
     if (a <= 0) continue;
+    const b = boxIn(el, lay);
     g.save();
-    g.translate(el.x, el.y);
+    g.translate(b.x, b.y);
     g.globalAlpha = a;
     g.lineCap = "butt"; g.lineJoin = "miter";
     const c = {
-      g, D, P, el, w: el.w, h: el.h, lt, t, a, seed,
+      g, D, P, el, w: b.w, h: b.h, lt, t, a, seed,
       wall: opts.wall, data: opts.data, txt, image,
       col: P[el.color] || P[mod.color] || P.signal,
     };
