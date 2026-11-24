@@ -5,10 +5,8 @@ The running list of known problems and ideas. Newest at the top of each list. Mo
 ## Bugs
 
 - **Callout leader lines cross under their label.** The line sometimes leaves from the label's left edge and runs to a point to the right of it, so it crosses under the text. It should attach to the label's side nearest the target: the right edge when the target is to the right, the left edge when it's to the left, and the top or bottom when the target is mostly above or below. The line should never pass behind the label.
-- **Switching Cathode layouts breaks the arrangement.** Example: Be right back opens on Two panes. Switch to Sidebar + main and it looks fine. Switch back to another layout and the elements end up in the wrong places. Picking Full terminal straight away stacks everything on top of each other. Going to another template and back fixes it, because that rebuilds the layout from the template.
-  - Likely cause: `relayout()` in `project.js` remaps each element's box from the old screens to the new ones. It doesn't re-run the template's designed flow (`flowScreens` with `layouts.js`). Remapping compounds over several switches, and when panes merge into one, everything is put in the same spot.
-  - Fix: re-flow from the template's layout when the user hasn't moved anything by hand on this device. Only remap elements the user placed themselves. When there is no designed layout for the target, flow the elements in reading order into the new panes.
-- (Done: layout switching now re-flows from the template's own design. Same layout, same result; merged screens become columns.) **Callout leader lines (the line from a point on the station or globe to its label) sometimes point at an odd spot.** The anchor is a fixed point on the model, so in some views or rotations it lands on an empty or hidden part. Pick anchors that are visible from the current view, and hide a callout while its anchor is behind the model.
+- **Callout anchors** (the line from a point on the station or globe to its label) sometimes land on an empty or hidden part of the model. Pick anchors that are visible from the current view, and hide a callout while its anchor is behind the model.
+- Layout switching: fixed. It now re-flows from the template's own design, and merged screens become columns. Elements you placed by hand are reset when you change layout (Ctrl+Z undoes it). Later: keep hand-placed boxes.
 - **The Simple panel handle** can make the artboard quite small at its maximum. Consider keeping the artboard at least 360 px tall.
 
 ## UI polish
