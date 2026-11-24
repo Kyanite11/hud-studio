@@ -213,3 +213,34 @@ Three rounds, each checked in screenshots against `refs/mission/03` (pod console
 
 **Rough**
 - A transparent export keeps each glass pane's own dark face. That's intended (the screens stay solid), but a template with a big pane will look like a panel over the footage.
+
+## Phase 2: Ambient mode, shareable links, wallpaper and OBS help
+
+**Changed**
+- **Ambient button** in the monitor bar. The monitor alone goes fullscreen with no interface and loops forever: looping screens replay with their outro, live screens hold on the wall clock. It runs at a 30 fps cap with the full dialect surface. The cursor hides after 3 s still, and Esc (or leaving fullscreen) returns to the studio as it was.
+- **Shareable link for every screen**: `ambient.html#s1.…`.
+  - The hash holds template, dialect, changed fields, the layout if edited, and the transparent flag, as deflate-raw plus base64url. Nothing is uploaded.
+  - A default screen is about 80 characters; an edited one about 750.
+  - Options:
+    - `?fit=cover` fills ultrawide screens
+    - `?fps=` sets the frame cap (5–60, default 30)
+    - `?quiet` hides the fullscreen hint
+  - Double-click or F toggles fullscreen.
+  - Drawing stops while hidden, and post.js releases the WebGL context.
+- **"Wallpaper and OBS" help dialog** with the link, Copy and Open. It explains three uses:
+  - a fullscreen tab or screensaver
+  - a desktop wallpaper (Lively Wallpaper, Wallpaper Engine, Plash, plus `fit=cover`)
+  - an OBS browser source at 1920×1080, with the transparent toggle for keying
+- New `src/live.js`: one place that keeps live data fresh for a template (sample data first, keyless feed after, refresh while visible). The ambient player uses it; Phase 3 adds sources.
+
+**Verified**
+- Changed a Starting soon screen (Cathode, a custom channel name, a moved element), copied its link and opened it. The ambient page showed exactly that screen with no UI, post pipeline ready.
+- Studio Ambient: fullscreen monitor with no chrome, loop on, Esc restores the studio.
+
+**Decisions**
+- The link is the project itself (in the hash, which the browser never sends to a server) rather than a stored project ID. There's no backend, and links keep working offline.
+- Dropped images stay out of links, so they stay pasteable. Image slots use their stand-ins.
+
+**Rough**
+- Links point at wherever the studio runs (localhost for now), so a wallpaper only works while the studio's server is up. Hosting the app fixes that.
+- The browser only allows fullscreen after a click, so a shared link opens as a full window and needs a double-click or F for true fullscreen. Wallpaper apps and OBS don't need it.

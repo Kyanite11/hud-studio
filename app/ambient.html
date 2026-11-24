@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HUD Studio ambient</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Michroma&family=Share+Tech+Mono&family=Sixtyfour&family=VT323&display=swap" rel="stylesheet">
+<style>
+  /* Ambient player: one screen, no UI. For fullscreen tabs, web wallpapers
+     (Lively Wallpaper, Wallpaper Engine, Plash) and OBS browser sources. */
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  body.alpha { background: transparent; }
+  #screen { position: fixed; inset: 0; margin: auto; width: min(100vw, 177.7778vh); height: min(100vh, 56.25vw); overflow: hidden; }
+  body.cover #screen { width: max(100vw, 177.7778vh); height: max(100vh, 56.25vw); left: 50%; top: 50%; inset: auto; transform: translate(-50%, -50%); }
+  #screen canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #screen.post-ready .src { opacity: 0; }
+  body.idle, body.idle * { cursor: none !important; }
+  #hint { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); padding: 8px 14px; border-radius: 6px; background: rgba(20, 22, 25, .82); color: #d8dde2; font: 500 13px/1.3 system-ui, sans-serif; transition: opacity .4s; pointer-events: none; }
+  body.idle #hint, body.alpha #hint, body.quiet #hint { opacity: 0; }
+</style>
+</head>
+<body>
+<div id="screen"><canvas class="src" width="1920" height="1080" aria-label="HUD screen"></canvas></div>
+<div id="hint">Double-click or press F for fullscreen. Esc leaves.</div>
+<script type="module" src="src/ambient.js"></script>
+</body>
+</html>

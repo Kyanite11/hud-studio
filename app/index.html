@@ -68,6 +68,8 @@
       <span class="num hide-narrow">1920×1080</span>
       <span class="num hide-narrow" id="monDialect">Mission</span>
       <span class="led" id="monLed"></span><span class="num" id="monState">Live</span>
+      <button class="btn sm" id="ambientBtn" title="Play this screen fullscreen with no interface, looping (Esc leaves)">Ambient</button>
+      <button class="btn sm" id="helpBtn" title="Use as wallpaper or stream source">Wallpaper and OBS</button>
     </div>
     <div class="mon-body">
       <div class="frame-wrap" id="frameWrap">
@@ -129,6 +131,18 @@
     <div class="scroll lanes-scroll"><div class="lanes" id="lanes"></div></div>
   </section>
 </div>
+
+<dialog class="help" id="helpDlg" aria-labelledby="helpTitle">
+  <div class="help-head"><h2 id="helpTitle">Use as wallpaper or stream source</h2><button class="tbtn" id="helpClose" aria-label="Close" title="Close (Esc)">✕</button></div>
+  <p>Every screen has a link that plays it fullscreen, looping, with no interface. The link holds the whole screen: template, dialect, your text and layout. Nothing is uploaded. Dropped images aren't included.</p>
+  <div class="linkrow"><input id="shareUrl" readonly aria-label="Screen link"><button class="btn" id="copyLink">Copy link</button><a class="btn" id="openLink" target="_blank" rel="noopener">Open</a></div>
+  <ol class="uses">
+    <li><b>Fullscreen tab or screensaver.</b> Open the link, then double-click or press F. The cursor hides after 3 seconds.</li>
+    <li><b>Desktop wallpaper.</b> On Windows, in Lively Wallpaper choose Add wallpaper and paste the link; in Wallpaper Engine choose Open wallpaper, then Open from URL. On a Mac, in Plash choose Add website. For ultrawide screens, add <code>?fit=cover</code> before the <code>#</code> to fill the screen.</li>
+    <li><b>OBS browser source.</b> Add a Browser source, paste the link, and set it to 1920 by 1080. Turn on Transparent background before copying the link to put the HUD over your scene.</li>
+  </ol>
+  <p class="fine">Ambient screens run at 30 fps (<code>?fps=60</code> for smoother motion) and stop drawing when hidden. This link points to the studio on this computer, so it only works while the studio is running here.</p>
+</dialog>
 
 <input type="file" id="filePick" accept="image/*" hidden>
 <script type="module" src="src/app.js"></script>

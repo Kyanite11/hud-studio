@@ -8,6 +8,7 @@ import { TEMPLATES, TEMPLATE_GROUPS, templateById } from "./templates.js";
 import { renderScene, layoutOf, shownIn, W, H } from "./scene.js";
 import { loadWeather, sampleWeather } from "./weather.js";
 import { clamp, nextId } from "./util.js";
+import { ambientUrl } from "./share.js";
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => {
@@ -102,7 +103,7 @@ function sceneOpts(dialect, t, forExport) {
   return {
     dialect, fields: state.fields, data: state.data, images: state.images,
     wall: T.live && !forExport ? (Date.now() - state.epoch) / 1000 : null,
-    outro: T.outro && state.loop, duration: T.duration, title: T.name,
+    outro: T.outro && (state.loop || !!state.ambient), duration: T.duration, title: T.name,
     transparent: state.transparent,
   };
 }
@@ -125,6 +126,8 @@ function drawFrame(t, forExport = false) {
 let last = performance.now(), lastLive = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  // Ambient: capped at 30 fps; looping forever
+  if (state.ambient && now - last < 1000 / 30 - 2) return;
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
   const T = tpl();
   const rec = state.recording;
@@ -134,7 +137,7 @@ function frame(now) {
   } else if (state.playing) {
     state.t += dt;
     if (state.t >= T.duration) {
-      if (state.loop) state.t %= T.duration;
+      if (state.loop || (state.ambient && !T.live)) state.t %= T.duration;
       else if (!T.live) { state.t = T.duration - 0.001; state.playing = false; updatePlay(); }
     }
     dirty = true;
@@ -388,6 +391,45 @@ function syncAlpha() {
 $("#alphaBtn").addEventListener("click", () => { state.transparent = !state.transparent; syncAlpha(); post.resetTrail(); dirty = true; save(); });
 $("#exportVideo").addEventListener("click", exportVideo);
 $("#exportPng").addEventListener("click", exportPng);
+
+// ---------------------------------------------------- ambient and sharing
+
+const project = () => ({ templateId: state.templateId, dialect: state.dialect, fields: state.fields, elements: state.elements, transparent: state.transparent });
+let idleTimer = 0;
+const wake = () => { document.documentElement.classList.remove("idle"); clearTimeout(idleTimer); if (state.ambient) idleTimer = setTimeout(() => document.documentElement.classList.add("idle"), 3000); };
+function enterAmbient() {
+  if (state.recording) return;
+  state.ambient = { sel: state.sel, playing: state.playing };
+  state.sel = []; state.previewDialect = null; state.playing = true;
+  document.documentElement.classList.add("ambient");
+  positionSel(); wake(); dirty = true;
+  const fs = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+  if (fs) fs.catch(() => {});
+  toast("Ambient. Esc leaves.");
+}
+function exitAmbient() {
+  if (!state.ambient) return;
+  const a = state.ambient; state.ambient = null;
+  state.playing = a.playing; state.sel = a.sel;
+  document.documentElement.classList.remove("ambient", "idle");
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  positionSel(); updatePlay(); dirty = true;
+}
+$("#ambientBtn").addEventListener("click", enterAmbient);
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) exitAmbient(); });
+addEventListener("pointermove", () => { if (state.ambient) wake(); });
+
+async function openHelp() {
+  const url = await ambientUrl(project(), tpl());
+  $("#shareUrl").value = url; $("#openLink").href = url;
+  $("#helpDlg").showModal();
+}
+$("#helpBtn").addEventListener("click", openHelp);
+$("#helpClose").addEventListener("click", () => $("#helpDlg").close());
+$("#copyLink").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($("#shareUrl").value); toast("Link copied"); }
+  catch { $("#shareUrl").select(); toast("Press Ctrl+C to copy the selected link"); }
+});
 
 let toastTimer = 0;
 function toast(msg) {
@@ -827,6 +869,7 @@ document.querySelectorAll("#viewSeg button").forEach((b) => b.addEventListener("
 $("#snapBtn").addEventListener("click", (e) => { state.snap = !state.snap; e.currentTarget.classList.toggle("on", state.snap); e.currentTarget.setAttribute("aria-pressed", String(state.snap)); });
 
 addEventListener("keydown", (e) => {
+  if (state.ambient) { if (e.key === "Escape") exitAmbient(); return; }
   const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
   if (typing) return;
   const mod = e.ctrlKey || e.metaKey;
@@ -879,4 +922,4 @@ function inspect(z, ox = 0.5, oy = 0.5) {
   screen.style.transform = `scale(${z})`;
   dirty = true;
 }
-window.__hud = { inspect, state, seek, setDialect, loadTemplate, setView, get ready() { return post.ready; }, select, selectMany, undo, redo, align, distribute, drawFrame };
+window.__hud = { enterAmbient, exitAmbient, shareUrl: () => ambientUrl(project(), tpl()), inspect, state, seek, setDialect, loadTemplate, setView, get ready() { return post.ready; }, select, selectMany, undo, redo, align, distribute, drawFrame };
