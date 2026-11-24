@@ -3,7 +3,7 @@
 import { createPost, SURFACE_DEFAULTS } from "./post.js";
 import { DIALECTS, DIALECT_ORDER, FONT_LOADS } from "./dialects.js";
 import { MODULES, LIBRARY_ORDER } from "./modules.js";
-import { TEMPLATES, templateById } from "./templates.js";
+import { TEMPLATES, TEMPLATE_GROUPS, templateById } from "./templates.js";
 import { renderScene, W, H } from "./scene.js";
 import { loadWeather, sampleWeather } from "./weather.js";
 import { clamp, nextId } from "./util.js";
@@ -159,9 +159,11 @@ function thumb(canvas, templateId, dialect) {
   renderScene(g, { elements }, tt, { dialect, fields, data: state.data, images: isCurrent ? state.images : {}, wall: null, outro: false, duration: T.duration, scale: canvas.width / W });
 }
 let thumbTimer = 0;
-function thumbsSoon() { clearTimeout(thumbTimer); thumbTimer = setTimeout(renderThumbs, 250); }
-function renderThumbs() {
-  document.querySelectorAll("#templates canvas").forEach((c) => thumb(c, c.dataset.t, state.dialect));
+function thumbsSoon() { clearTimeout(thumbTimer); thumbTimer = setTimeout(() => renderThumbs(true), 250); }
+let thumbsDialect = null;
+function renderThumbs(currentOnly) {
+  if (thumbsDialect !== state.dialect) { currentOnly = false; thumbsDialect = state.dialect; }
+  document.querySelectorAll("#templates canvas").forEach((c) => { if (!currentOnly || c.dataset.t === state.templateId) thumb(c, c.dataset.t, state.dialect); });
   document.querySelectorAll("#dialects canvas").forEach((c) => thumb(c, state.templateId, c.dataset.d));
 }
 
@@ -169,10 +171,15 @@ function renderThumbs() {
 
 function buildTemplates() {
   const box = $("#templates");
-  box.replaceChildren(...TEMPLATES.map((T) => el("button", {
-    class: "recipe", "aria-pressed": String(T.id === state.templateId), title: T.blurb,
-    onclick: () => { if (T.id !== state.templateId) loadTemplate(T.id); },
-  }, el("canvas", { width: 144, height: 81, "data-t": T.id }), el("span", {}, T.name))));
+  box.replaceChildren(...TEMPLATE_GROUPS.map(([gid, gname]) => el("div", { class: "tgroup" },
+    el("div", { class: "tgroup-head" }, gname),
+    el("div", { class: "tgroup-list" }, TEMPLATES.filter((T) => T.group === gid).map((T) => el("button", {
+      class: "recipe", "aria-pressed": String(T.id === state.templateId), title: T.blurb,
+      onclick: () => { if (T.id !== state.templateId) loadTemplate(T.id); },
+    }, el("canvas", { width: 144, height: 81, "data-t": T.id }),
+      el("span", { class: "rt" }, el("span", { class: "rn" }, T.name), el("span", { class: "ru" }, T.use))))))));
+  const cur = box.querySelector('[aria-pressed="true"]');
+  if (cur) cur.scrollIntoView({ block: "nearest" });
 }
 
 function buildContent() {
@@ -185,11 +192,12 @@ function buildContent() {
   const kids = [];
   if (imgFields.length) kids.push(el("div", { style: "display:grid;gap:8px;align-content:start" }, imgFields.map(dropZone)));
   kids.push(el("div", { class: "fields" }, txtFields.map((f) => {
-    const input = el("input", { value: state.fields[f.key] ?? "", "aria-label": f.label, spellcheck: "false",
+    const input = el(f.long ? "textarea" : "input", { value: state.fields[f.key] ?? "", "aria-label": f.label, spellcheck: "false", rows: f.long ? 3 : null,
       oninput: (e) => { state.fields[f.key] = e.target.value; dirty = true; thumbsSoon(); save();
         if (f.data) refreshWeather(false);
         if (f.key === "minutes") state.epoch = Date.now(); } });
-    return el("div", { class: "fld" + ((f.value || "").length > 22 ? " wide" : "") },
+    if (f.long) input.value = state.fields[f.key] ?? "";
+    return el("div", { class: "fld" + ((f.value || "").length > 22 ? " wide" : "") + (f.long ? " long" : "") },
       el("label", {}, f.label),
       el("div", { class: "input" }, input, f.data ? el("span", { class: "st", "data-status": f.key }) : null));
   })));

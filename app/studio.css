@@ -114,7 +114,7 @@ button { cursor: pointer; }
 .loopctl { display: flex; align-items: center; justify-content: flex-end; gap: 6px; padding-right: var(--s-6); color: var(--text-mid); font: var(--type-label); }
 
 /* ---------- Simple: deck ---------- */
-.deck { grid-area: deck; display: grid; grid-template-columns: 1fr 1.1fr 1fr; }
+.deck { grid-area: deck; display: grid; grid-template-columns: 1.25fr 1.1fr 0.9fr; }
 .step { padding: 18px var(--s-7); display: grid; grid-template-rows: 26px minmax(0, 1fr); gap: 14px; min-width: 0; min-height: 0; }
 .step + .step { border-left: var(--hair) solid var(--line); }
 .step-head { display: flex; align-items: center; gap: var(--s-4); min-width: 0; }
@@ -122,13 +122,19 @@ button { cursor: pointer; }
 .step-head h2 { margin: 0; font: var(--type-title); white-space: nowrap; }
 .step-head .hint { margin-left: auto; font: var(--type-label); color: var(--text-lo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.recipes { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 48px; gap: 4px var(--s-3); align-content: start; }
-.recipe { display: flex; align-items: center; gap: var(--s-4); padding: 4px; border: 0; border-radius: var(--r-2); background: transparent; text-align: left; color: var(--text-mid); font: var(--type-label); font-size: 13px; line-height: 16px; min-width: 0;
+.recipes { overflow-y: auto; padding-right: 6px; align-content: start; display: grid; gap: 12px; min-height: 0; }
+.tgroup { display: grid; gap: 4px; }
+.tgroup-head { font: var(--type-label); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-lo); padding: 0 4px; }
+.tgroup-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px var(--s-3); }
+.recipe { display: flex; align-items: center; gap: var(--s-4); padding: 5px; border: 0; border-radius: var(--r-2); background: transparent; text-align: left; color: var(--text-mid); min-width: 0;
   transition: background var(--dur-quick) var(--ease-precise), color var(--dur-quick) var(--ease-precise); }
 .recipe:hover { background: var(--bg-raised); color: var(--text-hi); }
 .recipe canvas { width: 72px; height: 40.5px; flex: none; border-radius: var(--r-1); background: #000; outline: var(--hair) solid var(--line-strong); outline-offset: -1px; }
-.recipe span { overflow: hidden; text-overflow: ellipsis; }
-.recipe[aria-pressed="true"] { background: var(--accent-wash); color: var(--text-hi); font-weight: 600; }
+.recipe .rt { display: grid; gap: 2px; min-width: 0; }
+.recipe .rn { font: var(--type-label); font-size: 13px; line-height: 16px; color: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recipe .ru { font: var(--type-label); font-size: 11px; line-height: 14px; color: var(--text-lo); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.recipe[aria-pressed="true"] { background: var(--accent-wash); color: var(--text-hi); }
+.recipe[aria-pressed="true"] .rn { font-weight: 600; }
 .recipe[aria-pressed="true"] canvas { outline: 2px solid var(--accent); outline-offset: 0; }
 
 .content { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: var(--s-5); align-content: start; padding-right: 4px; }
@@ -147,6 +153,9 @@ button { cursor: pointer; }
   transition: border-color var(--dur-quick) var(--ease-precise); }
 .input:hover { border-color: var(--text-lo); }
 .input:focus-within { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.fld.long { grid-column: 1 / -1; }
+.fld.long .input { height: auto; padding: 8px var(--s-4); }
+.input textarea { flex: 1; min-width: 0; resize: vertical; background: transparent; border: 0; outline: 0; padding: 0; font: var(--type-field); color: var(--text-hi); }
 .input input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; padding: 0; font: var(--type-field); color: var(--text-hi); }
 .input .st { font: var(--type-num); color: var(--text-lo); white-space: nowrap; }
 .input .st.live { color: var(--accent-text); }

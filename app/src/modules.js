@@ -44,6 +44,21 @@ export function fit(c, s, role, size, maxW) {
   const w = measure(c, s, role, size);
   return w > maxW && w > 0 ? size * maxW / w : size;
 }
+// Word-wrap lines to a width (measured in the given face and size).
+export function wrapLines(c, lines, role, size, maxW) {
+  const out = [];
+  for (const ln of lines) {
+    const words = ln.split(" ");
+    let cur = "";
+    for (const wd of words) {
+      const next = cur ? cur + " " + wd : wd;
+      if (cur && measure(c, next, role, size) > maxW) { out.push(cur); cur = wd; } else cur = next;
+    }
+    out.push(cur);
+  }
+  return out;
+}
+
 // Fixed-advance digits so ticking numbers never jitter.
 export function sayNum(c, s, x, y, o = {}) {
   const { g } = c;
@@ -198,11 +213,13 @@ def("terminal", {
     { key: "lines", label: "Lines", kind: "textarea" },
     { key: "size", label: "Size", kind: "number", min: 8, max: 120, step: 1 },
     { key: "rule", label: "Rule under", kind: "number", min: -1, max: 20, step: 1 },
+    { key: "wrap", label: "Wrap", kind: "toggle" },
   ],
   draw(c) {
     const { g, el, w, D } = c, p = el.props;
-    const lines = c.txt(p.lines).split("\n");
     const size = +p.size || 22;
+    let lines = c.txt(p.lines).split("\n");
+    if (p.wrap) lines = wrapLines(c, lines, "data", size, w);
     const { px } = setFont(c, "data", size);
     const lh = px * (+p.gap || 1.5);
     let budget = Math.floor(stepT(c, c.lt) * (+p.cps || D.motion.cps * 1.6));
@@ -814,7 +831,7 @@ def("countdown", {
     { key: "label", label: "Label" },
     { key: "minutes", label: "Minutes" },
     { key: "mode", label: "Mode", kind: "select", options: [["down", "Count down"], ["up", "Count up"]] },
-    { key: "align", label: "Align", kind: "select", options: [["left", "Left"], ["right", "Right"]] },
+    { key: "align", label: "Align", kind: "select", options: [["left", "Left"], ["center", "Center"], ["right", "Right"]] },
     { key: "size", label: "Size", kind: "number", min: 20, max: 240, step: 2 },
   ],
   draw(c) {
@@ -823,18 +840,18 @@ def("countdown", {
     const clock = c.wall != null ? c.wall : c.lt;
     const sec = p.mode === "up" ? mins * 60 + clock : mins * 60 - clock;
     const s = hms(sec);
-    const right = p.align === "right";
-    const X = right ? w : 0;
-    say(c, c.txt(p.label), X, 18, { size: 15, color: P.dim, align: right ? "right" : "left" });
+    const al = p.align === "right" || p.align === "center" ? p.align : "left";
+    const X = al === "right" ? w : al === "center" ? w / 2 : 0;
+    say(c, c.txt(p.label), X, 18, { size: 15, color: P.dim, align: al });
     const size = fit(c, "00:00:00", "display", +p.size || 96, w);
     const { px } = setFont(c, "display", size);
     const base = Math.min(h - 14, 34 + px * 0.86);
-    sayNum(c, s, X, base, { size, align: right ? "right" : "left" });
+    sayNum(c, s, X, base, { size, align: al });
     if (p.ticker === false) return;
     // seconds ticker
     g.strokeStyle = hexA(P.dim, 0.6); g.lineWidth = D.line.hair;
     const frac = ((sec % 60) + 60) % 60 / 60;
-    const tw = Math.min(w, 300), x0 = right ? w - tw : 0;
+    const tw = Math.min(w, 300), x0 = al === "right" ? w - tw : al === "center" ? (w - tw) / 2 : 0;
     line(g, x0, h - 4, x0 + tw, h - 4);
     g.fillStyle = c.col; g.fillRect(x0 + tw * (p.mode === "up" ? frac : 1 - frac) - 1, h - 10, 3, 12);
   },
@@ -886,7 +903,7 @@ def("image", {
   props: { slot: "image", label: "", emblem: false },
   fields: [
     { key: "label", label: "Label" },
-    { key: "slot", label: "Image slot", kind: "select", options: [["image", "Image"], ["logo", "Logo"], ["map", "Map"]] },
+    { key: "slot", label: "Image slot", kind: "select", options: [["image", "Image"], ["photo", "Photo"], ["logo", "Logo"], ["map", "Map"]] },
   ],
   draw(c) {
     const { g, el, w, h, P, D, lt } = c, p = el.props;
@@ -1044,4 +1061,213 @@ def("lamps", {
   },
 });
 
-export const LIBRARY_ORDER = ["pane", "text", "terminal", "readout", "gauge", "table", "graph", "waveform", "radar", "map", "lock", "wireframe", "marks", "image", "countdown", "weather", "lamps"];
+// --------------------------------------------------------------- scan --
+
+// A stand-in subject so Scan reads finished before a photo is dropped in:
+// a lumpy mineral specimen, lit from the upper left.
+let specimen = null;
+function sampleSpecimen() {
+  if (specimen) return specimen;
+  const S = 512, cv = document.createElement("canvas"); cv.width = cv.height = S;
+  const x = cv.getContext("2d");
+  const d = x.createImageData(S, S), a = d.data;
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    const u = (i / S - 0.5) * 2.2, v = (j / S - 0.52) * 2.2;
+    const ang = Math.atan2(v, u);
+    const R = 0.72 + vnoise(ang * 2.2 + 9, 3) * 0.08 + vnoise(ang * 6 + 2, 5) * 0.03;
+    const r = Math.hypot(u, v) / R;
+    let l = 0.04 + vnoise2(i / 40, j / 40, 2) * 0.03;
+    if (r < 1) {
+      const nz = Math.sqrt(1 - r * r), nx = u / R, ny = v / R;
+      const lam = Math.max(0, -nx * 0.55 - ny * 0.6 + nz * 0.58);
+      const tex = vnoise2(i / 18, j / 18, 7) * 0.5 + vnoise2(i / 6, j / 6, 9) * 0.25;
+      let crater = 0;
+      for (let k = 0; k < 7; k++) { const cx = (hash1(k * 3.3) - 0.5) * 1.1, cy = (hash1(k * 7.1) - 0.5) * 1.1, cr = 0.07 + hash1(k * 1.9) * 0.12; const q = Math.hypot(u - cx, v - cy) / cr; if (q < 1) crater += (q - 0.7) * 0.5 * (1 - q); }
+      l = 0.08 + lam * 0.85 * (0.75 + tex * 0.5) + crater;
+    }
+    const n = (j * S + i) * 4; const c8 = clamp(l) * 255;
+    a[n] = c8; a[n + 1] = c8 * 0.97; a[n + 2] = c8 * 0.92; a[n + 3] = 255;
+  }
+  x.putImageData(d, 0, 0);
+  cv.__id = "specimen";
+  return (specimen = cv);
+}
+
+def("scan", {
+  label: "Scanner", group: "Scanners", w: 900, h: 760, color: "signal",
+  props: { slot: "photo", verdict: "MATCH", m1: "W 412.6", m2: "H 288.1", tx: 0.5, ty: 0.5, tw: 0.58, th: 0.64, lockAt: 2.8 },
+  fields: [
+    { key: "verdict", label: "Verdict" },
+    { key: "m1", label: "Width label" },
+    { key: "m2", label: "Height label" },
+    { key: "tx", label: "Focus X", kind: "number", min: 0, max: 1, step: 0.01 },
+    { key: "ty", label: "Focus Y", kind: "number", min: 0, max: 1, step: 0.01 },
+    { key: "tw", label: "Focus width", kind: "number", min: 0.1, max: 1, step: 0.01 },
+    { key: "th", label: "Focus height", kind: "number", min: 0.1, max: 1, step: 0.01 },
+    { key: "lockAt", label: "Lock at (s)", kind: "number", min: 0, max: 20, step: 0.1 },
+  ],
+  draw(c) {
+    const { g, el, w, h, P, D, lt } = c, p = el.props;
+    const t = stepT(c, lt);
+    const box = D.shape.pane === "box";
+    const img = c.image(p.slot) || sampleSpecimen();
+    const pic = treated(c, img, w, h);
+    // picture rasters in
+    const k = D.motion.on === "flicker" ? easeOut(t / 0.9) : clamp(Math.floor(t * 12) / 10);
+    const rh = Math.round(h * k);
+    g.drawImage(pic, 0, 0, w, rh, 0, 0, w, rh);
+    g.strokeStyle = hexA(c.col, 0.7); g.lineWidth = D.line.hair;
+    if (box) g.strokeRect(-10, -10, w + 20, h + 20); else ticks(c, -12, -12, w + 24, h + 24, 26);
+    // analysis grid and sweep
+    const s0 = 0.7, s1 = 2.3, sk = clamp((t - s0) / (s1 - s0));
+    if (t > s0) {
+      const gy = h * sk;
+      g.fillStyle = hexA(c.col, 0.55);
+      const step = box ? 48 : 40;
+      for (let y = step; y < Math.min(gy, h); y += step) for (let x = step; x < w; x += step) g.fillRect(x - 1, y - 1, 2, 2);
+      if (sk < 1) {
+        const gr = g.createLinearGradient(0, gy - 60, 0, gy);
+        gr.addColorStop(0, hexA(c.col, 0)); gr.addColorStop(1, hexA(c.col, box ? 0.35 : 0.22));
+        g.fillStyle = gr; g.fillRect(0, gy - 60, w, 60);
+        g.fillStyle = c.col; g.fillRect(0, gy - 1, w, 2);
+      }
+    }
+    // focus brackets search, then lock to the subject
+    const lockAt = +p.lockAt || 2.8;
+    const lk = easeInOut(clamp((t - 0.9) / (lockAt - 0.9)));
+    const fx = (+p.tx || 0.5) * w, fy = (+p.ty || 0.5) * h, fw = (+p.tw || 0.5) * w, fh = (+p.th || 0.5) * h;
+    if (t > 0.9) {
+      const wob = (1 - lk);
+      const bx = fx + vnoise(t * 0.8, c.seed) * w * 0.18 * wob, by = fy + vnoise(t * 0.7, c.seed + 5) * h * 0.18 * wob;
+      const bw = lerp(fw * 0.45, fw, lk), bh = lerp(fh * 0.45, fh, lk);
+      g.strokeStyle = P.mark; g.lineWidth = D.line.mark;
+      ticks(c, bx - bw / 2, by - bh / 2, bw, bh, Math.min(bw, bh) * 0.14);
+      g.beginPath(); cross(g, bx, by, 10, "+"); g.stroke();
+    }
+    if (t < lockAt) {
+      if (Math.floor(t * 3) % 2 === 0 && t > 0.9) say(c, "ANALYSING", 16, h - 16, { size: 15, color: c.col });
+      return;
+    }
+    // dimension lines with end ticks
+    const dk = easeOut((t - lockAt) / 0.6);
+    const L = fx - fw / 2, R = fx + fw / 2, T = fy - fh / 2, B = fy + fh / 2;
+    g.strokeStyle = c.col; g.lineWidth = D.line.hair;
+    const dy = Math.min(h - 26, B + 30), dx = Math.min(w - 26, R + 30);
+    g.beginPath();
+    g.moveTo(fx - fw / 2 * dk, dy); g.lineTo(fx + fw / 2 * dk, dy);
+    g.moveTo(L, dy - 9); g.lineTo(L, dy + 9); g.moveTo(R, dy - 9); g.lineTo(R, dy + 9);
+    g.moveTo(dx, fy - fh / 2 * dk); g.lineTo(dx, fy + fh / 2 * dk);
+    g.moveTo(dx - 9, T); g.lineTo(dx + 9, T); g.moveTo(dx - 9, B); g.lineTo(dx + 9, B);
+    g.stroke();
+    if (dk >= 1) {
+      const m1 = c.txt(p.m1), m2 = c.txt(p.m2);
+      const mw = measure(c, m1, "data", 15) + 16;
+      g.fillStyle = P.bg; g.fillRect(fx - mw / 2, dy - 11, mw, 22);
+      say(c, m1, fx, dy + 5, { size: 15, align: "center" });
+      say(c, m2, Math.min(dx + 14, w - 4), fy + 5, { size: 15, align: dx + 14 + measure(c, m2, "data", 15) > w ? "right" : "left" });
+    }
+    // verdict plate
+    const vt = t - lockAt - 0.9;
+    if (vt < 0) return;
+    const verdict = c.txt(p.verdict);
+    const vs = fit(c, verdict, "display", 40, w * 0.6);
+    const { px } = setFont(c, "display", vs);
+    const vw = measure(c, verdict, "display", vs) + 48, vh = px * 1.1 + 46;
+    const vx = 24, vy = h - vh - 24;
+    const blink = box && vt < 1 && Math.floor(vt * 6) % 2;
+    if (blink) return;
+    g.fillStyle = box ? c.col : hexA(P.fieldHi, 0.92);
+    if (box) g.fillRect(vx, vy, vw, vh); else { rrect(g, vx, vy, vw, vh, 6); g.fill(); }
+    const ink = box ? P.bg : P.fieldInk;
+    say(c, "VERDICT", vx + 24, vy + 26, { size: 13, color: ink, alpha: 0.75 });
+    say(c, typed(c, verdict, vt, box ? 0 : c.D.motion.cps * 0.8), vx + 24, vy + 32 + px * 0.95, { role: "display", size: vs, color: ink });
+  },
+});
+
+// -------------------------------------------------------------- plate --
+
+// Name plate for a lower third: a rule draws, the plate opens, name and
+// title settle. Mission: a glass plate with a red index mark. Cathode: an
+// inverse bar with the title on a bracketed line beneath.
+def("plate", {
+  label: "Name plate", group: "Text", w: 820, h: 170, color: "signal",
+  props: { name: "NAME", title: "TITLE", code: "ID 07" },
+  fields: [
+    { key: "name", label: "Name" },
+    { key: "title", label: "Title" },
+    { key: "code", label: "Tag" },
+  ],
+  draw(c) {
+    const { g, el, w, h, P, D, lt } = c, p = el.props;
+    const t = stepT(c, lt);
+    const name = c.txt(p.name), title = c.txt(p.title), code = c.txt(p.code);
+    const box = D.shape.pane === "box";
+    const nh = h * 0.58;
+    const ns = fit(c, name, "display", box ? nh * 0.8 / D.type.displayScale : nh * 0.74, w - 80);
+    if (box) {
+      const open = clamp(Math.floor(t * 12) / 4);
+      const bw = (w) * open;
+      g.fillStyle = c.col; g.fillRect(0, 0, bw, nh);
+      if (open < 1) return;
+      const { px } = setFont(c, "display", ns);
+      say(c, typed(c, name, t - 0.35, 0), 24, nh / 2 + px * 0.34, { role: "display", size: ns, color: P.bg });
+      const tt = "> " + title;
+      say(c, typed(c, tt, t - 0.6, 0), 0, nh + 44, { size: 26 });
+      if (code) say(c, "[" + code + "]", w, nh + 44, { size: 22, color: P.dim, align: "right" });
+      return;
+    }
+    const rk = easeOut(t / 0.45);
+    g.strokeStyle = c.col; g.lineWidth = D.line.rule;
+    line(g, 0, nh + 10, w * rk, nh + 10);
+    if (t < 0.25) return;
+    const ok = easeOut((t - 0.25) / 0.5);
+    const gr = g.createLinearGradient(0, 0, w, 0);
+    gr.addColorStop(0, hexA(P.glassHi, 0.85)); gr.addColorStop(1, hexA(P.glassLo, 0.35));
+    g.save(); g.beginPath(); g.rect(0, nh * (1 - ok), w, nh * ok); g.clip();
+    rrect(g, 0, 0, w, nh, 6); g.fillStyle = gr; g.fill();
+    g.strokeStyle = hexA(P.signal, 0.12); g.lineWidth = 1.5; g.stroke();
+    const { px } = setFont(c, "display", ns);
+    say(c, name, 34, nh / 2 + px * 0.36, { role: "display", size: ns, color: P.fieldInk });
+    g.restore();
+    g.strokeStyle = P.mark; g.lineWidth = D.line.mark;
+    g.beginPath(); cross(g, w - 26, 24, 8, "x"); g.stroke();
+    if (t > 0.7) say(c, title, 34, nh + 50, { size: 22, color: P.signal });
+    if (t > 0.9 && code) say(c, code, w, nh + 50, { size: 16, color: P.dim, align: "right" });
+  },
+});
+
+// --------------------------------------------------------- data stream --
+
+// Columns of codes scrolling past: ambient "the machine is working".
+def("datastream", {
+  label: "Data stream", group: "Data", w: 360, h: 300, color: "dim",
+  props: { cols: 3, speed: 1 },
+  fields: [
+    { key: "cols", label: "Columns", kind: "number", min: 1, max: 8, step: 1 },
+    { key: "speed", label: "Speed", kind: "number", min: 0, max: 4, step: 0.1 },
+  ],
+  draw(c) {
+    const { g, el, w, h, D, lt } = c, p = el.props;
+    const size = 14;
+    const { px } = setFont(c, "data", size);
+    const lh = px * 1.5;
+    const cols = Math.max(1, +p.cols || 3), cw = w / cols;
+    const t = stepT(c, lt) * 3.5 * (+p.speed || 1);
+    const rows = Math.floor(h / lh);
+    g.save(); g.beginPath(); g.rect(0, 0, w, h); g.clip();
+    g.textAlign = "left"; g.textBaseline = "alphabetic"; g.fillStyle = c.col;
+    for (let ci = 0; ci < cols; ci++) {
+      const off = Math.floor(t * (1 + ci * 0.3));
+      for (let r = 0; r < rows; r++) {
+        const n = off + r;
+        const v = Math.floor(hash1(c.seed + ci * 101 + n * 7.31) * 0xffffff);
+        const s = v.toString(16).toUpperCase().padStart(6, "0") + (hash1(n + ci) > 0.8 ? " *" : "");
+        g.globalAlpha = c.a * (r === rows - 1 ? 1 : 0.35 + 0.5 * (r / rows));
+        g.fillText(s, ci * cw, (r + 1) * lh);
+      }
+    }
+    g.restore();
+  },
+});
+
+export const LIBRARY_ORDER = ["pane", "text", "terminal", "plate", "readout", "gauge", "table", "graph", "waveform", "datastream", "radar", "map", "lock", "scan", "wireframe", "marks", "image", "countdown", "weather", "lamps"];
