@@ -431,3 +431,14 @@ Your notes after the last run changed the brief: don't build the whole physical 
 - **Soft accent.** New token `--accent-soft`: the accent's hue at L 0.72 and about half the chroma in dark mode (L 0.58, 0.62× chroma in light). Selection, handles, the selection tag, pressed segments, chips, toggles, the current beat, lanes, focus rings, the marquee and every wash or line derived from the accent now use it. Full-strength vermilion is left only on Export.
 - **Spacing audit.** Every padding, gap and margin in `studio.css` is now on the 4 px scale (`3→4, 5→4, 6→8, 10→12, 14→12, 18→16, 20→24, 22→24`). Fixed sizes (control heights, the 26 px compact row) were left as the design system defines them.
 - Checked: dark and light, the screen inspector, slider value edit (1.5) and double-click reset (back to 1).
+
+## Phase 5: Scan understands the photo
+
+- **`vision.js`.** A dropped photo is analysed on the device; nothing is uploaded.
+  - **Faces:** MediaPipe Face Landmarker (approved), loaded on first use from a pinned build (`@mediapipe/tasks-vision@0.10.14` on jsDelivr, CPU delegate) with Google's public float16 model. Decision: load it lazily from the CDN rather than vendoring about 14 MB of wasm and model into the repo; only the model code comes over the network, never the image.
+  - **Anything else** (no face found, or the model can't load): a local analysis on a 192 px copy. The background is the border's median color; the subject box is the 2nd–98th percentile of pixels far from it; the contour is the last subject pixel along 64 rays from its center; dominant colors come from k-means (k = 5); plus pixel size and edge density.
+  - Results are cached per image; a `hud-vision` event repaints when one lands (also while paused).
+- **Face in Scan:** the crop follows the face (new `coverFit()` focus crop in `treated()`). 478 landmarks (every second one drawn) appear as the sweep passes, then the face oval, eyes, brows and lips are traced; three measurement lines land in turn (IPD as the 63 mm reference, face width and height in mm scaled from it); an ID-match panel flicks through candidate records with a rising percentage, then locks on one at 97.2 % with CONFIRMED.
+- **Objects in Scan:** brackets lock to the detected subject, its edge contour draws with the sweep, five dominant colors appear as swatches with hex codes and shares, and the dimension labels show the subject's measured size in pixels. In Cathode the swatches show each color's brightness in phosphor, so the dialect stays monochrome.
+- **The mineral specimen** stays the default and scripted (no analysis when no photo is dropped).
+- Checked: MediaPipe's public sample portrait (face found, landmarks, measures and ID sequence), and a generated object image (contour, swatches, size) in Mission and Cathode.

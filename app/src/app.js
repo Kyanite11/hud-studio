@@ -1371,6 +1371,8 @@ document.querySelectorAll("#frameSeg button").forEach((b) => {
   b.addEventListener("click", () => { state.previewFrame = null; });
 });
 
+// a photo's on-device analysis finished: draw it (also while paused)
+addEventListener("hud-vision", () => { repaint(); thumbsSoon(); });
 setTimeout(() => startCoach(false), 900);
 setInterval(updateEmpty, 500);
 

@@ -4,6 +4,7 @@
 //
 // c = { g, D, P, el, w, h, lt, t, wall, a, col, txt(), data, images, seed }
 
+import { visionFor } from "./vision.js";
 import { clamp, lerp, easeOut, easeInOut, hash1, vnoise, vnoise2, hexA, hexMix, rrect, cover, fmtNum, hms, line } from "./util.js";
 
 export const MODULES = {};
@@ -1028,8 +1029,14 @@ def("countdown", {
 
 const treatCache = new Map();
 // Dialect treatment of a picture: Mission a teal duotone; Cathode a dithered raster.
-export function treated(c, img, w, h) {
-  const key = `${img.__id}|${c.D.name}|${Math.round(w)}x${Math.round(h)}`;
+// Cover crop that keeps a focus point (0..1) as central as the image allows
+export function coverFit(iw, ih, w, h, fx = 0.5, fy = 0.5) {
+  const k = Math.max(w / iw, h / ih), dw = iw * k, dh = ih * k;
+  return { k, ox: clamp(w / 2 - fx * dw, w - dw, 0), oy: clamp(h / 2 - fy * dh, h - dh, 0) };
+}
+export function treated(c, img, w, h, focus) {
+  const f = focus || { x: 0.5, y: 0.5 };
+  const key = `${img.__id}|${c.D.name}|${Math.round(w)}x${Math.round(h)}|${f.x.toFixed(3)},${f.y.toFixed(3)}`;
   if (treatCache.has(key)) return treatCache.get(key);
   if (treatCache.size > 24) treatCache.clear();
   const P = c.P;
@@ -1037,7 +1044,8 @@ export function treated(c, img, w, h) {
   const sw = Math.max(8, Math.round(w / (dither ? 5 : 2))), sh = Math.max(8, Math.round(h / (dither ? 5 : 2)));
   const cv = document.createElement("canvas"); cv.width = sw; cv.height = sh;
   const x = cv.getContext("2d", { willReadFrequently: true });
-  cover(x, img, 0, 0, sw, sh);
+  const cf = coverFit(img.width, img.height, sw, sh, f.x, f.y);
+  x.drawImage(img, cf.ox, cf.oy, img.width * cf.k, img.height * cf.k);
   const d = x.getImageData(0, 0, sw, sh), a = d.data;
   const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
   const lo = rgb(dither ? P.bg : P.deepLo), hi = rgb(dither ? P.signal : P.vector), mid = rgb(dither ? P.dim : P.glassHi);
@@ -1261,6 +1269,98 @@ function sampleSpecimen() {
   return (specimen = cv);
 }
 
+
+// ---- Scan with real image understanding (results from vision.js)
+const FACE_SETS = ["oval", "leye", "reye", "lbrow", "rbrow", "lips"];
+function visionSweep(c, V, mx, my, sk, h, box) {
+  const { g, P } = c, gy = h * sk;
+  if (V.kind === "face") {
+    // landmark points, every second one, as the sweep line passes them
+    const dots = new Path2D(), s = box ? 3 : 2.2;
+    for (let i = 0; i < V.points.length; i += 2) {
+      const y = my(V.points[i][1]); if (y > gy) continue;
+      const x = mx(V.points[i][0]);
+      if (box) dots.rect(Math.round(x) - 1.5, Math.round(y) - 1.5, s, s); else { dots.moveTo(x + s / 2, y); dots.arc(x, y, s / 2, 0, Math.PI * 2); }
+    }
+    g.fillStyle = hexA(c.col, 0.85); g.fill(dots);
+  } else {
+    // the subject's edge contour, drawn down the image with the sweep
+    g.strokeStyle = hexA(P.vector || c.col, 0.9); g.lineWidth = c.D.line.stroke;
+    g.beginPath();
+    let pen = false;
+    for (const [nx, ny] of [...V.contour, V.contour[0]]) {
+      const x = mx(nx), y = my(ny);
+      if (y > gy) { pen = false; continue; }
+      if (pen) g.lineTo(x, y); else g.moveTo(x, y);
+      pen = true;
+    }
+    g.stroke();
+  }
+}
+function measureLine(c, x0, y0, x1, y1, label, k) {
+  const { g, P, D } = c;
+  const xe = lerp(x0, x1, k), ye = lerp(y0, y1, k);
+  g.strokeStyle = P.mark; g.lineWidth = D.line.hair;
+  const a = Math.atan2(y1 - y0, x1 - x0), nx = -Math.sin(a) * 7, ny = Math.cos(a) * 7;
+  g.beginPath(); g.moveTo(x0, y0); g.lineTo(xe, ye);
+  g.moveTo(x0 - nx, y0 - ny); g.lineTo(x0 + nx, y0 + ny);
+  if (k >= 1) { g.moveTo(x1 - nx, y1 - ny); g.lineTo(x1 + nx, y1 + ny); }
+  g.stroke();
+  if (k >= 1) say(c, label, (x0 + x1) / 2 + nx * 2.2, (y0 + y1) / 2 + ny * 2.2 + 5, { size: 13, color: P.mark, align: "center" });
+}
+function visionLocked(c, V, mx, my, lt, w, h, box) {
+  const { g, P, D } = c;
+  const k = easeOut(clamp(lt / 0.6));
+  if (V.kind === "face") {
+    // the face's features traced as line work
+    g.strokeStyle = hexA(c.col, 0.75 * k); g.lineWidth = D.line.hair;
+    g.beginPath();
+    for (const set of FACE_SETS) for (const [a, b] of V.lines[set] || []) {
+      const p = V.points[a], q = V.points[b];
+      g.moveTo(mx(p[0]), my(p[1])); g.lineTo(mx(q[0]), my(q[1]));
+    }
+    g.stroke();
+    const K = V.keys, pt = (i) => [mx(V.points[i][0]), my(V.points[i][1])];
+    const m = clamp((lt - 0.3) / 0.5);
+    if (m > 0) {
+      const [lx, ly] = pt(K.leye), [rx, ry] = pt(K.reye);
+      measureLine(c, lx, ly, rx, ry, "IPD 63.0 MM", m);
+      const [ax, ay] = pt(K.lcheek), [bx, by] = pt(K.rcheek);
+      measureLine(c, ax, ay + 30, bx, by + 30, `${fmtNum(V.measure.width, 1)} MM`, clamp((lt - 0.6) / 0.5));
+      const [tx, ty] = pt(K.brow), [cx, cy] = pt(K.chin);
+      measureLine(c, Math.max(tx, cx) + 60, ty, Math.max(tx, cx) + 60, cy, `${fmtNum(V.measure.height, 1)} MM`, clamp((lt - 0.9) / 0.5));
+    }
+    // ID-match sequence: candidate records flick past, then one locks
+    const it = lt - 0.5;
+    if (it > 0) {
+      const done = it > 1.8, pw = 250, px = w - pw - 18, py = 18;
+      g.fillStyle = hexA(P.bg, 0.78); g.fillRect(px, py, pw, 92);
+      g.strokeStyle = hexA(c.col, 0.6); g.lineWidth = D.line.hair; g.strokeRect(px + 0.5, py + 0.5, pw, 92);
+      say(c, "ID MATCH", px + 14, py + 24, { size: 13, color: P.dim });
+      const n = done ? 0 : Math.floor(it * 14);
+      const id = done ? "REC 0001-" + String(c.seed % 1000).padStart(3, "0") : "REC " + String(Math.floor(hash1(n + c.seed) * 9000) + 1000) + "-" + String(Math.floor(hash1(n * 3.1) * 900) + 100);
+      const pc = done ? 97.2 : 40 + 55 * clamp(it / 1.8) * (0.85 + 0.15 * hash1(n * 7.7));
+      say(c, id, px + 14, py + 52, { size: 17, color: done ? c.col : P.dim });
+      say(c, fmtNum(pc, 1) + "%", px + pw - 14, py + 52, { size: 17, color: done ? P.mark : P.dim, align: "right" });
+      g.fillStyle = hexA(done ? P.mark : c.col, 0.8); g.fillRect(px + 14, py + 68, (pw - 28) * pc / 100, box ? 6 : 3);
+      if (done) say(c, "CONFIRMED", px + 14, py + 86, { size: 11, color: P.mark });
+    }
+  } else {
+    // dominant colors as swatches with their hex codes
+    const sw = 26, x0 = 18, y0 = 18;
+    V.colors.slice(0, 5).forEach((col, i) => {
+      if (lt < 0.2 + i * 0.12) return;
+      const y = y0 + i * (sw + 8);
+      // Cathode is monochrome: a color reads as its brightness in phosphor
+      const n = parseInt(col.hex.slice(1), 16), lum = (((n >> 16) & 255) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) / 255;
+      g.fillStyle = box ? hexA(c.col, 0.15 + 0.85 * lum) : col.hex; g.fillRect(x0, y, sw, sw);
+      g.strokeStyle = hexA(c.col, 0.6); g.lineWidth = D.line.hair; g.strokeRect(x0 + 0.5, y + 0.5, sw, sw);
+      g.fillStyle = hexA(P.bg, 0.7); g.fillRect(x0 + sw + 6, y + 4, 118, 18);
+      say(c, col.hex.toUpperCase() + "  " + Math.round(col.share * 100) + "%", x0 + sw + 12, y + 18, { size: 12, color: P.signal });
+    });
+  }
+}
+
 def("scan", {
   label: "Scanner", group: "Scanners", w: 900, h: 760, color: "signal",
   props: { slot: "photo", verdict: "MATCH", m1: "W 412.6", m2: "H 288.1", tx: 0.5, ty: 0.5, tw: 0.58, th: 0.64, lockAt: 2.8 },
@@ -1278,8 +1378,16 @@ def("scan", {
     const { g, el, w, h, P, D, lt } = c, p = el.props;
     const t = stepT(c, lt);
     const box = D.shape.pane === "box";
-    const img = c.image(p.slot) || sampleSpecimen();
-    const pic = treated(c, img, w, h);
+    const real = c.image(p.slot);
+    const img = real || sampleSpecimen();
+    // a dropped photo is really analysed (vision.js): a face gets landmarks,
+    // anything else a contour, colors and size. The sample stays scripted.
+    const V = real ? visionFor(real) : null;
+    // the crop follows the subject (a face sits a little above center)
+    const focus = V ? { x: V.box.x + V.box.w / 2, y: V.box.y + V.box.h * (V.kind === "face" ? 0.45 : 0.5) } : null;
+    const pic = treated(c, img, w, h, focus);
+    const cf = coverFit(img.width, img.height, w, h, focus ? focus.x : 0.5, focus ? focus.y : 0.5);
+    const mapX = (nx) => cf.ox + nx * img.width * cf.k, mapY = (ny) => cf.oy + ny * img.height * cf.k;
     // picture rasters in
     const k = D.motion.on !== "step" ? easeOut(t / 0.9) : clamp(Math.floor(t * 12) / 10);
     const rh = Math.round(h * k);
@@ -1303,7 +1411,14 @@ def("scan", {
     // focus brackets search, then lock to the subject
     const lockAt = +p.lockAt || 2.8;
     const lk = easeInOut(clamp((t - 0.9) / (lockAt - 0.9)));
-    const fx = (+p.tx || 0.5) * w, fy = (+p.ty || 0.5) * h, fw = (+p.tw || 0.5) * w, fh = (+p.th || 0.5) * h;
+    let fx = (+p.tx || 0.5) * w, fy = (+p.ty || 0.5) * h, fw = (+p.tw || 0.5) * w, fh = (+p.th || 0.5) * h;
+    if (V) {
+      const pad = V.kind === "face" ? 0.12 : 0.04;
+      const x0 = mapX(V.box.x - V.box.w * pad), x1 = mapX(V.box.x + V.box.w * (1 + pad)), y0 = mapY(V.box.y - V.box.h * pad), y1 = mapY(V.box.y + V.box.h * (1 + pad));
+      fx = clamp((x0 + x1) / 2, 0, w); fy = clamp((y0 + y1) / 2, 0, h); fw = Math.min(w, x1 - x0); fh = Math.min(h, y1 - y0);
+      // landmarks or the contour appear as the sweep passes
+      if (t > s0) visionSweep(c, V, mapX, mapY, sk, h, box);
+    }
     if (t > 0.9) {
       const wob = (1 - lk);
       const bx = fx + vnoise(t * 0.8, c.seed) * w * 0.18 * wob, by = fy + vnoise(t * 0.7, c.seed + 5) * h * 0.18 * wob;
@@ -1312,10 +1427,11 @@ def("scan", {
       ticks(c, bx - bw / 2, by - bh / 2, bw, bh, Math.min(bw, bh) * 0.14);
       g.beginPath(); cross(g, bx, by, 10, "+"); g.stroke();
     }
-    if (t < lockAt) {
-      if (Math.floor(t * 3) % 2 === 0 && t > 0.9) say(c, "ANALYSING", 16, h - 16, { size: 15, color: c.col });
+    if (t < lockAt || (real && !V)) {
+      if (Math.floor(t * 3) % 2 === 0 && t > 0.9) say(c, real && !V && t >= lockAt ? "ANALYSING ON DEVICE" : "ANALYSING", 16, h - 16, { size: 15, color: c.col });
       return;
     }
+    if (V) visionLocked(c, V, mapX, mapY, t - lockAt, w, h, box);
     // dimension lines with end ticks
     const dk = easeOut((t - lockAt) / 0.6);
     const L = fx - fw / 2, R = fx + fw / 2, T = fy - fh / 2, B = fy + fh / 2;
@@ -1328,7 +1444,9 @@ def("scan", {
     g.moveTo(dx - 9, T); g.lineTo(dx + 9, T); g.moveTo(dx - 9, B); g.lineTo(dx + 9, B);
     g.stroke();
     if (dk >= 1) {
-      const m1 = c.txt(p.m1), m2 = c.txt(p.m2);
+      const sz = V && V.kind === "object" ? [V.box.w * V.size.w, V.box.h * V.size.h] : null;
+      const m1 = V ? (V.kind === "face" ? `W ${fmtNum(V.measure.width, 1)} MM` : `W ${fmtNum(sz[0], 0)} PX`) : c.txt(p.m1);
+      const m2 = V ? (V.kind === "face" ? `H ${fmtNum(V.measure.height, 1)} MM` : `H ${fmtNum(sz[1], 0)} PX`) : c.txt(p.m2);
       const mw = measure(c, m1, "data", 15) + 16;
       g.fillStyle = P.bg; g.fillRect(fx - mw / 2, dy - 11, mw, 22);
       say(c, m1, fx, dy + 5, { size: 15, align: "center" });
