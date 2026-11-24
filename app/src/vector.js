@@ -154,19 +154,19 @@ export function drawVector(c, root, camera, o = {}) {
     const p = bucket(key);
     p.moveTo(segs[i], segs[i + 1]); p.lineTo(segs[i + 2], segs[i + 3]);
   }
-  const colOf = (role) => (role === "mark" ? P.mark : role === "dim" ? P.dim : role === "signal" ? P.signal : role === "alert" ? P.alert : c.col);
-  const widthOf = (role) => (role === "mark" ? D.line.mark : role === "dim" ? D.line.hair : D.line.wire);
+  const colOf = (role) => (role === "mark" ? P.mark : role === "dim" || role === "faint" ? P.dim : role === "signal" ? P.signal : role === "alert" ? P.alert : c.col);
+  const widthOf = (role) => (role === "mark" ? D.line.mark : role === "dim" || role === "faint" ? D.line.hair : D.line.wire);
   const a0 = g.globalAlpha;
   g.save();
   if (!o.noClip) { g.beginPath(); g.rect(0, 0, w, h); g.clip(); }
   g.lineCap = "round"; g.lineJoin = "round";
   for (const [key, path] of buckets) {
     const [role, band] = key.split("|");
-    const alpha = band === "h" ? (o.hiddenAlpha ?? (glassy ? 0.1 : 0)) : bands[+band];
+    const alpha = (band === "h" ? (o.hiddenAlpha ?? (glassy ? 0.1 : 0)) : bands[+band]) * (role === "faint" ? 0.45 : 1);
     if (alpha <= 0) continue;
     g.strokeStyle = colOf(role);
     // Mission: a soft wide pass under the nearest lines reads as phosphor glow
-    if (glassy && band === "0" && role !== "dim" && !o.noGlow) {
+    if (glassy && band === "0" && role !== "dim" && role !== "faint" && !o.noGlow) {
       g.globalAlpha = a0 * 0.13; g.lineWidth = widthOf(role) * 4; g.stroke(path);
     }
     g.globalAlpha = a0 * alpha; g.lineWidth = widthOf(role); g.stroke(path);

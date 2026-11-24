@@ -244,3 +244,46 @@ Three rounds, each checked in screenshots against `refs/mission/03` (pod console
 **Rough**
 - Links point at wherever the studio runs (localhost for now), so a wallpaper only works while the studio's server is up. Hosting the app fixes that.
 - The browser only allows fullscreen after a click, so a shared link opens as a full window and needs a double-click or F for true fullscreen. Wallpaper apps and OBS don't need it.
+
+## Phase 3: five more live templates
+
+**Changed**
+- Five new templates in the Live group, each with offline sample data and a status line saying which you're seeing.
+  - **Station tracker**: live position from wheretheiss.at.
+    - Equirectangular ground-track map with the night side shaded, the past orbit solid, the next 1.5 orbits dashed, and a footprint ring.
+    - A wireframe earth that follows the station.
+    - Altitude, velocity, lat/lon, daylight or eclipse, and orbit count.
+    - Between fixes (every 2 min) a circular-orbit model moves it smoothly every frame.
+  - **Launch watch**: the next launches from Launch Library 2 (free tier).
+    - Next rocket, payload, site, orbit and status, with a days:hours:min:sec T-minus.
+    - A manifest of the next four with live countdowns.
+    - A globe that turns to the next launch site.
+    - Responses are cached in localStorage for 25 min to stay under the 15 calls an hour limit.
+  - **Sun and moon**, computed locally (SunCalc-style formulas in `astro.js`):
+    - the moon at its real phase (hatched lit side, soft seas, terminator curve)
+    - today's sun elevation curve with rise, set, twilight and the sun's current position
+    - sun and moon tables, with next full and new moon
+    - The place comes from a built-in list or Open-Meteo geocoding; times show in that place's time zone.
+  - **Seismic monitor**: USGS M2.5+ past day on a globe and a world map. The newest event rings outward and events of M4.5+ are marked red. Shows largest magnitude, event count and the latest four.
+  - **Mission clock**: days:hours:min:sec since any date, plus five analog world clocks (any city names).
+- New modules (group Live): ground-track map, earth globe, moon phase, sun path, world clocks, date clock.
+  - Each has a Cathode variant: dotted coastlines and night side, a dotted moon and clock faces, a stepped sun curve, square quake markers, and stepped second hands.
+- `earth.js`: a coarse hand-traced world outline (about 900 points, roughly 2–3° accurate). No dataset dependency.
+- `live.js` is now the one loader for all live data, used by the studio, the ambient player and thumbnails (other templates' thumbnails draw from their sample data).
+  - Text reads any source: `{iss.alt}`, `{l0.tminus}`, `{q1.place}`, `{sky.sunrise}`, `{c2.time}`.
+- Weather defaults: Los Angeles, New York and Tokyo.
+
+**Verified**
+- All five fetched live data in the browser: the station near 8°S 3°E at 418.7 km; next launch Soyuz 2.1b from Baikonur; 46 quakes, largest M5.3; sunrise 06:35 and sunset 16:46 in Los Angeles with a full moon; clocks in five zones.
+- Every template (17) renders in both dialects with no module errors.
+- Screenshots of the station tracker and Sun and moon in Cathode.
+
+**Decisions**
+- The station's track is a local orbit model re-anchored to each live fix, rather than polling the feed every second: smooth motion, about 30 requests an hour.
+- Sample launches use fictional vehicles and payloads, so offline data can't be mistaken for a real schedule.
+- The world outline is hand-traced to keep the app dependency-free. At HUD scale it reads as Earth, but it isn't cartography.
+
+**Rough**
+- The coastline is coarse: no Baltic, Black Sea or Caspian, and no small islands.
+- Launch Library sometimes returns long pad names. The manifest truncates to fit, but very long payload names crowd the table.
+- The mission clock's date field expects YYYY-MM-DD HH:MM in local time. An unreadable date shows "CHECK THE DATE".

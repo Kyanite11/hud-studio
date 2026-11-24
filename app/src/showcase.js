@@ -6,6 +6,7 @@
 import { createPost, SURFACE_DEFAULTS } from "./post.js";
 import { DIALECTS, FONT_LOADS } from "./dialects.js";
 import "./modules3d.js";
+import "./modulesLive.js";
 import { TEMPLATES } from "./templates.js";
 import { renderScene, W } from "./scene.js";
 import { loadWeather, sampleWeather } from "./weather.js";

@@ -12,13 +12,20 @@ const seedOf = (id) => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCo
 // Uppercase Latin letters only (keeps π, Δ, µ as written)
 const upper = (s) => s.replace(/[a-zà-ÿ]/g, (ch) => ch.toUpperCase());
 
+const ALIAS = { w: "weather", l: "launches", q: "quakes", c: "clocks" };
 export function resolver(fields, data) {
   return (s) => String(s ?? "").replace(/\{([\w.]+)\}/g, (_, k) => {
-    const m = /^w(\d)\.(\w+)$/.exec(k);
-    if (m) {
-      const w = data && data.weather && data.weather[+m[1]];
-      const v = w ? w[m[2]] : null;
-      return v == null ? "--" : String(v);
+    // live data: {iss.alt}, {sky.sunrise}, {w0.temp}, {l0.tminus}, {q1.place}, {c2.time}
+    const m = /^([a-z]+)(\d)?\.(\w+)$/.exec(k);
+    if (m && data) {
+      const src = ALIAS[m[1]] || m[1];
+      const obj = data[src];
+      if (obj !== undefined || ALIAS[m[1]]) {
+        let v;
+        if (m[2] != null) { const list = Array.isArray(obj) ? obj : obj && obj.list; const row = list && list[+m[2]]; v = row ? row[m[3]] : null; }
+        else v = obj ? obj[m[3]] : null;
+        return v == null ? "--" : String(v);
+      }
     }
     return fields[k] ?? "";
   });

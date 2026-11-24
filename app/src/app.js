@@ -6,7 +6,8 @@ import { MODULES, LIBRARY_ORDER } from "./modules.js";
 import "./modules3d.js";
 import { TEMPLATES, TEMPLATE_GROUPS, templateById } from "./templates.js";
 import { renderScene, layoutOf, shownIn, W, H } from "./scene.js";
-import { loadWeather, sampleWeather } from "./weather.js";
+import { startLive, SOURCES } from "./live.js";
+import "./modulesLive.js";
 import { clamp, nextId } from "./util.js";
 import { ambientUrl } from "./share.js";
 
@@ -56,7 +57,7 @@ function loadTemplate(id, { keep = false } = {}) {
   }
   state.loop = T.loop;
   state.t = 0; state.playing = true; state.sel = []; state.epoch = Date.now();
-  if (T.data && T.data.includes("weather")) refreshWeather(true);
+  startData();
   buildAll();
   save();
 }
@@ -71,24 +72,29 @@ function save() {
   }, 400);
 }
 
-// ---------------------------------------------------------------- weather
+// -------------------------------------------------------------- live data
 
-let weatherTimer = 0;
-function cityNames() { return ["city1", "city2", "city3"].map((k) => state.fields[k] || ""); }
-async function refreshWeather(now) {
-  clearTimeout(weatherTimer);
-  if (!state.data.weather) state.data.weather = sampleWeather(cityNames());
-  const run = async () => {
-    state.weatherState = "loading"; updateFieldStatus();
-    const res = await loadWeather(cityNames());
-    if (!res.some((r) => r)) return;
-    state.data.weather = res.map((r, i) => r || state.data.weather[i]);
-    state.weatherState = state.data.weather.every((w) => w.live) ? "live" : "sample";
-    updateFieldStatus(); dirty = true; thumbsSoon();
-  };
-  if (now) run(); else weatherTimer = setTimeout(run, 900);
+// One loader per open template keeps state.data fresh (see live.js).
+let live = null, liveTimer = 0;
+function startData() {
+  if (live) live.stop();
+  state.data = {}; state.liveState = {};
+  live = startLive(tpl(), () => state.fields, state.data, (name, st) => {
+    state.liveState[name] = st; updateFieldStatus(); dirty = true; if (st !== "loading") thumbsSoon();
+  });
 }
-setInterval(() => { if (tpl().data && !document.hidden) refreshWeather(true); }, 10 * 60 * 1000);
+// A changed place name: show sample data at once, fetch after typing stops.
+function dataFieldChanged() { clearTimeout(liveTimer); liveTimer = setTimeout(() => live && live.refresh(true), 900); }
+// Thumbnails of other live templates draw from their sample data.
+const sampleCache = new Map();
+function sampleDataFor(T) {
+  if (!T.data) return {};
+  if (!sampleCache.has(T.id)) {
+    const f = Object.fromEntries(T.fields.map((x) => [x.key, x.value]));
+    sampleCache.set(T.id, Object.fromEntries(T.data.filter((n) => SOURCES[n]).map((n) => [n, SOURCES[n].sample(f)])));
+  }
+  return sampleCache.get(T.id);
+}
 
 // ---------------------------------------------------------------- render
 
@@ -162,7 +168,7 @@ function thumb(canvas, templateId, dialect) {
   const fields = isCurrent ? state.fields : Object.fromEntries(T.fields.map((f) => [f.key, f.value]));
   const elements = isCurrent ? state.elements : (T.__els || (T.__els = instantiate(T)));
   const tt = T.beats[T.beats.length - 1][1] + 1.2;
-  renderScene(g, { elements }, tt, { dialect, fields, data: state.data, images: isCurrent ? state.images : {}, wall: null, outro: false, duration: T.duration, title: T.name, scale: canvas.width / W });
+  renderScene(g, { elements }, tt, { dialect, fields, data: isCurrent ? state.data : sampleDataFor(T), images: isCurrent ? state.images : {}, wall: null, outro: false, duration: T.duration, title: T.name, scale: canvas.width / W });
 }
 let thumbTimer = 0;
 function thumbsSoon() { clearTimeout(thumbTimer); thumbTimer = setTimeout(() => renderThumbs(true), 250); }
@@ -194,13 +200,13 @@ function buildContent() {
   const imgFields = T.fields.filter((f) => f.kind === "image");
   const txtFields = T.fields.filter((f) => f.kind !== "image");
   box.classList.toggle("no-image", !imgFields.length);
-  $("#contentHint").textContent = T.live ? "Live data from Open-Meteo" : T.blurb;
+  $("#contentHint").textContent = T.source || T.blurb;
   const kids = [];
   if (imgFields.length) kids.push(el("div", { style: "display:grid;gap:8px;align-content:start" }, imgFields.map(dropZone)));
   kids.push(el("div", { class: "fields" }, txtFields.map((f) => {
     const input = el(f.long ? "textarea" : "input", { value: state.fields[f.key] ?? "", "aria-label": f.label, spellcheck: "false", rows: f.long ? 3 : null,
       oninput: (e) => { checkpointSoft(); state.fields[f.key] = e.target.value; dirty = true; thumbsSoon(); save();
-        if (f.data) refreshWeather(false);
+        if (f.data) dataFieldChanged();
         if (f.key === "minutes") state.epoch = Date.now(); } });
     if (f.long) input.value = state.fields[f.key] ?? "";
     return el("div", { class: "fld" + ((f.value || "").length > 22 ? " wide" : "") + (f.long ? " long" : "") },
@@ -214,9 +220,16 @@ function buildContent() {
 function updateFieldStatus() {
   document.querySelectorAll("[data-status]").forEach((s) => {
     const i = ["city1", "city2", "city3"].indexOf(s.dataset.status);
-    const w = state.data.weather && state.data.weather[i];
-    const st = state.weatherState === "loading" ? "…" : w ? (w.live ? `${w.temp}°C` : "sample") : "";
-    s.textContent = st; s.classList.toggle("live", !!(w && w.live));
+    const src = (tpl().data || [])[0];
+    const ls = (state.liveState || {})[i >= 0 ? "weather" : src];
+    if (i >= 0) {
+      const w = state.data.weather && state.data.weather[i];
+      s.textContent = ls === "loading" ? "…" : w ? (w.live ? `${w.temp}°C` : "sample") : "";
+      s.classList.toggle("live", !!(w && w.live));
+    } else {
+      s.textContent = ls === "loading" ? "…" : ls === "live" ? "found" : ls ? "sample" : "";
+      s.classList.toggle("live", ls === "live");
+    }
   });
 }
 
@@ -903,7 +916,7 @@ const params = new URLSearchParams(location.search);
 if (saved && saved.templateId && !params.has("template")) {
   Object.assign(state, { transparent: !!saved.transparent, templateId: saved.templateId, dialect: saved.dialect || "mission", fields: saved.fields || {}, elements: saved.elements || [], loop: saved.loop ?? true, surface: saved.surface || {} });
   if (!state.elements.length) state.elements = instantiate(tpl());
-  if (tpl().data) refreshWeather(true);
+  startData();
   buildAll();
 } else {
   if (params.get("dialect") && DIALECTS[params.get("dialect")]) state.dialect = params.get("dialect");

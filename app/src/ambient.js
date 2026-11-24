@@ -10,6 +10,7 @@
 import { createPost, SURFACE_DEFAULTS } from "./post.js";
 import { DIALECTS, FONT_LOADS } from "./dialects.js";
 import "./modules3d.js";
+import "./modulesLive.js";
 import { templateById } from "./templates.js";
 import { renderScene, W, H } from "./scene.js";
 import { decodeShare } from "./share.js";
