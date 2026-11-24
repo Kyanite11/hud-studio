@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dialect Compare</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../tokens.css">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg-well); color: var(--text-hi); font: var(--type-body); }
+header { display: flex; align-items: baseline; gap: 16px; padding: 20px 24px 8px; }
+header b { font: 700 13px/1 var(--font-sans); font-variation-settings: "wdth" 125; letter-spacing: .07em; text-transform: uppercase; }
+header span, header a { font: var(--type-label); color: var(--text-mid); }
+header a { color: var(--accent-text); margin-left: auto; }
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 12px 24px 32px; }
+figure { margin: 0; min-width: 0; }
+iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; display: block; background: #000; }
+figcaption { padding-top: 10px; font: var(--type-label); color: var(--text-mid); }
+figcaption b { color: var(--text-hi); font-weight: 600; margin-right: 8px; }
+@media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); padding: 12px 16px 24px; } header { flex-wrap: wrap; padding: 16px; } header a { margin-left: 0; } }
+</style>
+</head>
+<body>
+<header><b>HUD Studio</b><span>Scan a subject, same content, two dialects. Playing live.</span><a href="./">Open the look-dev tool</a></header>
+<div class="grid">
+  <figure><iframe src="./?dialect=mission&clean=1" title="Mission dialect"></iframe><figcaption><b>Mission</b>Restrained. Light surface: faint bloom, grain, slight aberration and mask, no curvature.</figcaption></figure>
+  <figure><iframe src="./?dialect=cathode&clean=1" title="Cathode dialect"></iframe><figcaption><b>Cathode</b>Heavy. Strong bloom and halation, long phosphor persistence, slot mask, scanlines, curvature, burn-in, flicker.</figcaption></figure>
+</div>
+</body>
+</html>

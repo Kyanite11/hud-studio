@@ -1,12 +1,11 @@
-# HUD Studio chrome: design system (checkpoint 1, revision 2)
+# HUD Studio: design system
 
 The studio is a precision instrument with a monitor in it. The monitor is the only thing that glows. The chrome is quiet, flat and exact, and has its own fixed accent that never changes with the dialect.
 
 - Tokens: [tokens.css](tokens.css) (source of truth)
 - Mockup: [studio-mockup.html](studio-mockup.html), served with the `design` launch config (`python -m http.server 5178 --directory design`).
-  - `?dir=a|b|c`: chrome direction
+  - `?mode=light|dark`: color mode
   - `?view=simple|advanced`: the two views
-  - `?compare=1&view=simple|advanced`: all three directions side by side
   - `?dialect=mission|cathode|siren`: canvas dialect (Mission is the default)
   - `?clean=1`: hide the black review strip, which is part of the mockup only, not the product
 
@@ -42,17 +41,16 @@ The monitor recess stays dark in every theme, so the output always reads true. I
 
 **Advanced view**: the module library (left), the monitor with rulers, selection and snapping (center), module settings with dialect surface and Fork (right), and per-module beat lanes (bottom). The lanes line up with the play bar's beat strip.
 
-## Chrome directions (pick one)
+## Color modes (decided)
 
-| | Surface | Accent | Accent ink | Character |
-|---|---|---|---|---|
-| **A** | cool gray `#e1e4e7` (panel) / `#c8ccd1` (seams) | signal orange `#ff5b1a` | `#16171a` | Lab equipment, safety orange |
-| **B** | warm off-white `#efece5` / `#dcd8ce` | ultramarine `#2b3ff0` | `#ffffff` | Drafting paper, blueprint ink |
-| **C** | graphite `#1a1b1f` / `#141518` | vermilion `#ff4527` | `#120a08` | Studio rack gear, record light |
+One system, two modes. Direction B is dropped.
 
-Whichever direction wins ships in two modes: **dark (graphite)** and **light (cool instrument gray)**. B tests a warmer light surface as an alternative to the gray.
+| Mode | Surface | Accent | Accent ink |
+|---|---|---|---|
+| **Dark** (default) | graphite `#1a1b1f` panel, `#141518` seams | vermilion `#ff4527` | `#120a08` |
+| **Light** | cool instrument gray `#e1e4e7` panel, `#c8ccd1` seams | signal orange `#ff5b1a` | `#16171a` |
 
-The accent is used only where something is active or primary: Export, selected recipe and dialect, the current beat and its progress, the active segment underline, LEDs, selection, focus. On light surfaces, accent text and lines are pulled darker automatically so they stay legible:
+The accent is used only where something is active or primary: Export, the selected recipe and dialect, the current beat and its progress, the active segment underline, LEDs, selection and focus. Errors use amber, so they never read as the accent. On light surfaces, accent text and lines are pulled darker automatically so they stay legible:
 
 ```css
 --accent-text: oklch(from var(--accent) clamp(var(--acc-l-min), l, var(--acc-l-max)) c h);
@@ -60,18 +58,18 @@ The accent is used only where something is active or primary: Export, selected r
 
 ## Surface tokens
 
-| Token | Graphite | Cool gray | Warm off-white |
-|---|---|---|---|
-| `--bg-app` (seams) | `#141518` | `#c8ccd1` | `#dcd8ce` |
-| `--bg-panel` | `#1a1b1f` | `#e1e4e7` | `#efece5` |
-| `--bg-raised` (inputs) | `#222429` | `#eef0f2` | `#f8f6f1` |
-| `--bg-active` | `#2c2e34` | `#d3d7db` | `#e3dfd5` |
-| `--bg-well` (monitor) | `#0e0f11` | `#2b2e33` | `#1d1d22` |
-| `--line` | `#2a2c31` | `#c9cdd2` | `#dad5ca` |
-| `--line-strong` | `#3c3f46` | `#a3a9b0` | `#b4ad9e` |
-| `--text-hi` | `#ecebe7` | `#1b1e22` | `#1c1b19` |
-| `--text-mid` | `#a4a5a2` | `#4a5058` | `#4c4943` |
-| `--text-lo` | `#6e706f` | `#777e87` | `#807b70` |
+| Token | Dark (graphite) | Light (cool gray) |
+|---|---|---|
+| `--bg-app` (seams) | `#141518` | `#c8ccd1` |
+| `--bg-panel` | `#1a1b1f` | `#e1e4e7` |
+| `--bg-raised` (inputs) | `#222429` | `#eef0f2` |
+| `--bg-active` | `#2c2e34` | `#d3d7db` |
+| `--bg-well` (monitor) | `#0e0f11` | `#2b2e33` |
+| `--line` | `#2a2c31` | `#c9cdd2` |
+| `--line-strong` | `#3c3f46` | `#a3a9b0` |
+| `--text-hi` | `#ecebe7` | `#1b1e22` |
+| `--text-mid` | `#a4a5a2` | `#4a5058` |
+| `--text-lo` | `#6e706f` | `#777e87` |
 
 ## Type
 
@@ -94,6 +92,148 @@ The accent is used only where something is active or primary: Export, selected r
 
 ## Open questions
 
-- Which direction, A, B or C?
-- If A wins, does it keep orange in dark mode, or does dark mode get its own accent?
 - In the simple view, should the deck collapse to one row on very short screens, or should the page scroll?
+
+---
+
+# The canvas: believability bible
+
+A HUD Studio screen should look like it was shot off a monitor on a film set or captured from inside a game: a working screen that belongs to someone in a world. It should never look like a flat graphic laid out in a design tool. These rules apply to every recipe in every dialect, and every look-dev pass is checked against them.
+
+## 1. Every screen is diegetic
+
+Before drawing anything, write three lines for the screen:
+
+- **Operator**: who sits in front of it, and how tired or trained they are.
+- **System**: what machine runs it, how old it is, who built it, and what it is wired to.
+- **Job**: the single task this screen exists to do.
+
+Everything on the screen has to be justifiable by those three lines. If an element serves no operator, no system and no job, it is decoration, and it goes.
+
+## 2. One story beat, readable in a second
+
+Each screen tells one beat ("identity confirmed", "signal lost", "target locked"). The beat is the biggest, brightest, highest-contrast thing on screen, and a viewer gets it in about one second, the way a cut in a film gives you one second. Everything else is quiet supporting detail: smaller, dimmer, slower, there to reward a second look and to make the beat feel earned. If two things compete, one gets demoted.
+
+## 3. Data follows the logic of a system
+
+- Numbers relate to each other: a delta equals the difference it claims, totals add up, a percentage matches its bar.
+- Units are real and correctly written (kPa, mm, Hz, MET), with sensible precision. A distance in millimetres doesn't get five decimals.
+- Values change at plausible rates. Pressure drifts, a counter ticks at its clock rate, a score converges and settles. Noise stays small and centered on the value.
+- Labels read like an engineer wrote them for another engineer: terse, abbreviated by convention, versioned, numbered (`CAM 2-A`, `PIS-4.2`, `ACCEPT ≥ 0.920`). No marketing words, no "AI", no "hacking".
+- Time has a format the world would use: mission elapsed time, a ship's clock, frame counters.
+
+## 4. Engineering honesty
+
+Show the work the system is doing, not ornaments. Measurement lines with their measured values, orbits and approach vectors, telemetry against limits, schematics of the hardware involved, thresholds drawn on graphs, sensor states. A graph has axes and a limit line. A diagram is of something. Rings, hex grids and tick marks are allowed only where they measure or locate something.
+
+## 5. Lived-in
+
+The system has been running for years. Show a little of that, quietly:
+
+- burn-in of a header that has sat in the same place for a decade
+- a degraded sensor flagged in the status line, a stuck indicator, an uneven fill
+- slightly uneven phosphor brightness, faint flicker, grain, a touch of misregistration
+- maintenance notes, revision numbers, a calibration date that is overdue
+
+Imperfection is seasoning. A viewer should feel it without being able to point at it. The beat always stays perfectly legible.
+
+## 6. The image is captured, not exported
+
+Each dialect's surface (bloom, persistence, mask, aberration, halation, grain, vignette, flicker) is the screen and the camera. Even the cleanest dialect gets a little of it, because a real screen is never perfectly flat, black or still. That treatment is part of the dialect's data, never hard-coded in a module.
+
+---
+
+# Dialect surface: the post-processing pipeline
+
+Built in [lookdev/post.js](lookdev/post.js) (WebGL2). Modules draw a flat 1920×1080 frame into a 2D canvas. This pass then turns it into a screen that has been photographed. Every value is a dialect parameter, and nothing is hard-coded.
+
+Pass order: **persistence** (full res, ping-pong) → **bloom** (threshold with soft knee, half res, separable gaussian) → **halation** (luminance-weighted, quarter res, two wide blurs) → **composite** (curvature, rounded tube edge, lateral chromatic aberration, bloom and tinted halation, scanlines, RGB mask, uneven phosphor, hum bar, black lift, vignette, 24 fps stepped flicker, mid-tone grain, soft highlight shoulder).
+
+| Parameter | What it is | Mission | Cathode |
+|---|---|---|---|
+| `persistence` | phosphor decay per 60 fps frame; trails on moving light | 0.35 | 0.86 |
+| `blackLift`, `blackTint` | the glass never reaches true black | 0.018, cool | 0.035, green |
+| `bloomThreshold` / `Knee` | where highlights start to glow | 0.72 / 0.12 | 0.32 / 0.18 |
+| `bloomStrength` / `Radius` | tight glow around bright marks | 0.32 / 1.0 | 1.05 / 1.4 |
+| `halationStrength` / `Radius` / `Tint` | wide, soft scatter around bright areas | 0.18 / 1.0 / cool | 0.75 / 1.8 / green |
+| `aberration` | lateral RGB split at the corners, source px | 0.9 | 1.6 |
+| `maskType` / `Strength` / `Scale` | 0 none, 1 aperture grille, 2 slot mask | grille 0.16 | slot 0.38 |
+| `scanStrength` / `scanLines` | raster lines and their count | 0.05 / 540 | 0.42 / 300 |
+| `curvature` / `corner` | tube bulge and corner rounding | 0 / 0 | 0.07 / 0.05 |
+| `vignette` | lens and tube falloff | 0.32 | 0.62 |
+| `grain` / `grainSize` | camera grain, strongest in mid-tones | 0.045 / 1.2 | 0.07 / 1.6 |
+| `flicker` | 24 fps stepped brightness wobble | 0.012 | 0.05 |
+| `hum` | slow rolling bar (mains interference) | 0.012 | 0.06 |
+| `uneven` | low-frequency phosphor non-uniformity | 0.07 | 0.16 |
+
+The pipeline follows [GRAPHICS-PERFORMANCE-STANDARDS.md](../../GRAPHICS-PERFORMANCE-STANDARDS.md):
+
+- **Shaders:** the only loop (the blur) has a uniform bound plus `uZero_`.
+- **Compiling:** programs compile with `KHR_parallel_shader_compile` and are polled, never waited on.
+- **Context lifetime:** one context, alive only while the page is visible, and destroyed with `loseContext()`. A lost context is replaced with a fresh canvas after 1 s.
+- **Startup:** the flat frame shows until the shaders are ready.
+
+**Measured in Chrome on Windows (built-in browser):**
+
+- Both dialects play at 60 fps (p95 frame 16.8 ms, worst 17.0 ms) with no long tasks.
+- After a forced context loss, the page swapped in a fresh canvas and recovered. The slowest program query during the recompile was 0.1 ms.
+- Not yet run: the cold-cache incognito check from §6, which needs a manual run in desktop Chrome.
+
+# Look-dev log: Scan a subject
+
+Tool: [lookdev/index.html](lookdev/index.html), with parameters `?dialect=mission|cathode&t=6&clean=1`, plus `zoom=3&zx=..&zy=..` to inspect at full resolution. Side by side: [lookdev/compare.html](lookdev/compare.html). Drop a real photo onto the look-dev page to replace the procedural stand-in.
+
+## Mission
+
+- **Operator:** the duty officer at the airlock 2 security post, Meridian Station (lunar orbit), on hour nine of a twelve-hour shift.
+- **System:** PIS 4.2, a station-built personnel identification system on the docking ring's sensor bus. It's eleven years old, and camera 2-B has been flagged degraded for months.
+- **Job:** confirm that the person in airlock 2 matches a crew record before the inner hatch is released.
+- **Beat:** IDENTITY CONFIRMED, the one flat blue field on screen. It cuts in; it doesn't fade.
+
+Supporting detail, all quieter:
+
+- the live camera feed with landmarks and measured IPD and nasion–menton
+- the record photo
+- a live/record/Δ table, where Δ is computed, not typed
+- the match score against a dashed ACCEPT 0.920 limit. It crosses at T+3.6, settles, and is reported FINAL, matching the 97.4 % in the beat.
+- an airlock schematic and pressure readout
+- MET and frame counters
+- a degraded-camera fault that is overdue for service
+
+| Round | Critique | Change |
+|---|---|---|
+| 1 | The stand-in face read as a mannequin; the score graph said 0.968 while the beat said 97.4 %; header text collided; the airlock bar was too loud; mostly outlines | (first build) |
+| 2 | The face was better but the record photo was still flat | Low-key, moody portrait with a practical light and rim light; the score became an estimator that crosses ACCEPT exactly at lock and is reported FINAL; the airlock became a small schematic; the graph sits on a flat field |
+| 3 | The record photo was still too flat; mesh and "clearance" detail competed | The record became an older, contrasty ID print with a fine screen; quieter mesh; removed noise copy; fixed a "−0.0" delta |
+| 4 | Surface checked at 3× | Slightly deeper cobalt field, a bit more mask and unevenness so the color field reads as emitted light |
+
+## Cathode
+
+- **Operator:** the chief officer of the ore hauler ORPHEUS 12, at the lower-deck terminal, eight months into a fourteen-month run.
+- **System:** CENTRAL DATA 2.1, the ship's 30-year-old mainframe on a monochrome vector-and-text tube. A navigation header and frame have burned into it.
+- **Job:** verify the crew member returning from EVA through quarantine lock B before the inner hatch opens.
+- **Beat:** IDENTITY CONFIRMED as an inverse block that blinks in like a terminal alarm, then holds. The matched roster row inverts with it.
+
+Supporting detail:
+
+- a 96×112, five-level dithered digitizer raster with vector landmark crosses
+- a rotating contour-sliced head model with the facial profile traced bright
+- a seven-entry crew roster computed one entry at a time, with score bars on a 0.1 grid
+- a typed log ending in PASS and hatch release
+- a ship-day clock
+- an intermittent CAM 2 SYNC fault
+
+Everything updates in 1/12 s mechanical steps.
+
+| Round | Critique | Change |
+|---|---|---|
+| 1 | The CRT surface already convinced; the head model read as an egg/cage; the digitizer crop was loose with a glare blob; captions collided | (first build) |
+| 2 | Still an egg: seen front-on, contour slices hide depth | Sculpted the ellipsoid, contour slices with only the near half drawn, a tighter crop, separate caption rows |
+| 3 | Better, but the face still didn't read; the clock format was wrong | Three-quarter yaw with elevation; `DAY 241 03:47:28` |
+| 4 | The ellipsoid can't become a person | Rebuilt the head from a real profile curve (brow, nasion, nose, lips, chin, skull, neck) |
+| 5 | The profile was there but quiet | Traced the centerline profile in the hot phosphor level; trimmed it to the slice range |
+
+## Known limits
+
+- The subject is a procedural stand-in. It's good enough at Cathode's resolution, still a little synthetic in Mission's live feed. Real photos dropped onto the page look right in both.
+- The Mission canvas uses the Jost face for data. A dedicated tabular companion face may be worth testing in the refinement pass, once references are in `refs/`.

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-surface="gray" data-accent="orange" data-dialect="mission" data-view="simple">
+<html lang="en" data-mode="dark" data-dialect="mission" data-view="simple">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -351,19 +351,6 @@ button { cursor: pointer; }
 .lanes-side .line .num { color: var(--text-hi); }
 
 /* =====================================================================
-   Compare: three directions side by side (mockup only)
-   ===================================================================== */
-.compare { display: none; }
-body.comparing .studio { display: none; }
-body.comparing { background: #0b0b0c; height: auto; }
-body.comparing .compare { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 20px 16px 32px; }
-.compare figure { margin: 0; min-width: 0; }
-.compare .shot { position: relative; overflow: hidden; border-radius: 4px; background: #222; }
-.compare iframe { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; border: 0; transform-origin: 0 0; }
-.compare figcaption { padding: 10px 2px 0; color: #ddd; font: 500 13px/18px system-ui, sans-serif; }
-.compare figcaption span { color: #888; display: block; font-size: 12px; }
-
-/* =====================================================================
    Narrow screens: stack, never scroll sideways
    ===================================================================== */
 @media (max-width: 900px) {
@@ -389,7 +376,6 @@ body.comparing .compare { display: grid; grid-template-columns: repeat(3, minmax
   .lanes-side { display: none; }
   .lanes { margin-right: var(--s-4); }
   .review { flex-wrap: wrap; height: auto; padding: 6px 12px; }
-  body.comparing .compare { grid-template-columns: minmax(0, 1fr); }
 }
 </style>
 </head>
@@ -433,12 +419,7 @@ body.comparing .compare { display: grid; grid-template-columns: repeat(3, minmax
 <!-- Review strip: mockup controls, not part of the product -->
 <div class="review">
   <b>Mockup review</b>
-  <div class="grp">Direction
-    <button data-dir="a">A Orange on cool gray</button>
-    <button data-dir="b">B Ultramarine on off-white</button>
-    <button data-dir="c">C Vermilion on graphite</button>
-  </div>
-  <div class="grp"><button id="cmpBtn">Compare side by side</button></div>
+  <span>Real canvas look-dev: <a href="lookdev/" style="color:#fff">lookdev/</a></span>
   <span style="margin-left:auto">Hover a dialect card to preview it on the monitor</span>
 </div>
 
@@ -454,6 +435,9 @@ body.comparing .compare { display: grid; grid-template-columns: repeat(3, minmax
       <button class="tbtn" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><svg class="icon"><use href="#i-redo"/></svg></button>
     </div>
     <div class="spacer"></div>
+    <div class="seg" role="group" aria-label="Color mode" id="modeSeg">
+      <button data-m="light" aria-pressed="false">Light</button><button data-m="dark" aria-pressed="true">Dark</button>
+    </div>
     <div class="seg" role="group" aria-label="View" id="viewSeg">
       <button data-view="simple" aria-pressed="true">Simple</button><button data-view="advanced" aria-pressed="false">Advanced</button>
     </div>
@@ -717,7 +701,6 @@ body.comparing .compare { display: grid; grid-template-columns: repeat(3, minmax
   </section>
 </div>
 
-<div class="compare" id="compare"></div>
 
 <script>
 const NS = "http://www.w3.org/2000/svg";
@@ -866,48 +849,18 @@ function setView(v) {
 }
 document.querySelectorAll("#viewSeg button").forEach(b => b.addEventListener("click", () => setView(b.dataset.view)));
 
-/* ---------- Chrome direction (mockup review) ---------- */
-const dirs = {
-  a: { surface: "gray", accent: "orange", title: "A  Signal orange on cool gray", note: "Light mode: cool instrument gray. Lab equipment, safety orange." },
-  b: { surface: "paper", accent: "ultramarine", title: "B  Ultramarine on warm off-white", note: "Light mode: warm off-white. Drafting paper, blueprint ink." },
-  c: { surface: "graphite", accent: "vermilion", title: "C  Vermilion on graphite", note: "Dark mode: graphite. Studio rack gear, record-light red." },
-};
-function setDir(k) {
-  const dd = dirs[k] || dirs.a;
-  root.dataset.surface = dd.surface; root.dataset.accent = dd.accent;
-  document.querySelectorAll(".review [data-dir]").forEach(b => b.setAttribute("aria-pressed", b.dataset.dir === k));
+/* ---------- Color mode ---------- */
+function setMode(m) {
+  root.dataset.mode = m;
+  document.querySelectorAll("#modeSeg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === m));
 }
-document.querySelectorAll(".review [data-dir]").forEach(b => b.onclick = () => { setDir(b.dataset.dir); history.replaceState(null, "", "?dir=" + b.dataset.dir + "&view=" + root.dataset.view); });
+document.querySelectorAll("#modeSeg button").forEach(b => b.addEventListener("click", () => setMode(b.dataset.m)));
 
-/* ---------- Compare: three iframes of this page, scaled to fit ---------- */
-function buildCompare(view) {
-  document.body.classList.add("comparing");
-  const c = document.getElementById("compare");
-  c.innerHTML = Object.entries(dirs).map(([k, dd]) =>
-    `<figure><div class="shot"><iframe src="?embed=1&dir=${k}&view=${view}" title="${dd.title}" loading="eager"></iframe></div><figcaption>${dd.title}<span>${dd.note}</span></figcaption></figure>`).join("");
-  const fit = () => c.querySelectorAll(".shot").forEach(s => {
-    const k = s.clientWidth / 1440; s.style.height = 900 * k + "px"; s.querySelector("iframe").style.transform = `scale(${k})`;
-  });
-  fit(); addEventListener("resize", fit);
-}
-document.getElementById("cmpBtn").onclick = () => { location.search = "?compare=1&view=" + root.dataset.view; };
-
-/* ---------- Init from URL: ?dir=a|b|c &view=simple|advanced &dialect=… &embed=1 &compare=1 &clean=1 ---------- */
-if (q.get("embed")) document.body.classList.add("embed");
-if (q.get("clean")) document.body.classList.add("clean");
-setDir(q.get("dir") || "a");
+/* ---------- Init from URL: ?mode=light|dark &view=simple|advanced &dialect=… &clean=1 ---------- */
+if (q.get("embed") || q.get("clean")) document.body.classList.add("clean");
+setMode(q.get("mode") === "light" ? "light" : "dark");
 setView(q.get("view") === "advanced" ? "advanced" : "simple");
 commitDialect(names[q.get("dialect")] ? q.get("dialect") : "mission");
-if (q.get("compare")) {
-  buildCompare(root.dataset.view);
-  document.getElementById("cmpBtn").setAttribute("aria-pressed", "true");
-  document.querySelectorAll(".review [data-dir]").forEach(b => b.setAttribute("aria-pressed", "false"));
-  document.getElementById("cmpBtn").textContent = "Back to single view";
-  document.getElementById("cmpBtn").onclick = () => { location.search = "?view=" + root.dataset.view; };
-  document.querySelectorAll(".review [data-dir]").forEach(b => { b.onclick = () => { location.search = "?dir=" + b.dataset.dir + "&view=" + root.dataset.view; }; });
-  document.querySelector(".review").insertAdjacentHTML("beforeend", `<div class="grp">Compare <button data-cv="simple" aria-pressed="${root.dataset.view === "simple"}">Simple</button><button data-cv="advanced" aria-pressed="${root.dataset.view === "advanced"}">Advanced</button></div>`);
-  document.querySelectorAll("[data-cv]").forEach(b => b.onclick = () => { location.search = "?compare=1&view=" + b.dataset.cv; });
-}
 </script>
 </body>
 </html>

@@ -16,6 +16,8 @@ The key rule: **modules never hard-code style.** Every color, font, line weight,
 
 ## Dialects
 
+Every screen must be believable as a screen inside a film or game world: diegetic (an operator, a system, a job), one story beat readable in a second, data that follows a system's logic, engineering honesty, and a lived-in system. The rules are the **believability bible** in `design/DESIGN-SYSTEM.md`. Look-dev lives in `design/lookdev/`.
+
 A dialect is a named visual language with its own grammar. Only one dialect is active per screen, so styles cannot mix. Users can fork a dialect to make their own, within the same set of parameters.
 
 Each dialect defines:
@@ -25,15 +27,15 @@ Each dialect defines:
 - **Line**: stroke weights, dash patterns, end caps
 - **Shape language**: angular, rounded, bevelled, hexagonal; corner treatment for frames
 - **Density**: sparse and calm, or packed and busy
-- **Surface**: glow/bloom, scanlines, CRT curvature, noise, flicker, chromatic offset, vignette (all post-processing, all tunable)
+- **Surface**: the screen-and-camera treatment, all post-processing, all tunable: phosphor persistence, thresholded bloom, halation, chromatic aberration, RGB mask (grille or slot), scanlines, curvature, vignette, black lift, uneven phosphor, grain, flicker, hum. Even the cleanest dialect uses a little (see the believability bible in `design/DESIGN-SYSTEM.md`)
 - **Motion character**: mechanical stepping, smooth easing, jittery, typewriter; default durations
 - **Copy voice**: how labels read (codes like `SYS-04`, plain words, all caps), plus a word bank for auto-generated filler data
 - **Signature details**: optional ornaments that only this dialect uses (e.g. hex grids, corner ticks, block bars)
 
 ### V1 dialects (original designs, inspired by references, never copied)
 
-1. **Cathode**: 70s–80s monochrome CRT. Green or amber phosphor on black, blocky bitmap mono type, heavy scanlines and bloom, curvature, mechanical stepping motion. (Refs: Alien's Nostromo screens, Fallout terminals.)
-2. **Mission**: 60s mission control. Clean geometric sans, flat white/blue/black panels, crisp hairlines, calm and precise, no glow. (Refs: 2001: A Space Odyssey screens, NASA-era consoles.)
+1. **Cathode**: 70s–80s monochrome CRT, heavy surface. Green or amber phosphor on black, blocky bitmap mono type, heavy scanlines and bloom, curvature, mechanical stepping motion. (Refs: Alien's Nostromo screens, Fallout terminals.)
+2. **Mission** (default): 60s mission control. Clean geometric sans, flat white/blue/black panels, precise diagrams, crisp hairlines, calm motion, generous empty space, a light surface. (Refs: 2001: A Space Odyssey screens, NASA-era consoles.)
 3. **Siren**: high-alert command. Black with red/orange, huge condensed type, hex patterns, stark warning blocks, fast aggressive motion. (Refs: Neon Genesis Evangelion command displays.)
 
 Later: **Tactical** (vector wireframe holo, cyan/red; refs: Star Wars targeting computers) and **Bunker** (friendly retro phosphor diagrams).
@@ -114,7 +116,7 @@ The studio itself must be as art-directed as its output. Direction: **a precisio
 - Generous breathing room everywhere, especially in the simple view.
 - **Studio color is independent of the dialect.** The chrome has its own fixed accent. Switching dialect changes only the canvas.
 - Color modes: dark (graphite) and light (**cool instrument gray**, like lab equipment). The beige "Putty" mode is dropped.
-- Three chrome directions are under review (see `design/studio-mockup.html`, compare view): **A** signal orange on cool gray, **B** ultramarine on warm off-white, **C** vermilion on graphite. The chosen one becomes the token set.
+- Decided: one system, two modes. **Dark** = vermilion on graphite (default), **light** = signal orange on cool instrument gray. Tokens in `design/tokens.css`.
 - The studio opens on the **Mission** dialect by default.
 - Motion in the chrome is quick and precise; nothing bouncy.
 - Before slice 1 code: design system as tokens (color, type, spacing, radius, motion) plus static mockups of both views. Get approval, then build on it.
@@ -130,7 +132,7 @@ The studio itself must be as art-directed as its output. Direction: **a precisio
 ## Technical direction (Claude to propose and confirm in plan mode)
 
 - Local-first static web app, no accounts, no backend. Saves to browser storage; project export/import as a file.
-- Suggested: Vite + TypeScript. Modules render to a 2D layer (Canvas 2D or SVG), then a WebGL post-processing pass applies the dialect's surface effects (bloom, scanlines, curvature, noise).
+- Suggested: Vite + TypeScript. Modules render to a 2D layer (Canvas 2D), then a WebGL2 post-processing pass applies the dialect's surface. A working version of that pass exists in `design/lookdev/post.js` and is the starting point for slice 1.
 - Dialects are plain data files (JSON/TS) so new ones can be added without touching module code.
 - Deterministic animation driven by a single clock (time → frame), so playback and export always match.
 - Export via WebCodecs where supported, with fallbacks.

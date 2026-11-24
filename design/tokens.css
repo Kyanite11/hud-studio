@@ -1,15 +1,9 @@
 /* ==========================================================================
-   HUD Studio: chrome design tokens (proposal, checkpoint 1, revision 2)
+   HUD Studio: chrome design tokens (checkpoint 1, revision 3)
    The studio's own interface. Dialects style the canvas only; the chrome
    has its own fixed accent and never changes with the dialect.
 
-   Two axes, set on <html>:
-     data-surface = graphite | gray | paper     (dark, cool light, warm light)
-     data-accent  = orange | ultramarine | vermilion
-   Directions under review:
-     A  signal orange on cool gray   -> surface=gray     accent=orange
-     B  ultramarine on warm off-white-> surface=paper    accent=ultramarine
-     C  vermilion on graphite        -> surface=graphite accent=vermilion
+   Set data-mode="dark" (default) or "light" on <html>.
    ========================================================================== */
 
 :root {
@@ -68,10 +62,12 @@
   --ease-detent: steps(1, end);
 }
 
-/* ---- Surfaces ------------------------------------------------------------ */
+/* ---- Modes: one system, two modes --------------------------------------
+   dark  = graphite + vermilion   (default)
+   light = cool instrument gray + signal orange
+   The accent never comes from the dialect.                                   */
 
-/* Graphite: the dark mode */
-:root, [data-surface="graphite"] {
+:root, [data-mode="dark"] {
   color-scheme: dark;
   --bg-app: #141518;      /* seams between panels */
   --bg-panel: #1a1b1f;    /* deck and panel faces */
@@ -84,13 +80,14 @@
   --text-mid: #a4a5a2;
   --text-lo: #6e706f;
   --text-faint: #47494b;
-  --warn: #ff6a3d;
+  --warn: #ffb020;        /* errors use amber so they never read as the accent */
+  --accent: #ff4527;      /* vermilion */
+  --accent-ink: #120a08;  /* text on accent fills */
   --acc-l-min: 0.68;      /* accent text is kept at least this light */
   --acc-l-max: 1;
 }
 
-/* Cool instrument gray: the light mode (replaces Putty) */
-[data-surface="gray"] {
+[data-mode="light"] {
   color-scheme: light;
   --bg-app: #c8ccd1;
   --bg-panel: #e1e4e7;
@@ -103,46 +100,15 @@
   --text-mid: #4a5058;
   --text-lo: #777e87;
   --text-faint: #a2a8b0;
-  --warn: #c2410c;
+  --warn: #9a5b00;
+  --accent: #ff5b1a;      /* signal orange */
+  --accent-ink: #16171a;
   --acc-l-min: 0;
   --acc-l-max: 0.6;
 }
 
-/* Warm off-white: alternative light surface for direction B */
-[data-surface="paper"] {
-  color-scheme: light;
-  --bg-app: #dcd8ce;
-  --bg-panel: #efece5;
-  --bg-raised: #f8f6f1;
-  --bg-active: #e3dfd5;
-  --bg-well: #1d1d22;
-  --line: #dad5ca;
-  --line-strong: #b4ad9e;
-  --text-hi: #1c1b19;
-  --text-mid: #4c4943;
-  --text-lo: #807b70;
-  --text-faint: #ada79a;
-  --warn: #b42318;
-  --acc-l-min: 0;
-  --acc-l-max: 0.55;
-}
-
-/* ---- Accents (fixed, never from the dialect) ----------------------------- */
-:root, [data-accent="orange"] {
-  --accent: #ff5b1a;          /* signal orange */
-  --accent-ink: #16171a;      /* text on accent fills */
-}
-[data-accent="ultramarine"] {
-  --accent: #2b3ff0;
-  --accent-ink: #ffffff;
-}
-[data-accent="vermilion"] {
-  --accent: #ff4527;
-  --accent-ink: #120a08;
-}
-
 /* Derived: accent used as text or a thin line, clamped to read on the surface */
-:root, [data-accent], [data-surface] {
+:root, [data-mode] {
   --accent-text: oklch(from var(--accent) clamp(var(--acc-l-min), l, var(--acc-l-max)) c h);
   --accent-wash: oklch(from var(--accent) l c h / 0.12);
   --accent-line: oklch(from var(--accent) l c h / 0.5);

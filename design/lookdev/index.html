@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HUD Studio Look-dev</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&family=Jost:wght@300;400;500;600&family=VT323&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../tokens.css">
+<style>
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg-app); color: var(--text-hi); font: var(--type-body); -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: var(--focus-w) solid var(--accent); outline-offset: 2px; }
+.num { font: var(--type-num); font-variation-settings: "wdth" 87.5; font-variant-numeric: tabular-nums; }
+.legend { font: var(--type-legend); font-variation-settings: "wdth" 118; letter-spacing: var(--type-legend-track); text-transform: uppercase; color: var(--text-lo); }
+
+.app { display: grid; height: 100vh; grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: 52px minmax(0, 1fr) 60px; gap: 1px;
+  grid-template-areas: "top side" "mon side" "play side"; }
+.app > * { background: var(--bg-panel); min-width: 0; min-height: 0; }
+.clean .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); grid-template-areas: "mon"; }
+.clean .top, .clean .side, .clean .play { display: none; }
+
+.top { grid-area: top; display: flex; align-items: center; gap: 16px; padding: 0 20px; white-space: nowrap; }
+.brand { font: 700 13px/1 var(--font-sans); font-variation-settings: "wdth" 125; letter-spacing: .07em; text-transform: uppercase; }
+.spacer { flex: 1; }
+.seg { display: inline-flex; height: 26px; border: 1px solid var(--line-strong); border-radius: 2px; overflow: hidden; background: var(--bg-raised); }
+.seg button { position: relative; border: 0; background: transparent; padding: 0 12px; color: var(--text-mid); font: var(--type-label); }
+.seg button + button { border-left: 1px solid var(--line-strong); }
+.seg button[aria-pressed="true"] { background: var(--bg-active); color: var(--text-hi); }
+.seg button[aria-pressed="true"]::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; background: var(--accent); }
+
+.mon { grid-area: mon; background: var(--bg-well); display: grid; place-items: center; padding: 24px; container-type: size; }
+.clean .mon { padding: 0; }
+.screen { position: relative; aspect-ratio: 16 / 9; width: min(100%, calc(100cqh * 16 / 9)); background: #000; }
+.screen canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.screen .src { opacity: 1; }
+.screen.post-ready .src { opacity: 0; }
+.screen.raw .src { opacity: 1; z-index: 2; }
+.screen .post-canvas { opacity: 0; }
+.screen.post-ready .post-canvas { opacity: 1; }
+
+.play { grid-area: play; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px; align-items: center; padding: 0 24px; }
+.pbtn { width: 40px; height: 40px; border-radius: 4px; border: 1px solid var(--line-strong); background: var(--bg-raised); display: grid; place-items: center; }
+.pbtn svg { width: 16px; height: 16px; fill: currentColor; }
+.tc { font: var(--type-num-lg); font-variation-settings: "wdth" 75; font-variant-numeric: tabular-nums; margin-left: 12px; }
+.scrub { position: relative; height: 40px; cursor: pointer; }
+.scrub .beats { position: absolute; inset: 0 0 auto 0; height: 18px; display: flex; gap: 3px; }
+.scrub .beats span { flex: var(--d); font: var(--type-label); color: var(--text-mid); overflow: hidden; white-space: nowrap; }
+.scrub .bar { position: absolute; left: 0; right: 0; bottom: 6px; height: 6px; background: var(--bg-active); }
+.scrub .fill { position: absolute; left: 0; bottom: 6px; height: 6px; background: var(--accent); }
+.scrub .ph { position: absolute; top: 20px; bottom: 0; width: 2px; margin-left: -1px; background: var(--text-hi); }
+
+.side { grid-area: side; overflow: auto; scrollbar-width: thin; }
+.sect { padding: 14px 20px 18px; border-bottom: 1px solid var(--line); }
+.sect h3 { margin: 0 0 10px; }
+.world p { margin: 0 0 8px; font: var(--type-label); color: var(--text-mid); }
+.world b { color: var(--text-hi); font-weight: 600; }
+.prm { display: grid; grid-template-columns: 96px minmax(0, 1fr) 44px; gap: 8px; align-items: center; min-height: 26px; }
+.prm label { font: var(--type-label); color: var(--text-mid); }
+.prm input[type=range] { width: 100%; accent-color: var(--accent); }
+.prm .num { text-align: right; }
+.hint { font: var(--type-label); color: var(--text-lo); }
+.drop-on .mon { outline: 2px dashed var(--accent); outline-offset: -12px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <span class="brand">HUD Studio</span><span class="legend">Look-dev</span>
+    <div class="seg" id="dialectSeg" role="group" aria-label="Dialect">
+      <button data-d="mission">Mission</button><button data-d="cathode">Cathode</button>
+    </div>
+    <div class="spacer"></div>
+    <span class="hint">Drop a photo to replace the subject</span>
+    <div class="seg" id="viewSeg" role="group" aria-label="Surface">
+      <button data-v="post">Surface</button><button data-v="split">Split</button><button data-v="raw">Flat</button>
+    </div>
+  </header>
+
+  <main class="mon"><div class="screen" id="screen"><canvas class="src" id="src" width="1920" height="1080"></canvas></div></main>
+
+  <section class="play">
+    <div style="display:flex;align-items:center">
+      <button class="pbtn" id="playBtn" aria-label="Play or pause"><svg viewBox="0 0 16 16" id="playIcon"><path d="M4 2v12l10-6z"/></svg></button>
+      <span class="tc" id="tc">00:00.00</span>
+    </div>
+    <div class="scrub" id="scrub"><div class="beats" id="beats"></div><div class="bar"></div><div class="fill" id="fill"></div><div class="ph" id="ph"></div></div>
+  </section>
+
+  <aside class="side">
+    <div class="sect world" id="world"></div>
+    <div class="sect"><h3 class="legend">Surface</h3><div id="params"></div></div>
+  </aside>
+</div>
+
+<script type="module">
+import { DIALECTS, CONTENT, BEATS, DURATION } from "./dialects.js";
+import { createPost, SURFACE_DEFAULTS } from "./post.js";
+import { makePortrait, portraitFromImage } from "./subject.js";
+import { drawMission } from "./scene-mission.js";
+import { drawCathode } from "./scene-cathode.js";
+
+const SCENES = { mission: drawMission, cathode: drawCathode };
+const q = new URLSearchParams(location.search);
+if (q.get("clean")) document.body.classList.add("clean");
+// Inspection zoom: ?zoom=3&zx=0.3&zy=0.4 shows that point of the frame at 3x, rendered at full resolution
+if (q.get("zoom")) {
+  const z = +q.get("zoom"), zx = +(q.get("zx") || 0.5), zy = +(q.get("zy") || 0.5);
+  const sc = document.getElementById("screen"), mon = document.querySelector(".mon");
+  mon.style.cssText = "overflow:hidden;position:relative;display:block;padding:0";
+  sc.style.cssText = `position:absolute;width:${z * 100}vw;left:calc(50vw - ${zx * z * 100}vw);top:calc(50vh - ${zy * z * 100 * 9 / 16}vw)`;
+}
+
+const src = document.getElementById("src");
+const g = src.getContext("2d", { alpha: false });
+const screen = document.getElementById("screen");
+
+let dialect = DIALECTS[q.get("dialect")] ? q.get("dialect") : "mission";
+let t = q.has("t") ? +q.get("t") : 0;
+let playing = !q.has("t") && !q.get("paused");
+let view = q.get("view") || "post";
+let portrait = null, dirty = true, prerollTo = null;
+
+// Surface values: the dialect's own, overridable from the sliders
+let surface = {};
+function loadSurface() { surface = { ...SURFACE_DEFAULTS, ...DIALECTS[dialect].surface }; }
+loadSurface();
+
+const post = createPost(screen, { onReady: () => { dirty = true; if (!playing) prerollTo = t; } });
+
+// UI: dialect, view, world notes, params
+function syncSeg(id, key, val) { document.querySelectorAll(`#${id} button`).forEach(b => b.setAttribute("aria-pressed", b.dataset[key] === val)); }
+function setDialect(d) {
+  dialect = d; loadSurface(); syncSeg("dialectSeg", "d", d); buildParams(); buildWorld();
+  dirty = true; if (!playing) prerollTo = t;
+}
+function setView(v) { view = v; syncSeg("viewSeg", "v", v); screen.classList.toggle("raw", v === "raw"); dirty = true; }
+document.querySelectorAll("#dialectSeg button").forEach(b => b.onclick = () => setDialect(b.dataset.d));
+document.querySelectorAll("#viewSeg button").forEach(b => b.onclick = () => setView(b.dataset.v));
+
+function buildWorld() {
+  const w = DIALECTS[dialect].world;
+  document.getElementById("world").innerHTML = `<h3 class="legend">The world</h3><p><b>Operator.</b> ${w.operator}</p><p><b>System.</b> ${w.system}</p><p><b>Job.</b> ${w.job}</p>`;
+}
+const RANGES = {
+  persistence: [0, 0.97], blackLift: [0, 0.1], bloomThreshold: [0, 1], bloomKnee: [0, 0.5], bloomStrength: [0, 2], bloomRadius: [0.2, 3],
+  halationStrength: [0, 1.5], halationRadius: [0.2, 3], aberration: [0, 4], maskType: [0, 2, 1], maskStrength: [0, 0.8], maskScale: [1, 4],
+  scanStrength: [0, 0.8], scanLines: [120, 720, 10], curvature: [0, 0.2], corner: [0, 0.12], vignette: [0, 1], grain: [0, 0.2],
+  grainSize: [1, 4], flicker: [0, 0.2], hum: [0, 0.2], uneven: [0, 0.4],
+};
+function buildParams() {
+  const box = document.getElementById("params");
+  box.innerHTML = Object.entries(RANGES).map(([k, [a, b, st]]) =>
+    `<div class="prm"><label for="p-${k}">${k}</label><input type="range" id="p-${k}" data-k="${k}" min="${a}" max="${b}" step="${st || (b - a) / 200}" value="${surface[k]}"><span class="num" id="v-${k}">${(+surface[k]).toFixed(st ? 0 : 2)}</span></div>`).join("");
+  box.querySelectorAll("input").forEach(inp => inp.oninput = () => {
+    const k = inp.dataset.k; surface[k] = +inp.value;
+    document.getElementById("v-" + k).textContent = (+inp.value).toFixed(RANGES[k][2] ? 0 : 2);
+    dirty = true; if (!playing) prerollTo = t;
+  });
+}
+
+// Playback and scrubbing
+const beatsEl = document.getElementById("beats");
+beatsEl.innerHTML = BEATS.map(([n, d]) => `<span style="--d:${d}">${n}</span>`).join("");
+function setPlaying(p) { playing = p; document.getElementById("playIcon").innerHTML = p ? '<path d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/>' : '<path d="M4 2v12l10-6z"/>'; }
+document.getElementById("playBtn").onclick = () => setPlaying(!playing);
+const scrub = document.getElementById("scrub");
+function scrubTo(e) { const r = scrub.getBoundingClientRect(); t = Math.max(0, Math.min(DURATION - 0.001, (e.clientX - r.left) / r.width * DURATION)); prerollTo = t; dirty = true; }
+scrub.addEventListener("pointerdown", e => { setPlaying(false); scrubTo(e); scrub.setPointerCapture(e.pointerId); scrub.onpointermove = scrubTo; });
+scrub.addEventListener("pointerup", () => { scrub.onpointermove = null; });
+addEventListener("keydown", e => { if (e.code === "Space" && e.target === document.body) { e.preventDefault(); setPlaying(!playing); } });
+
+// Photo drop
+addEventListener("dragover", e => { e.preventDefault(); document.body.classList.add("drop-on"); });
+addEventListener("dragleave", () => document.body.classList.remove("drop-on"));
+addEventListener("drop", e => {
+  e.preventDefault(); document.body.classList.remove("drop-on");
+  const f = e.dataTransfer.files[0]; if (!f || !f.type.startsWith("image/")) return;
+  const img = new Image();
+  img.onload = () => { portrait = portraitFromImage(img); dirty = true; if (!playing) prerollTo = t; URL.revokeObjectURL(img.src); };
+  img.src = URL.createObjectURL(f);
+});
+
+function drawScene(time) { SCENES[dialect](g, time, DIALECTS[dialect], CONTENT, portrait); }
+
+function updateUI() {
+  const s = t.toFixed(2).padStart(5, "0");
+  document.getElementById("tc").textContent = "00:" + s;
+  const k = t / DURATION * 100;
+  document.getElementById("fill").style.width = k + "%";
+  document.getElementById("ph").style.left = k + "%";
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (playing) { t = (t + dt) % DURATION; dirty = true; }
+  if (portrait && dirty) {
+    // A still gets a short pre-roll so persistence trails look like playback
+    if (prerollTo != null && post.ready && surface.persistence > 0) {
+      for (let tp = Math.max(0, prerollTo - 0.5); tp < prerollTo; tp += 1 / 60) { drawScene(tp); post.render(src, surface, tp); }
+      prerollTo = null;
+    }
+    drawScene(t);
+    const ok = view === "raw" ? true : post.render(src, surface, t, { split: view === "split" ? 0.5 : 0 });
+    if (ok) dirty = playing; // keep redrawing while playing
+    updateUI();
+  }
+  requestAnimationFrame(frame);
+}
+
+// Interface first; fonts and the stand-in photo arrive, then drawing starts.
+setDialect(dialect); setView(view); setPlaying(playing); updateUI();
+Promise.all([
+  document.fonts.load('500 40px "Jost"'), document.fonts.load('400 40px "Jost"'), document.fonts.load('40px "VT323"'),
+]).finally(() => {
+  requestIdleCallback(() => { portrait = makePortrait(); dirty = true; prerollTo = playing ? null : t; }, { timeout: 300 });
+});
+requestAnimationFrame(frame);
+window.__lookdev = { get t() { return t; }, get ready() { return post.ready && !!portrait; }, seek(v) { t = v; prerollTo = v; dirty = true; } };
+</script>
+</body>
+</html>
