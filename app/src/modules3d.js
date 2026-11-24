@@ -16,6 +16,8 @@ const quantFor = (c) => (c.D.shape.pane === "box" ? 3 : 0);
 // Cathode turns in mechanical steps, Mission glides
 const turn = (c, t) => (c.D.motion.step ? Math.floor(t * 6) / 6 : t);
 
+const GLOBE_RX0 = -0.35;
+
 // Small 2D callout: a leader from an anchor to a label.
 function callout(c, x, y, tx, ty, text, o = {}) {
   const { g, P, D } = c;
@@ -843,7 +845,8 @@ def3d("starfield", {
     const t = stepT(c, lt);
     const tt = turn(c, t);
     const ry = kind === "pod" ? 0.5 + Math.sin(tt * D.motion.rot * 1.6) * 0.55 : tt * D.motion.rot + 0.6;
-    const rx = kind === "globe" ? 0.32 : 0.42, rz = kind === "globe" ? 0 : +p.tilt || 0;
+    // globe: Tilt leans it toward the viewer (default shows more of the north)
+    const rx = kind === "globe" ? GLOBE_RX0 + (+p.tilt || 0) + 0.55 : 0.42, rz = kind === "globe" ? 0 : +p.tilt || 0;
     S.spin.rotation.set(rx, ry, rz, "ZXY");
     // match the old framing: object scale S = min(w,h) * k at distance 3.2
     const Sz = Math.min(w, h) * (kind === "pod" ? 0.5 : 0.42);
