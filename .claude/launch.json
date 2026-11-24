@@ -4,13 +4,13 @@
     {
       "name": "app",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "5179", "--directory", "app"],
+      "runtimeArgs": ["tools/serve.py", "5179", "app"],
       "port": 5179
     },
     {
       "name": "design",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "5178", "--directory", "design"],
+      "runtimeArgs": ["tools/serve.py", "5178", "design"],
       "port": 5178
     }
   ]

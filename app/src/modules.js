@@ -99,9 +99,43 @@ function cursor(c, x, y, size) {
 
 // The glass of one screen. Mission: a rounded CRT face with a center glow.
 // Cathode: the black tube with a ruled box.
+// The console bezel: a machined housing, wider at the top, with a lit top
+// edge and a recessed black panel. Cathode has no bezel, just a ruled box.
+function bezel(c, x, y, w, h) {
+  const { g, P, D } = c;
+  const inset = w * 0.035, r = Math.min(w, h) * 0.07;
+  const path = () => {
+    g.beginPath();
+    g.moveTo(x + r, y); g.lineTo(x + w - r, y);
+    g.quadraticCurveTo(x + w, y, x + w - inset * 0.15, y + r);
+    g.lineTo(x + w - inset, y + h - r);
+    g.quadraticCurveTo(x + w - inset * 1.05, y + h, x + w - inset - r, y + h);
+    g.lineTo(x + inset + r, y + h);
+    g.quadraticCurveTo(x + inset * 1.05, y + h, x + inset, y + h - r);
+    g.lineTo(x + inset * 0.15, y + r);
+    g.quadraticCurveTo(x, y, x + r, y);
+    g.closePath();
+  };
+  const gr = g.createLinearGradient(0, y, 0, y + h);
+  gr.addColorStop(0, P.bezelHi); gr.addColorStop(0.5, P.bezelLo); gr.addColorStop(1, P.bezelHi);
+  path(); g.fillStyle = gr; g.fill();
+  g.strokeStyle = hexA(P.bezelEdge, 0.5); g.lineWidth = 3; g.stroke();
+  // specular top edge
+  const hl = g.createLinearGradient(x, 0, x + w, 0);
+  hl.addColorStop(0, hexA(P.bezelEdge, 0)); hl.addColorStop(0.5, hexA(P.bezelEdge, 0.9)); hl.addColorStop(1, hexA(P.bezelEdge, 0));
+  g.strokeStyle = hl; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(x + r, y + 2); g.lineTo(x + w - r, y + 2); g.stroke();
+  // recessed panel
+  const pi = 34;
+  g.fillStyle = P.bg;
+  rrect(g, x + inset + pi, y + pi, w - 2 * (inset + pi), h - 2 * pi - 8, 10); g.fill();
+  g.strokeStyle = hexA(P.dim, 0.22); g.lineWidth = D.line.hair; g.stroke();
+}
+
 function glass(c, x, y, w, h, tone) {
   const { g, P, D } = c;
-  if (tone === "outline") {
+  if (tone === "bezel" && D.shape.pane === "glass") { bezel(c, x, y, w, h); return; }
+  if (tone === "outline" || tone === "bezel") {
     if (D.shape.pane === "glass") {
       const gr = g.createLinearGradient(0, y, 0, y + h);
       gr.addColorStop(0, "rgba(255,255,255,0.028)"); gr.addColorStop(1, "rgba(255,255,255,0.008)");
@@ -115,10 +149,19 @@ function glass(c, x, y, w, h, tone) {
   if (D.shape.pane === "glass") {
     const [hi, lo] = tone === "field" ? [P.fieldHi, P.fieldLo] : tone === "deep" ? [P.deepHi, P.deepLo] : [P.glassHi, P.glassLo];
     const r = D.shape.radius * Math.min(w, h);
-    const gr = g.createRadialGradient(x + w * 0.47, y + h * 0.42, 0, x + w * 0.5, y + h * 0.5, Math.hypot(w, h) * 0.6);
-    gr.addColorStop(0, hi); gr.addColorStop(0.55, hexMix(hi, lo, 0.55)); gr.addColorStop(1, lo);
+    // the phosphor face: a soft hot spot, falling off toward the tube edges
+    const gr = g.createRadialGradient(x + w * 0.46, y + h * 0.4, 0, x + w * 0.5, y + h * 0.5, Math.hypot(w, h) * 0.62);
+    gr.addColorStop(0, hi); gr.addColorStop(0.35, hexMix(hi, lo, 0.3)); gr.addColorStop(0.75, hexMix(hi, lo, 0.78)); gr.addColorStop(1, lo);
     rrect(g, x, y, w, h, r); g.fillStyle = gr; g.fill();
-    g.strokeStyle = hexA(P.signal, tone === "field" ? 0.16 : 0.08); g.lineWidth = 2; g.stroke();
+    // the face curves away at the edges: an inner shade
+    g.save(); g.clip();
+    g.lineWidth = Math.min(w, h) * 0.06; g.strokeStyle = hexA(lo, 0.55);
+    rrect(g, x, y, w, h, r); g.stroke();
+    g.lineWidth = Math.min(w, h) * 0.022; g.strokeStyle = hexA("#000000", 0.35); g.stroke();
+    g.restore();
+    // the dark mask around the tube
+    g.strokeStyle = hexA(P.bg, 0.9); g.lineWidth = 3; rrect(g, x - 1, y - 1, w + 2, h + 2, r + 1); g.stroke();
+    g.strokeStyle = hexA(P.signal, tone === "field" ? 0.14 : 0.06); g.lineWidth = 1.5; rrect(g, x + 2, y + 2, w - 4, h - 4, r - 1); g.stroke();
   } else {
     g.fillStyle = tone === "field" ? P.fieldLo : P.bg;
     g.fillRect(x, y, w, h);
@@ -164,14 +207,14 @@ def("pane", {
   props: { tone: "glass", title: "" },
   fields: [
     { key: "title", label: "Title" },
-    { key: "tone", label: "Glass", kind: "select", options: [["glass", "Bright glass"], ["deep", "Dark glass"], ["field", "Lit field"], ["outline", "Outline only"]] },
+    { key: "tone", label: "Glass", kind: "select", options: [["glass", "Bright glass"], ["deep", "Dark glass"], ["field", "Lit field"], ["bezel", "Console bezel"], ["outline", "Outline only"]] },
   ],
   draw(c) {
     const { g, w, h, el, D, lt } = c;
     const p = el.props;
     // CRT power-on: the raster opens from a line (Mission); a hard cut (Cathode)
     let k = 1;
-    if (D.motion.on === "flicker" && p.tone !== "outline") k = easeOut(lt / 0.32);
+    if (D.motion.on === "flicker" && p.tone !== "outline" && p.tone !== "bezel") k = easeOut(lt / 0.32);
     g.save();
     if (k < 1) { const hh = Math.max(3, h * k); g.beginPath(); g.rect(-4, (h - hh) / 2, w + 8, hh); g.clip(); }
     glass(c, 0, 0, w, h, p.tone);
@@ -1051,9 +1094,10 @@ def("lamps", {
     }
     const y = (h - s) / 2;
     if (D.shape.pane === "glass") {
-      g.fillStyle = hexA(P.faint, 0.9); for (const x of off) { rrect(g, x, y, s, s, 3); g.fill(); }
-      g.fillStyle = P.lamp; for (const x of on) { rrect(g, x, y, s, s, 3); g.fill(); }
-      g.fillStyle = hexA(P.signal, 0.6); for (const x of on) g.fillRect(x + s * 0.3, y + s * 0.3, s * 0.4, s * 0.4);
+      if (el.props.frame !== false) { g.strokeStyle = hexA(P.dim, 0.35); g.lineWidth = D.line.hair; g.strokeRect(-12, -7, w + 24, h + 14); }
+      g.fillStyle = hexA(P.faint, 0.6); for (const x of off) { rrect(g, x, y, s, s, 2); g.fill(); }
+      g.fillStyle = P.lamp; for (const x of on) { rrect(g, x, y, s, s, 2); g.fill(); }
+      g.fillStyle = hexA(P.signal, 0.45); for (const x of on) g.fillRect(x + s * 0.22, y + s * 0.22, s * 0.56, s * 0.56);
     } else {
       g.fillStyle = c.col; for (const x of on) g.fillRect(x, y, s, s);
       g.strokeStyle = P.dim; g.lineWidth = D.line.hair; for (const x of off) g.strokeRect(x + 1, y + 1, s - 2, s - 2);
@@ -1270,6 +1314,32 @@ def("datastream", {
   },
 });
 
-export const LIBRARY_ORDER = ["pane", "text", "terminal", "plate", "readout", "gauge", "table", "graph", "waveform", "datastream", "radar", "map", "lock", "scan", "wireframe", "marks", "image", "countdown", "weather", "lamps"];
+def("knobs", {
+  label: "Ring keys", group: "Frames", w: 90, h: 250, color: "signal",
+  props: { count: 2 },
+  fields: [{ key: "count", label: "Keys", kind: "number", min: 1, max: 8, step: 1 }],
+  draw(c) {
+    const { g, el, w, h, P, D, lt } = c;
+    const n = +el.props.count || 2;
+    const r = Math.min(w / 2 - 4, h / n / 2 - 8);
+    for (let i = 0; i < n; i++) {
+      const cx = w / 2, cy = (h / n) * (i + 0.5);
+      if (D.shape.pane === "glass") {
+        g.fillStyle = "#000"; g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+        const lit = lt > 0.3 + i * 0.15;
+        g.strokeStyle = lit ? P.lamp : P.faint; g.lineWidth = r * 0.22;
+        g.beginPath(); g.arc(cx, cy, r * 0.68, 0, Math.PI * 2); g.stroke();
+        g.strokeStyle = hexA(P.bezelEdge, 0.6); g.lineWidth = 1.5;
+        g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+      } else {
+        g.strokeStyle = c.col; g.lineWidth = D.line.stroke;
+        g.strokeRect(cx - r, cy - r, r * 2, r * 2);
+        if (lt > 0.3 + i * 0.15) { g.fillStyle = c.col; g.fillRect(cx - r * 0.5, cy - r * 0.5, r, r); }
+      }
+    }
+  },
+});
+
+export const LIBRARY_ORDER = ["knobs", "pane", "text", "terminal", "plate", "readout", "gauge", "table", "graph", "waveform", "datastream", "radar", "map", "lock", "scan", "wireframe", "marks", "image", "countdown", "weather", "lamps"];
 
 export { def, stepT, typed, cross, ticks, shape, glass, tag };

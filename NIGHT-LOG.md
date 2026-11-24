@@ -71,3 +71,34 @@
 **Rough**
 - Hidden-line removal only knows spheres. Spacecraft lines show through their own hulls (it reads as a wireframe, which suits the look).
 - Terrain is rewritten each frame (about 2,000 segments). That's cheap now, but it's the heaviest module.
+
+## Phase 4: Mission polish against the references
+
+Three rounds, each checked in screenshots against `refs/mission/03` (pod console), `05` (HAL wall), `08` (hibernation panel) and `10` (modern CRT graph).
+
+**Round 1, the physical console**
+- New "Console bezel" frame tone: a machined housing, wider at the top like the 2001 console, with a lit top edge and a recessed black panel. Mission only; Cathode falls back to a ruled outline.
+- New "Ring keys" module: the glowing ring buttons at the bezel sides.
+- Indicator keys sit in thin framed strips and glow a softer blue.
+- Softer CRT glass: a broader hot spot, the face shading off at the tube edges, a dark mask around each tube, larger corner radius.
+- Surface:
+  - more bloom (0.62 to 0.82) with a wider radius, a lower threshold so vector lines bloom, more halation
+  - fewer visible scanlines (0.14 to 0.08) and a weaker mask, since 2001's screens were back-projected film rather than raster
+  - a bit more grain and vignette
+
+**Round 2, color and space**
+- The glass is less saturated and deeper (glassHi #1c5f75), which is closer to the film's teal.
+- The bezel is brighter so it reads as metal against black. The console sits lower with dark space above.
+- The console title, a stencil plate ("FDC 7") and the clock moved onto the bezel as small dim type. The screens carry only their content, as in the reference.
+- Docking console uses the same bezel.
+
+**Round 3, restraint**
+- Terrain in the trajectory screen fades faster with depth, so it reads like the reference's fine graph grid rather than a hero object.
+- Stat callout lost a gauge, the key strip and a status line: one number, two gauges, one trace, one dial.
+
+**Tooling**
+- `tools/serve.py` replaces `python -m http.server` in the launch configs. It sends `Cache-Control: no-store`, because the browser was holding stale ES modules between checks. It's also threaded, which stops the connection resets.
+
+**Rough**
+- The ring keys are static. They could pulse on beats.
+- The console text plate is an invented stencil. A real logo slot for the bezel would be good.

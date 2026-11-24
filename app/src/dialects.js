@@ -15,9 +15,9 @@ export const DIALECTS = {
     type: { displayScale: 0.82, dataScale: 1, displayTrack: 0.16, dataTrack: 0.04, upper: true, numFace: "display" },
     palette: {
       bg: "#010304",        // bezel black
-      glassHi: "#1a6f8a",   // bright glass, center glow
-      glassLo: "#041820",   // bright glass, edges
-      deepHi: "#0b3a4c",    // dark glass (vector screens)
+      glassHi: "#1c5f75",   // bright glass, center glow
+      glassLo: "#03121a",   // bright glass, edges
+      deepHi: "#0a3140",    // dark glass (vector screens)
       deepLo: "#01080c",
       fieldHi: "#17739f",   // flat lit field (one per screen at most)
       fieldLo: "#0a3a58",
@@ -28,20 +28,23 @@ export const DIALECTS = {
       dim: "#4b93a8",
       faint: "#16485a",
       alert: "#ffb347",
-      lamp: "#5fe3ff",
+      lamp: "#4fc4f2",
+      bezelHi: "#2c383d",   // machined housing
+      bezelLo: "#12191c",
+      bezelEdge: "#b4cfda",
     },
     // Colors a user may assign to an element (always from this palette)
     swatches: ["signal", "vector", "mark", "dim", "alert"],
     line: { hair: 1.25, rule: 1.6, stroke: 2, wire: 1.6, mark: 2.4 },
-    shape: { pane: "glass", radius: 0.05, frame: "hairline", marks: "cross", image: "duotone", cursor: "none", gauge: "hairline" },
+    shape: { pane: "glass", radius: 0.07, frame: "hairline", marks: "cross", image: "duotone", cursor: "none", gauge: "hairline" },
     motion: { step: 0, on: "flicker", onDur: 0.24, cps: 26, rot: 0.16, sweep: 4.5 },
     surface: {
-      persistence: 0.55, blackLift: 0.016, blackTint: [0.25, 0.75, 1.0],
-      bloomThreshold: 0.48, bloomKnee: 0.16, bloomStrength: 0.62, bloomRadius: 1.15,
-      halationStrength: 0.34, halationRadius: 1.4, halationTint: [0.45, 0.88, 1.0],
-      aberration: 1.1, maskType: 1, maskStrength: 0.2, maskScale: 1,
-      scanStrength: 0.14, scanLines: 540, curvature: 0.0, corner: 0.0,
-      vignette: 0.5, grain: 0.05, grainSize: 1.3, flicker: 0.02, hum: 0.02, uneven: 0.12,
+      persistence: 0.58, blackLift: 0.018, blackTint: [0.25, 0.75, 1.0],
+      bloomThreshold: 0.4, bloomKnee: 0.2, bloomStrength: 0.82, bloomRadius: 1.6,
+      halationStrength: 0.46, halationRadius: 1.9, halationTint: [0.45, 0.88, 1.0],
+      aberration: 1.4, maskType: 1, maskStrength: 0.12, maskScale: 1,
+      scanStrength: 0.08, scanLines: 540, curvature: 0.0, corner: 0.0,
+      vignette: 0.62, grain: 0.075, grainSize: 1.5, flicker: 0.025, hum: 0.02, uneven: 0.14,
     },
   },
 
@@ -67,6 +70,7 @@ export const DIALECTS = {
       faint: "#0e3a1d",
       alert: "#d8ffe4",
       lamp: "#6dff9a",
+      bezelHi: "#020803", bezelLo: "#020803", bezelEdge: "#2f9e57",
     },
     swatches: ["signal", "mark", "dim"],
     line: { hair: 2, rule: 2.5, stroke: 3, wire: 2.6, mark: 3 },

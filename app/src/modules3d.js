@@ -265,7 +265,7 @@ def3d("terrain", {
     };
     let scroll = 0;
     return {
-      root, camera: cam,
+      root, camera: cam, bands: [0.78, 0.46, 0.2],
       update(t, c, p) {
         scroll = t * 0.55 * (+p.speed || 0);
         const dz = (Z1 - Z0) / NZ, off = scroll % Math.abs(dz);
