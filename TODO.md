@@ -61,3 +61,4 @@ The user's point, which is right: these screens power on, build in about 1–3 s
 - **Replace the lanes with a small "Build" control:** speed (fast / normal / slow) and order (top to bottom, screen by screen, all at once). Each element gets a "Starts at" number in its inspector for the rare tweak.
 - **The play bar shrinks to:** replay the power-on, pause, and the beat strip only if the template has narrative beats.
 - If any per-element timing stays visible, it must be editable: drag a bar, or type the value.
+- **Holding live has to stay interesting.** Elements with a narrative (Docking alignment and the docking console: approach, align, dock) need their own idle cycle when held live, for example dock, hold, undock, back off, approach again, forever. Elements that only spin or scroll (wireframes, terrain) just keep going. Each element declares its hold behaviour: `spin`, `cycle` (with its own loop of beats), or `static`.
