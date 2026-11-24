@@ -2,7 +2,7 @@
 
 import { createPost, SURFACE_DEFAULTS } from "./post.js";
 import { DIALECTS, DIALECT_ORDER, FONT_LOADS } from "./dialects.js";
-import { MODULES, LIBRARY_ORDER } from "./modules.js";
+import { MODULES, LIBRARY_ORDER, readableFace } from "./modules.js";
 import "./modules3d.js";
 import { TEMPLATES, TEMPLATE_GROUPS, templateById } from "./templates.js";
 import { renderScene, paletteOf, W, H } from "./scene.js";
@@ -1262,7 +1262,7 @@ const usesColor = (e) => !NO_COLOR.has(e.type);
 const GLASS = ["glass", "deep", "blue", "lilac", "rose", "periwinkle", "vermilion", "jade", "magenta", "cyan", "violet", "field"];
 const GLASS_NAMES = { glass: "Teal glass", deep: "Dark glass", blue: "Blue glass", lilac: "Lilac glass", rose: "Rose glass", periwinkle: "Periwinkle glass", vermilion: "Vermilion glass", jade: "Jade glass", magenta: "Magenta glass", cyan: "Cyan glass", violet: "Violet glass", field: "Lit field", outline: "Outline only" };
 const glassColor = (tone) => {
-  const D = DIALECTS.mission, f = D.faces[tone];
+  const D = DIALECTS.mission, f = D.faces[tone] && readableFace(D.faces[tone], D.palette.signal, D.palette.dim);
   return f ? `radial-gradient(circle at 50% 35%, ${f[0]}, ${f[1]})` : tone === "outline" ? "transparent" : "#222";
 };
 const repaint = () => { dirty = true; if (!state.playing) prerollTo = state.t; };

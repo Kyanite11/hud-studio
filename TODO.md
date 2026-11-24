@@ -4,7 +4,7 @@ The running list of known problems and ideas. Newest at the top of each list. Mo
 
 ## Next session, in this order
 
-1. (First pass done 2026-11-24: light glass gets dark ink and 30% glow via `inkFor`/`lightGlass` in `scene.js`. Still to do: check the dim and faint lines on each light glass, and the photo and duotone elements.) **Ink contrast on light glass (Mission).** On rose and other light glass, light text and UI are unreadable (for example the Location lock radar), and glow makes it worse. Make it systemic: work out each glass's luminance and pick ink, and cap glow, so every element keeps at least 4.5:1 for text and 3:1 for lines on every glass.
+1. (Done 2026-11-24. Rule: ink is always lighter than the glass. Light glass is deepened, keeping its hue, by `readableFace()` in `modules.js`: 7:1 for text and 3.5:1 for dim lines. Glass that already reads is untouched. Still to do: check photo and duotone elements on deepened glass.) **Ink contrast on light glass (Mission).** On rose and other light glass, light text and UI are unreadable (for example the Location lock radar), and glow makes it worse. Make it systemic: work out each glass's luminance and pick ink, and cap glow, so every element keeps at least 4.5:1 for text and 3:1 for lines on every glass.
 2. **An automatic self-check across every permutation:** template × device layout × console × glass × dialect. Extend `app/sheet.html` and `app/audit.html` to flag overlapping elements, elements stretched from their shape, text cut off, and low contrast, so nobody has to look at each combination by hand. Run it before every commit and before adding new dialects.
 3. Callout lines attach to the label side nearest the target.
 4. Cathode "Fill" backdrop.

@@ -93,24 +93,6 @@ function lineFlash(g, P, s, p) {
 
 // Black glass: what a screen looks like switched off. Dark, with a faint
 // reflection of the room along the top.
-// Readable ink on every glass: light glass (rose, lilac, vermilion...) gets
-// dark ink, like the dark graphics on the coloured screens in the 2001
-// consoles, and less glow. Dark glass keeps the dialect's light ink.
-const lum = (hex) => {
-  const n = parseInt(hex.slice(1), 16), f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
-  return 0.2126 * f(n >> 16) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255);
-};
-function lightGlass(D, tone) {
-  const f = D.faces && D.faces[tone];
-  return !!f && (lum(f[0]) * 0.6 + lum(f[1]) * 0.4) > 0.12;
-}
-const inkCache = new WeakMap();
-function inkFor(P, D, tone) {
-  if (!lightGlass(D, tone)) return P;
-  let m = inkCache.get(P); if (!m) inkCache.set(P, (m = {}));
-  return (m[tone] ||= { ...P, signal: "#06171c", vector: "#0a2027", mark: "#000000", dim: "#1c3a42", faint: "#3d5a60", alert: "#4a0612", lamp: "#06171c", fieldInk: "#000000" });
-}
-
 function blackGlass(g, s) {
   const gr = g.createLinearGradient(0, s.y, 0, s.y + s.h);
   gr.addColorStop(0, "#0a0f11"); gr.addColorStop(0.5, "#040607"); gr.addColorStop(1, "#020303");
@@ -265,11 +247,10 @@ export function renderScene(g, project, t, opts) {
     g.translate(el.x, el.y);
     g.globalAlpha = a;
     g.lineCap = "butt"; g.lineJoin = "miter";
-    const Pe = clear || cath ? P : inkFor(P, D, own.tone);
     const c = {
-      g, D, P: Pe, el, w: el.w, h: el.h, lt, t, a, seed, ts: 1,
+      g, D, P, el, w: el.w, h: el.h, lt, t, a, seed, ts: 1,
       wall: opts.wall, data: opts.data, txt, image,
-      col: Pe[el.color] || Pe[mod.color] || Pe.signal,
+      col: P[el.color] || P[mod.color] || P.signal,
     };
     try { mod.draw(c); } catch (e) { if (!el.__err) { el.__err = 1; console.error(el.type, e); } }
     g.restore();
@@ -279,6 +260,6 @@ export function renderScene(g, project, t, opts) {
   // own glow), or the whole Cathode tube
   const glassOf = clear ? [{ x: 0, y: 0, w: W, h: H, r: 0, fx: { glow: 1, tube: 1, noise: 1 }, id: "s0" }]
     : cath ? [{ ...TUBE, r: 0, fx: { glow: 1, tube: 1, noise: 1 }, id: "tube" }]
-    : screens.map((s) => ({ x: s.x, y: s.y, w: s.w, h: s.h, r: s.r, fx: { glow: s.glow * (lightGlass(D, s.tone) ? 0.3 : 1), tube: 1, noise: 1 }, id: s.id }));
+    : screens.map((s) => ({ x: s.x, y: s.y, w: s.w, h: s.h, r: s.r, fx: { glow: s.glow, tube: 1, noise: 1 }, id: s.id }));
   return { screens: glassOf, device: screens };
 }

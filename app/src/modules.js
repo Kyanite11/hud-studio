@@ -159,6 +159,32 @@ export function glassFace(g, D, P, sc) {
   glass({ g, D, P, ts: 1, rr: sc.r }, sc.x, sc.y, sc.w, sc.h, sc.tone || "deep");
 }
 
+// Ink is always lighter than the glass. A light glass (rose, jade...) is
+// deepened, keeping its hue, until the ink reads on its brightest spot at
+// 4.5:1 or better, so every glass colour stays readable.
+const faceCache = new Map();
+const relLum = (hex) => {
+  const n = parseInt(hex.slice(1, 7), 16), f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * f(n >> 16) + 0.7152 * f((n >> 8) & 255) + 0.0722 * f(n & 255);
+};
+const scaleHex = (hex, k) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, "0")).join("");
+export function readableFace(face, ink, dim) {
+  if (!ink || ink[0] !== "#" || face[0][0] !== "#") return face;
+  const key = face.join() + ink + dim;
+  if (faceCache.has(key)) return faceCache.get(key);
+  // glass that already reads (teal, dark, blue...) is left exactly as designed
+  if (relLum(face[0]) <= (relLum(ink) + 0.05) / 4.5 - 0.05) { faceCache.set(key, face); return face; }
+  // the glow lifts the glass later, so aim for 7:1 on text and 3.5:1 on dim lines
+  let max = (relLum(ink) + 0.05) / 7 - 0.05;
+  if (dim && dim[0] === "#") max = Math.min(max, (relLum(dim) + 0.05) / 3.5 - 0.05);
+  max = Math.max(max, 0.004);
+  let k = 1;
+  while (k > 0.2 && relLum(scaleHex(face[0], k)) > max) k *= 0.95;
+  const out = k === 1 ? face : [scaleHex(face[0], k), scaleHex(face[1], k)];
+  faceCache.set(key, out);
+  return out;
+}
+
 function glass(c, x, y, w, h, tone) {
   const { g, P, D } = c;
   if (tone === "bezel" && D.shape.pane === "glass") { bezel(c, x, y, w, h); return; }
@@ -178,7 +204,7 @@ function glass(c, x, y, w, h, tone) {
     // a soft hot spot above center falling off to darker edges. No stroke
     // and no mask ring: the glass simply ends against the panel.
     const F = D.faces || {};
-    const [hi, lo] = F[tone] || (tone === "field" ? [P.fieldHi, P.fieldLo] : tone === "deep" ? [P.deepHi, P.deepLo] : [P.glassHi, P.glassLo]);
+    const [hi, lo] = readableFace(F[tone] || (tone === "field" ? [P.fieldHi, P.fieldLo] : tone === "deep" ? [P.deepHi, P.deepLo] : [P.glassHi, P.glassLo]), P.signal, P.dim);
     const r = c.rr ?? cornerOf(D, w, h, c.ts || 1);
     const gr = g.createRadialGradient(x + w * 0.5, y + h * 0.34, 0, x + w * 0.5, y + h * 0.52, Math.hypot(w, h) * 0.62);
     gr.addColorStop(0, hi); gr.addColorStop(0.42, hexMix(hi, lo, 0.32)); gr.addColorStop(0.78, hexMix(hi, lo, 0.74)); gr.addColorStop(1, lo);
