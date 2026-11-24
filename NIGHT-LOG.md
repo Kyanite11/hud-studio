@@ -1,5 +1,39 @@
 # Night log
 
+## Summary
+
+**Done.** All six phases are built, checked in the browser with screenshots, committed and pushed to `main`, one commit per phase.
+1. **Templates by use.** The picker is grouped into For videos, For streams, For games and film, and Live, with a one-line "use it for" on each card. There are 12 templates. New ones: Scan (any photo), Incoming message, Lower third, Starting soon, Be right back, Stream ending, Docking console.
+2. **Editing basics.** Undo and redo, smart snapping with visible guides, multi-select, Shift to keep proportions, arrow-key nudging, align and distribute.
+3. **3D wireframes.** three.js geometry is drawn as vector strokes through the dialect surface, with depth fade and sphere occlusion. Six new Space modules (spacecraft, planet approach, terrain, docking, schematic, star field) are used across templates. The 2001 pod and the globe now run on the same 3D path.
+4. **Mission polish.** Three rounds against `refs/mission`: a machined console bezel with ring keys, softer CRT glass, bloom on vectors, a less saturated teal, and more dark space and restraint.
+5. **Structural dialects.** Cathode is now a terminal grammar:
+   - one frame with a header and prompt
+   - content refitted on a character grid, ornaments dropped
+   - elements print in reading order
+   - dotted rules, square scope, histogram and stepped-trace variants
+   - Sixtyfour blocky type and a colder phosphor
+
+   Mission keeps its console grammar. Siren, Tactical and Bunker are listed in SPEC as planned.
+6. **Showcase.** `app/showcase.html`, linked from the studio, shows a Channel intro in a video player, Starting soon in a stream layout, the console built into a film-set wall and Live weather as a desktop wallpaper. All four are rendered live through one shared WebGL context.
+
+**Verified at the end:**
+- All 24 template/dialect combinations run at 60 fps (p95 at most 16.9 ms) with no module render errors.
+- PNG export is still 1920×1080. WebM wasn't re-recorded tonight; that code path is unchanged.
+
+**Rough:**
+- Cathode refits boxes but not type, so dense layouts get tight. Tables now shrink to fit; long text can still crowd.
+- There's no group resize, and no undo button (shortcuts only).
+- Hidden-line removal only knows spheres.
+- The Lower third sits on black until WebM with alpha exists.
+- The showcase turns phosphor persistence off, because four scenes share one pipeline.
+- The incognito cold-start check from the graphics standards still needs a manual run in desktop Chrome.
+
+**Recommended next:**
+1. Export with alpha (a transparent WebM) for the Lower third and overlays, and frame-exact WebCodecs export.
+2. Per-template Cathode overrides for the three densest screens (Mission console, Weather, Scan), using the layout-rule hook that's already in place.
+3. Run the cold-cache incognito check, then record a demo-mode clip of the dialect switch for the case study.
+
 ## Phase 1: templates named by use
 
 **Changed**
