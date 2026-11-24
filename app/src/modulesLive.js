@@ -3,6 +3,7 @@
 // clock. Like every module they read style from the dialect and draw in
 // their own box; data comes from c.data (see live.js).
 
+import { moonCanvas } from "./moonmap.js";
 import { def, say, measure, fit, fitPx, setFont, sayNum, stepT, cross, dotted, tag, LIBRARY_ORDER } from "./modules.js";
 import { THREE, V, polyline, circle, group, drawVector, sceneFor } from "./vector.js";
 import { clamp, hexA, line, easeOut, lerp, hash1 } from "./util.js";
@@ -311,10 +312,20 @@ def("moon", {
     if (box(c)) dottedCircle(g, hexA(c.col, 0.7), cx, cy, r, 96 * k);
     else { g.beginPath(); g.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); g.stroke(); }
     if (t < 0.8) return;
+    const a = clamp((t - 0.8) / 0.8);
+    // the real Moon from NASA's lunar map, lit for tonight's phase
+    const scl = Math.abs(g.getTransform().a) || 1;
+    const real = moonCanvas(r * 2 * scl, phase, box(c) ? "dither" : "crisp", box(c) ? c.col : P.signal, Math.max(2, Math.round(4 * scl)));
+    if (real) {
+      g.save();
+      // Cathode prints it top to bottom in rows
+      if (box(c)) { const k2 = Math.max(0.01, Math.floor(clamp((t - 0.8) / 0.6) * 12) / 12); g.drawImage(real, 0, 0, real.width, real.height * k2, cx - r, cy - r, r * 2, r * 2 * k2); }
+      else { g.globalAlpha *= a; g.drawImage(real, cx - r, cy - r, r * 2, r * 2); }
+      g.restore();
+    }
     const { path, k: tk, s } = litPath(cx, cy, r, phase);
     g.save(); g.clip(path);
-    const a = clamp((t - 0.8) / 0.8);
-    if (box(c)) {
+    if (real) { /* drawn above */ } else if (box(c)) {
       const dots = new Path2D();
       for (let y = cy - r; y < cy + r; y += 9) for (let x = cx - r + ((y / 9) % 2 ? 4.5 : 0); x < cx + r; x += 9) dots.rect(Math.round(x) - 1.5, Math.round(y) - 1.5, 3, 3);
       g.globalAlpha *= a; g.fillStyle = c.col; g.fill(dots);
@@ -335,9 +346,11 @@ def("moon", {
       }
     }
     g.restore();
-    // terminator curve
-    g.strokeStyle = hexA(P.mark, 0.8); g.lineWidth = D.line.hair;
-    g.beginPath(); g.ellipse(cx, cy, Math.abs(tk) * r, r, 0, -Math.PI / 2, Math.PI / 2, (tk * s) < 0); g.stroke();
+    // terminator curve (the drawn moon only; the real one shows its own)
+    if (!real) {
+      g.strokeStyle = hexA(P.mark, 0.8); g.lineWidth = D.line.hair;
+      g.beginPath(); g.ellipse(cx, cy, Math.abs(tk) * r, r, 0, -Math.PI / 2, Math.PI / 2, (tk * s) < 0); g.stroke();
+    }
     // registration ticks at the four quarters
     g.strokeStyle = hexA(P.dim, 0.8); g.lineWidth = D.line.hair;
     g.beginPath();

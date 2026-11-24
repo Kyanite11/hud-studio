@@ -114,29 +114,231 @@ function buildProbe() {
   return craft;
 }
 
+// Original space hardware, drawn as engineering wireframes. Each reads as a
+// real machine from its parts: structure, tanks, radiators, antennas,
+// thrusters. Units: about 1 = a craft's half length.
+
+// A box frame between two points along x (trusses, booms)
+function truss(x0, x1, s, n, role = "line", braceRole = "dim") {
+  const g = new THREE.Group();
+  const corners = [[-s, -s], [s, -s], [s, s], [-s, s]];
+  const longs = corners.map(([y, z]) => [[x0, y, z], [x1, y, z]]);
+  g.add(segments(longs, role));
+  const ribs = [], brace = [];
+  for (let i = 0; i <= n; i++) {
+    const x = x0 + ((x1 - x0) * i) / n;
+    for (let k = 0; k < 4; k++) { const [y0, z0] = corners[k], [y1, z1] = corners[(k + 1) % 4]; ribs.push([[x, y0, z0], [x, y1, z1]]); }
+    if (i < n) {
+      const xn = x0 + ((x1 - x0) * (i + 1)) / n;
+      for (let k = 0; k < 4; k++) { const [y0, z0] = corners[k], [y1, z1] = corners[(k + 1) % 4]; brace.push([[x, y0, z0], [xn, y1, z1]]); }
+    }
+  }
+  g.add(segments(ribs, role), segments(brace, braceRole));
+  return g;
+}
+// A cylinder lying along x
+function tankX(r, x0, x1, rings = 3, role = "line", mer = 8) {
+  const prof = [];
+  for (let i = 0; i <= rings; i++) prof.push([r, x0 + ((x1 - x0) * i) / rings]);
+  const t = lathe(prof, mer, role);
+  t.rotation.z = -Math.PI / 2;
+  return t;
+}
+// Flat panel grid in the xz plane, centred at (x, y, z)
+function panel(w, h, nx, nz, x, y, z, role = "line") {
+  const p = gridRect(w, h, nx, nz, role);
+  p.position.set(x, y, z);
+  return p;
+}
+// Rocket nozzle along -y, mouth at y = y0 - len
+function bell(r0, r1, len, y0, role = "line", mer = 12) {
+  return lathe([[r0, y0], [r0 * 1.25, y0 - len * 0.2], [r1 * 0.75, y0 - len * 0.65], [r1, y0 - len]], mer, role);
+}
+
+// Wheel station: a pressurised ring on six spokes round a hub with a
+// docking port at the top, a solar mast below.
+function buildStation() {
+  const s = new THREE.Group();
+  const R = 1.05, tw = 0.11, th = 0.08;
+  // the ring: a box-section torus (four rails, frames every 15 degrees)
+  for (const [r, y] of [[R - tw, th], [R + tw, th], [R - tw, -th], [R + tw, -th]]) s.add(circle(r, 96, "line", "xz", y));
+  const frames = [];
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+    const P = (r, y) => [ca * r, y, sa * r];
+    frames.push([P(R - tw, th), P(R + tw, th)], [P(R + tw, th), P(R + tw, -th)], [P(R + tw, -th), P(R - tw, -th)], [P(R - tw, -th), P(R - tw, th)]);
+  }
+  s.add(segments(frames, "dim"));
+  // windows: a line of short ticks on the outer wall
+  const win = [];
+  for (let i = 0; i < 72; i++) { const a = (i / 72) * Math.PI * 2; if (i % 3) win.push([[Math.cos(a) * (R + tw), 0.02, Math.sin(a) * (R + tw)], [Math.cos(a) * (R + tw), -0.02, Math.sin(a) * (R + tw)]]); }
+  s.add(segments(win, "mark"));
+  // six spokes, each a pair of tubes, with a lift car halfway
+  const sp = [];
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), na = -sa, nc = ca;
+    for (const o of [-0.025, 0.025]) sp.push([[ca * 0.2 + na * o, 0, sa * 0.2 + nc * o], [ca * (R - tw) + na * o, 0, sa * (R - tw) + nc * o]]);
+    sp.push([[ca * 0.55 + na * 0.05, 0.04, sa * 0.55 + nc * 0.05], [ca * 0.55 - na * 0.05, 0.04, sa * 0.55 - nc * 0.05]]);
+  }
+  s.add(segments(sp, "line"));
+  // hub: a drum with a docking cone and port ring on top
+  s.add(lathe([[0.2, -0.22], [0.2, 0.22]], 12, "line"));
+  s.add(lathe([[0.2, 0.22], [0.12, 0.34], [0.08, 0.42]], 8, "line"));
+  s.add(circle(0.08, 24, "mark", "xz", 0.46), circle(0.05, 24, "mark", "xz", 0.46));
+  // solar mast below, two wings, and a comms dish
+  s.add(polyline([[0, -0.22, 0], [0, -0.95, 0]], "line"));
+  s.add(panel(0.9, 0.22, 6, 1, 0.55, -0.82, 0, "dim"), panel(0.9, 0.22, 6, 1, -0.55, -0.82, 0, "dim"));
+  const dish = lathe([[0.001, 0], [0.06, 0.008], [0.12, 0.03]], 8, "line"); dish.position.set(0, -0.98, 0); dish.rotation.x = Math.PI; s.add(dish);
+  return s;
+}
+
+// Shuttle: a winged orbiter. Fuselage along y (nose up), double-delta wing,
+// one fin, three engines, a payload bay with a docking adapter.
+function buildShuttle() {
+  const s = new THREE.Group();
+  // fuselage: rounded box sections from nose to tail
+  const prof = [[0.001, 1.0], [0.07, 0.94], [0.13, 0.84], [0.18, 0.68], [0.2, 0.5], [0.2, -0.75], [0.18, -0.82]];
+  s.add(lathe(prof, 10, "line"));
+  // cockpit windows: a short band of panes near the nose
+  const wpts = [];
+  for (let i = 0; i <= 6; i++) { const a = -0.9 + (i / 6) * 1.8; wpts.push([Math.sin(a) * 0.165, 0.74, Math.cos(a) * 0.165]); }
+  s.add(polyline(wpts, "mark"));
+  const wp2 = wpts.map(([x, , z]) => [x * 1.08, 0.66, z * 1.08]); s.add(polyline(wp2, "mark"));
+  // wings in the x-y plane at the belly (z = -0.08): double delta
+  for (const sg of [-1, 1]) {
+    const w = [[sg * 0.2, 0.42], [sg * 0.32, 0.1], [sg * 0.88, -0.6], [sg * 0.9, -0.76], [sg * 0.2, -0.76]];
+    s.add(polyline(w.map(([x, y]) => [x, y, -0.1]), "line", true));
+    s.add(polyline([[sg * 0.34, -0.66, -0.1], [sg * 0.86, -0.66, -0.1]], "dim")); // elevon hinge
+  }
+  // vertical fin on the back (+z)
+  s.add(polyline([[0, -0.4, 0.2], [0, -0.78, 0.66], [0, -0.9, 0.66], [0, -0.82, 0.2]], "line", true));
+  // payload bay doors and the docking adapter in the bay
+  s.add(segments([[[-0.12, 0.45, 0.17], [-0.12, -0.6, 0.17]], [[0.12, 0.45, 0.17], [0.12, -0.6, 0.17]]], "dim"));
+  const ad = lathe([[0.1, 0.2], [0.1, 0.32]], 8, "line"); ad.rotation.x = Math.PI / 2; ad.position.set(0, 0.25, 0.05); s.add(ad);
+  s.add(circle(0.1, 24, "mark", "xz", 0).rotateX(Math.PI / 2).translateY(0.25).translateZ(0.37));
+  // engines
+  for (const [x, z] of [[0, 0.1], [-0.1, -0.05], [0.1, -0.05]]) { const b = bell(0.05, 0.09, 0.18, -0.82, "line", 8); b.position.set(x, 0, z); s.add(b); }
+  return s;
+}
+
+// Lander: an octagonal descent stage on four legs with footpads, a faceted
+// crew cabin on top with a hatch, a docking tunnel, a dish and RCS quads.
+function buildLander() {
+  const s = new THREE.Group();
+  s.add(edgesOf(new THREE.CylinderGeometry(0.5, 0.5, 0.36, 8).rotateY(Math.PI / 8), "line"));
+  // insulation lines on the descent stage
+  s.add(circle(0.5, 8, "dim", "xz", 0.06).rotateY(Math.PI / 8), circle(0.5, 8, "dim", "xz", -0.08).rotateY(Math.PI / 8));
+  s.add(bell(0.12, 0.24, 0.28, -0.18, "line", 10));
+  // legs: primary strut, two secondaries, footpad, probe
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2 + Math.PI / 4, ca = Math.cos(a), sa = Math.sin(a), na = -sa, nc = ca;
+    const top = [ca * 0.48, 0.12, sa * 0.48], foot = [ca * 1.0, -0.62, sa * 1.0];
+    s.add(segments([[top, foot],
+      [[ca * 0.5 + na * 0.2, -0.16, sa * 0.5 + nc * 0.2], [ca * 0.82, -0.36, sa * 0.82]],
+      [[ca * 0.5 - na * 0.2, -0.16, sa * 0.5 - nc * 0.2], [ca * 0.82, -0.36, sa * 0.82]],
+      [foot, [ca * 1.0, -0.78, sa * 1.0]]], "line"));
+    const pad = circle(0.09, 16, "line", "xz", -0.64); pad.position.set(ca * 1.0, 0, sa * 1.0); s.add(pad);
+  }
+  // crew cabin: a faceted shape, wider at the front
+  const cab = edgesOf(new THREE.CylinderGeometry(0.3, 0.36, 0.42, 6).rotateY(Math.PI / 6), "line");
+  cab.position.y = 0.4; s.add(cab);
+  // front windows (two triangles) and the hatch
+  s.add(polyline([[-0.2, 0.52, 0.3], [-0.05, 0.52, 0.33], [-0.1, 0.42, 0.33]], "mark", true));
+  s.add(polyline([[0.2, 0.52, 0.3], [0.05, 0.52, 0.33], [0.1, 0.42, 0.33]], "mark", true));
+  s.add(polyline([[-0.08, 0.34, 0.34], [0.08, 0.34, 0.34], [0.08, 0.2, 0.36], [-0.08, 0.2, 0.36]], "line", true));
+  // docking tunnel on top
+  s.add(lathe([[0.1, 0.61], [0.1, 0.72]], 8, "line"));
+  // dish on a mast
+  s.add(polyline([[0.24, 0.6, -0.1], [0.36, 0.86, -0.16]], "line"));
+  const d = lathe([[0.001, 0], [0.06, 0.01], [0.11, 0.035]], 8, "line"); d.position.set(0.36, 0.86, -0.16); d.rotation.z = -0.5; s.add(d);
+  // RCS quads at the cabin corners
+  for (const a of [Math.PI / 4, (3 * Math.PI) / 4, (5 * Math.PI) / 4, (7 * Math.PI) / 4]) {
+    const q = edgesOf(new THREE.BoxGeometry(0.06, 0.06, 0.06), "dim"); q.position.set(Math.cos(a) * 0.42, 0.46, Math.sin(a) * 0.42); s.add(q);
+  }
+  return s;
+}
+
+// Interplanetary ship: long and thin, built for months of coasting. Crew
+// module and spinning habitat ring at the front, a truss spine, clustered
+// propellant tanks, radiator wings, a shielded reactor and three engines.
+function buildCruiser() {
+  const s = new THREE.Group();
+  // crew module and nose
+  s.add(tankX(0.22, 1.25, 1.7, 3, "line", 10));
+  const nose = lathe([[0.22, 0], [0.16, 0.14], [0.06, 0.24], [0.001, 0.26]], 10, "line"); nose.rotation.z = -Math.PI / 2; nose.position.x = 1.7; s.add(nose);
+  // portholes
+  const ph = []; for (let i = 0; i < 5; i++) { const x = 1.32 + i * 0.08; ph.push([[x, 0.2, 0.09], [x + 0.03, 0.2, 0.09]]); }
+  s.add(segments(ph, "mark"));
+  // habitat ring on four spokes, its own axis = the ship's
+  const ring = new THREE.Group();
+  ring.add(circle(0.6, 72, "line", "xz", 0.04), circle(0.6, 72, "line", "xz", -0.04), circle(0.52, 72, "dim", "xz", 0));
+  const rs = []; for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2; rs.push([[Math.cos(a) * 0.08, 0, Math.sin(a) * 0.08], [Math.cos(a) * 0.52, 0, Math.sin(a) * 0.52]]); }
+  ring.add(segments(rs, "line"));
+  ring.name = "spin"; // turns about its own axis (the ship's)
+  const mount = group(ring); mount.rotation.z = -Math.PI / 2; mount.position.x = 1.05;
+  s.add(mount);
+  // spine
+  s.add(truss(-1.4, 1.25, 0.06, 18));
+  // propellant tanks: four round the spine, two stations
+  for (const x0 of [0.1, -0.55]) for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+    const tk = tankX(0.11, x0 - 0.25, x0 + 0.25, 2, "line", 8);
+    tk.position.set(0, Math.cos(a) * 0.2, Math.sin(a) * 0.2); s.add(tk);
+  }
+  // radiator wings (edge-on they are just a line; tilted they show their ribs)
+  for (const sg of [-1, 1]) {
+    const r = panel(1.1, 0.5, 8, 2, -0.95, 0, sg * 0.36, "dim"); r.rotation.x = Math.PI / 2; r.position.set(-0.95, sg * 0.32, 0); s.add(r);
+  }
+  // shadow shield and reactor
+  const sh = lathe([[0.04, 0], [0.18, 0.08]], 10, "line"); sh.rotation.z = Math.PI / 2; sh.position.x = -1.45; s.add(sh);
+  s.add(tankX(0.08, -1.72, -1.5, 1, "line", 8));
+  // three engines
+  for (const [y, z] of [[0, 0], [0.12, 0.08], [-0.12, -0.08]]) { const b = bell(0.03, 0.08, 0.26, 0, "line", 8); b.rotation.z = Math.PI / 2; b.position.set(-1.72, y, z); s.add(b); }
+  return s;
+}
+
+// Every craft: how to build it, its scale in frame, how it turns, and what
+// the callouts point at.
+const CRAFT = {
+  capsule: { build: buildCapsule, pose: (o, r) => { o.rotation.z = -1.18; o.rotation.y = 0.5 + r * 1.1; },
+    anchors: [["CREW MOD", V(0, 0.4, 0)], ["SVC MOD", V(0.45, -0.4, 0)], ["MAIN ENG", V(0, -1.05, 0)]] },
+  probe: { build: buildProbe, pose: (o, r) => { o.rotation.z = 0.15; o.rotation.y = 0.5 + r * 1.1; },
+    anchors: [["HGA", V(0, 0.4, 0)], ["MAG BOOM", V(1.5, -0.05, 0)], ["RTG 1", V(-0.75, -0.1, 0.35)]] },
+  station: { build: buildStation, scale: 1.05, pose: (o, r) => { o.rotation.x = 0.55; o.rotation.y = r * 0.9; },
+    anchors: [["HAB RING", V(1.16, 0, 0)], ["DOCK PORT", V(0, 0.46, 0)], ["SOLAR MAST", V(0.55, -0.82, 0)]] },
+  shuttle: { build: buildShuttle, scale: 1.2, pose: (o, r, t) => { o.rotation.order = "ZYX"; o.rotation.z = -1.25; o.rotation.y = 0.35 + Math.sin(t * 0.12) * 0.6; o.rotation.x = -0.5; },
+    anchors: [["FLIGHT DECK", V(0, 0.7, 0.16)], ["DOCK ADAPTER", V(0, 0.25, 0.37)], ["MAIN ENG", V(0, -0.95, 0)]] },
+  lander: { build: buildLander, scale: 1.15, pose: (o, r) => { o.rotation.y = 0.4 + r * 0.9; },
+    anchors: [["ASCENT STAGE", V(0, 0.62, 0)], ["DESCENT STAGE", V(0.46, 0, 0.19)], ["FOOTPAD", V(0.71, -0.64, 0.71)]] },
+  ship: { build: buildCruiser, scale: 0.82, pose: (o, r, t) => { o.rotation.order = "YXZ"; o.rotation.y = 0.3 + Math.sin(t * 0.09) * 0.35; o.rotation.x = 0.2; o.rotation.z = 0.08; },
+    anchors: [["HAB RING", V(1.05, 0.6, 0)], ["PROPELLANT", V(0.1, 0.31, 0)], ["RADIATOR", V(-0.95, 0.57, 0)], ["REACTOR", V(-1.61, 0, 0)]] },
+};
+const CRAFT_KINDS = [["station", "Wheel station"], ["shuttle", "Shuttle"], ["lander", "Lunar lander"], ["ship", "Interplanetary ship"], ["capsule", "Capsule"], ["probe", "Deep-space probe"]];
+
 def3d("craft", {
   label: "Spacecraft", w: 620, h: 520,
   props: { kind: "capsule", label: "", callouts: true },
-  kinds: [["capsule", "Capsule"], ["probe", "Deep-space probe"]],
+  kinds: CRAFT_KINDS,
   fields: [
-    { key: "kind", label: "Craft", kind: "select", options: [["capsule", "Capsule"], ["probe", "Deep-space probe"]] },
+    { key: "kind", label: "Craft", kind: "select", options: CRAFT_KINDS },
     { key: "label", label: "Label" },
     { key: "callouts", label: "Callouts", kind: "toggle" },
   ],
   build(kind) {
-    const craft = kind === "probe" ? buildProbe() : buildCapsule();
+    const B = CRAFT[kind] || CRAFT.capsule;
+    const craft = B.build();
     const holder = group(craft);
+    holder.scale.setScalar(B.scale || 1);
     const cam = camera(30, [0, 0.9, 5.2], [0, -0.15, 0]);
-    const anchors = kind === "probe"
-      ? [["HGA", V(0, 0.4, 0)], ["MAG BOOM", V(1.5, -0.05, 0)], ["RTG 1", V(-0.75, -0.1, 0.35)]]
-      : [["CREW MOD", V(0, 0.4, 0)], ["SVC MOD", V(0.45, -0.4, 0)], ["MAIN ENG", V(0, -1.05, 0)]];
+    const anchors = B.anchors;
+    const spin = craft.getObjectByName("spin");
     return {
       root: holder, camera: cam,
       update(t, c) {
         const tt = turn(c, t);
         craft.rotation.set(0, 0, 0);
-        craft.rotation.z = kind === "probe" ? 0.15 : -1.18;
-        craft.rotation.y = 0.5 + tt * c.D.motion.rot * 1.1;
+        B.pose(craft, tt * c.D.motion.rot, tt);
+        if (spin) spin.rotation.y = tt * 0.5;
         holder.rotation.x = 0.12 + Math.sin(tt * 0.21) * 0.06;
       },
       overlay(c, project, t, p) {
@@ -309,15 +511,18 @@ def3d("terrain", {
 
 def3d("docking", {
   label: "Docking alignment", w: 900, h: 640,
-  props: { label: "", port: "PORT 2", alignAt: 8, approach: 10 },
+  props: { label: "", port: "PORT 2", alignAt: 8, approach: 10, view: "boresight" },
+  key: (p) => p.view,
   fields: [
+    { key: "view", label: "View", kind: "select", options: [["boresight", "From the ship (boresight)"], ["external", "Outside: shuttle and port"]] },
     { key: "port", label: "Port name" },
     { key: "alignAt", label: "Aligned at (s)", kind: "number", min: 1, max: 30, step: 0.5 },
     { key: "approach", label: "Approach (s)", kind: "number", min: 2, max: 40, step: 0.5 },
     { key: "label", label: "Label" },
   ],
   buildTime: 1.2,
-  build() {
+  build(kind, p) {
+    if (p.view === "external") return buildApproach();
     const face = new THREE.Group();
     // station face: octagon, truss spokes, docking ring with guide petals
     const oct = []; for (let i = 0; i <= 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8; oct.push(V(Math.cos(a) * 2.6, Math.sin(a) * 2.6, 0)); }
@@ -391,6 +596,77 @@ def3d("docking", {
     };
   },
 });
+
+
+// Outside view: a shuttle closes on a station's docking port along a
+// corridor of alignment gates; its drift dies away as it lines up.
+function approachState(t, p) {
+  const T = +p.approach || 10, A = +p.alignAt || 8;
+  const k = easeInOut(clamp((t - 0.4) / T));
+  const err = 1 - easeInOut(clamp((t - 0.4) / (A - 0.4)));
+  return {
+    k, err,
+    ex: (Math.sin(t * 0.7) * 0.55 + vnoise(t * 0.5, 2) * 0.25) * err,
+    ey: (Math.cos(t * 0.53) * 0.4 + vnoise(t * 0.4, 7) * 0.2) * err,
+    aligned: err < 0.02,
+  };
+}
+function buildApproach() {
+  // station: a pressurised module, port ring with guide petals, target
+  const st = new THREE.Group();
+  st.add(tankX(0.62, 0.18, 3.4, 4, "line", 12));
+  st.add(lathe([[0.38, 0], [0.62, -0.18]], 12, "line").rotateZ(Math.PI / 2)); // cone from the port out to the module
+  const port = new THREE.Group();
+  port.add(circle(0.34, 48, "line", "xz", 0), circle(0.26, 48, "mark", "xz", 0));
+  const pet = [];
+  for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2; pet.push([[Math.cos(a) * 0.3, 0, Math.sin(a) * 0.3], [Math.cos(a) * 0.2, 0.16, Math.sin(a) * 0.2]]); }
+  port.add(segments(pet, "line"));
+  port.add(segments([[[0, 0.02, -0.12], [0, 0.02, 0.12]], [[-0.12, 0.02, 0], [0.12, 0.02, 0]]], "mark"));
+  port.rotation.z = Math.PI / 2; port.position.x = 0.0;
+  st.add(port);
+  st.add(panel(2.2, 0.7, 10, 3, 1.8, 1.25, 0, "dim"), segments([[[1.8, 0.62, 0], [1.8, 1.25, 0]]], "line"));
+  // corridor: square gates and a dashed centreline out to the approach
+  const cor = new THREE.Group();
+  for (let i = 1; i <= 7; i++) { const x = -i * 0.9, sz = 0.36 + i * 0.05; cor.add(polyline([[x, -sz, -sz], [x, sz, -sz], [x, sz, sz], [x, -sz, sz]], "faint", true)); }
+  const dash = []; for (let i = 0; i < 28; i++) dash.push([[-0.2 - i * 0.24, 0, 0], [-0.32 - i * 0.24, 0, 0]]);
+  cor.add(segments(dash, "dim"));
+  // the shuttle, nose toward the port
+  const sh = buildShuttle(); sh.scale.setScalar(1.0);
+  const ship = group(sh); sh.rotation.z = -Math.PI / 2;
+  const root = group(st, cor, ship);
+  const cam = camera(32, [-2.2, 3.0, 6.4], [-1.7, 0.15, 0]);
+  let S = null;
+  return {
+    root, camera: cam,
+    update(t, c, p) {
+      S = approachState(t, p);
+      const x = lerp(-8.2, -1.0, S.k);
+      ship.position.set(x, S.ey * 0.9, S.ex * 0.9);
+      ship.rotation.set(S.ey * 0.12, 0, -S.ex * 0.08);
+    },
+    overlay(c, project, t, p) {
+      const { g, P, D, w, h } = c;
+      ship.updateMatrixWorld(true);
+      const nose = V(0, 1, 0).applyMatrix4(sh.matrixWorld);
+      const [nx, ny] = project(nose), [px, py] = project(V(0, 0, 0));
+      // closing line from the nose to the port
+      g.strokeStyle = S.aligned ? P.mark : hexA(c.col, 0.7); g.lineWidth = D.line.hair;
+      g.setLineDash([6, 6]); g.beginPath(); g.moveTo(nx, ny); g.lineTo(px, py); g.stroke(); g.setLineDash([]);
+      g.beginPath(); cross(g, px, py, 9, "x"); g.stroke();
+      const rng = Math.max(0, (-1.0 - ship.position.x) * 26 + 0.4);
+      say(c, "RANGE " + fmtNum(rng, 1) + " M", 12, h - 40, { size: 15, color: c.col });
+      say(c, "LAT " + (S.ex >= 0 ? "+" : "") + fmtNum(S.ex * 1.8, 2) + "  VRT " + (S.ey >= 0 ? "+" : "") + fmtNum(S.ey * 1.8, 2), 12, h - 16, { size: 13, color: P.dim });
+      say(c, c.txt(p.port), px, py - 26, { size: 14, color: c.col, align: "center" });
+      const status = S.aligned ? "ALIGNED" : "CORRECTING";
+      if (S.aligned || Math.floor(t * 2.5) % 2 === 0) {
+        const box = D.shape.pane === "box";
+        const tw = measure(c, status, "data", 15) + 16;
+        if (S.aligned) { g.fillStyle = box ? c.col : P.mark; g.fillRect(w - 12 - tw, h - 32, tw, 24); }
+        say(c, status, w - 20, h - 14, { size: 15, color: S.aligned ? (box ? P.bg : P.fieldInk) : P.dim, align: "right" });
+      }
+    },
+  };
+}
 
 // ============================================================= schematic
 

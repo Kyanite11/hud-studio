@@ -398,3 +398,16 @@ Your notes after the last run changed the brief: don't build the whole physical 
 - **Crisp Mission.** Grain, flicker, hum, uneven, scanlines, mask, aberration and persistence are all 0. Bloom 0.5 at threshold 0.6, halation 0.2, vignette 0.3. Screens fade up in 0.3 s instead of flickering on, and fade out on the outro. Cathode is unchanged.
 - **One corner radius.** `radiusPx: 30` in the Mission dialect, used by every screen, the root screen and outline panes through `cornerOf()` (shrinks with the console scale, never below 60%).
 - Checked: 17 templates × 2 dialects × 2 frames, no errors, at most 9 ms per frame. Screenshots of Mission console, Stat callout (none and console), Cathode weather.
+
+## Phase 2: hardware and the Moon
+
+- **Four original craft**, added to the Spacecraft module (`CRAFT` table in `modules3d.js`: builder, scale, pose, callout anchors):
+  - Wheel station: box-section ring on six twin-tube spokes with lift cars, a lit window band, hub with docking cone, solar mast and dish.
+  - Shuttle: double-delta orbiter with a fin, cockpit glazing, bay doors, a docking adapter in the bay and three engines.
+  - Lunar lander: octagonal descent stage on four braced legs with footpads, a faceted crew cabin with two windows, hatch, docking tunnel, dish and RCS quads.
+  - Interplanetary ship: crew module with a spinning habitat ring, truss spine, eight clustered tanks, radiator wings, a shadow shield, reactor and three engines.
+  - All are my own designs built from generic parts (trusses, tanks, bells), not copies of film or real vehicles.
+- **Docking, outside view.** Docking alignment gained View: boresight or outside. Outside shows the shuttle closing on a station module's port along a corridor of square gates and a dashed centreline, with a dashed closing line to the port, range and drift, and ALIGNED when the drift dies. It shares its timing with the boresight view.
+- **Where they're used.** Mission console tracks the lander (instead of the pill wireframe). Docking console has the outside view as its hero and the boresight view in the violet screen. Be right back turns the wheel station. Incoming message shows the ship beside the message (sender now "Survey ship Calder").
+- **The real Moon.** `moonmap.js` projects NASA's public-domain LRO color map (CGI Moon Kit, SVS, 1024×512, 139 KB, `app/assets/moon-lroc-1k.jpg`) onto the near side, lit with a Lommel-Seeliger law for the actual phase, plus faint earthshine. Mission draws it crisp in cool grey; Cathode as 4×4 ordered-dither phosphor cells that print top to bottom. Cached per phase step and size (one-time cost about 20 ms). The drawn moon stays as the fallback until the map loads.
+- Checked: crescent and full phases, both dialects; all templates × dialects × frames with no errors; steady frames at most 10 ms.
