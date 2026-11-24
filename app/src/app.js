@@ -5,7 +5,9 @@ import { DIALECTS, DIALECT_ORDER, FONT_LOADS } from "./dialects.js";
 import { MODULES, LIBRARY_ORDER } from "./modules.js";
 import "./modules3d.js";
 import { TEMPLATES, TEMPLATE_GROUPS, templateById } from "./templates.js";
-import { renderScene, layoutOf, shownIn, W, H } from "./scene.js";
+import { renderScene, W, H } from "./scene.js";
+import { fromTemplate, enter, commit, elementsOn, relayout, placeNew, blankDevices, templateDevices } from "./project.js";
+import { DEVICES, deviceScreens, ownerOf, innerOf, PHOSPHORS, PHOSPHOR_ORDER } from "./devices.js";
 import { startLive, SOURCES } from "./live.js";
 import "./modulesLive.js";
 import "./modulesSpace.js";
@@ -30,7 +32,7 @@ const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
-const KEY = "hud-studio-project-v2";
+const KEY = "hud-studio-project-v3";
 
 // ------------------------------------------------------------------ state
 
@@ -38,18 +40,23 @@ const state = {
   templateId: "console", dialect: "mission", fields: {}, elements: [], images: {},
   data: { weather: null }, surface: {}, t: 0, playing: true, loop: true,
   view: "simple", sel: [], snap: true, previewDialect: null, recording: null,
-  epoch: Date.now(), weatherState: "idle", transparent: false, frame: "none",
-  rootFx: {}, rootTone: "deep", frameBox: null, previewFrame: null,
+  epoch: Date.now(), weatherState: "idle", transparent: false,
+  devices: templateDevices({ id: "console" }), selScreen: null, preview: null,
 };
-const frameNow = () => state.previewFrame || state.frame;
-const frameBoxNow = () => state.frameBox || tpl().frameBox;
 const tpl = () => templateById(state.templateId);
+// what is drawn: the project, or a hovered layout previewed in place
+const shown = () => state.preview || state;
+const deviceOf = (d) => (d === state.dialect ? shown() : state).devices[d];
+const screensNow = () => deviceScreens(state.dialect, deviceOf(state.dialect));
 const activeDialect = () => state.previewDialect || state.dialect;
 const surfaceFor = (d) => ({ ...SURFACE_DEFAULTS, ...DIALECTS[d].surface, ...(state.surface[d] || {}) });
 
-function instantiate(T) {
-  // tplIndex: where it came from, so Reset can bring back the original
-  return T.elements.map((e, i) => ({ ...clone(e), id: nextId(e.type.slice(0, 3)), tplIndex: i }));
+// tplIndex: where an element came from, so Reset can bring back the original
+const tplCache = new Map();
+function tplProject(T, d) { // a template as it sits on a dialect's device (for thumbnails)
+  const k = T.id + ":" + d;
+  if (!tplCache.has(k)) tplCache.set(k, fromTemplate(T, d));
+  return tplCache.get(k);
 }
 
 function loadTemplate(id, { keep = false } = {}) {
@@ -57,24 +64,24 @@ function loadTemplate(id, { keep = false } = {}) {
   state.templateId = T.id;
   if (!keep) {
     state.fields = Object.fromEntries(T.fields.filter((f) => f.kind !== "image").map((f) => [f.key, f.value]));
-    state.elements = instantiate(T);
+    const p = fromTemplate(T, state.dialect);
+    state.elements = p.elements; state.devices = p.devices;
     state.transparent = !!T.alpha;
-    state.frame = T.frame || "none";
-    state.rootFx = {}; state.rootTone = "deep"; state.frameBox = null;
   }
   state.loop = T.loop;
-  state.t = 0; state.playing = true; state.sel = []; state.epoch = Date.now();
+  state.t = 0; state.playing = true; state.sel = []; state.selScreen = null; state.epoch = Date.now();
   startData();
   buildAll();
   save();
 }
 
+const cleanEls = () => { commit(state, state.dialect); return state.elements.filter((e) => !e.__preview).map(({ __err, seed, ...e }) => e); };
 let saveTimer = 0;
 function save() {
   $("#saveState").textContent = "Saving";
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    store.set(KEY, { templateId: state.templateId, dialect: state.dialect, fields: state.fields, elements: state.elements.filter((e) => !e.__preview).map(({ __err, ...e }) => e), loop: state.loop, surface: state.surface, transparent: state.transparent, frame: state.frame, rootFx: state.rootFx, rootTone: state.rootTone, frameBox: state.frameBox });
+    store.set(KEY, { templateId: state.templateId, dialect: state.dialect, fields: state.fields, elements: cleanEls(), loop: state.loop, surface: state.surface, transparent: state.transparent, devices: state.devices });
     $("#saveState").textContent = "Saved";
   }, 400);
 }
@@ -117,15 +124,14 @@ function sceneOpts(dialect, t, forExport) {
     dialect, fields: state.fields, data: state.data, images: state.images,
     wall: T.live && !forExport ? (Date.now() - state.epoch) / 1000 : null,
     outro: T.outro && (state.loop || !!state.ambient), duration: T.duration, title: T.name,
-    transparent: state.transparent, frame: frameNow(), frameBox: frameBoxNow(),
-    rootFx: state.rootFx, rootTone: state.rootTone,
+    transparent: state.transparent, device: deviceOf(dialect),
   };
 }
 
 function drawFrame(t, forExport = false) {
   const d = activeDialect();
   const surface = surfaceFor(d);
-  const project = { elements: state.elements };
+  const project = { elements: elementsOn(shown(), d, state.dialect) };
   if (prerollTo != null && post.ready && surface.persistence > 0) {
     for (let tp = Math.max(0, prerollTo - 0.5); tp < prerollTo; tp += 1 / 60) {
       const r = renderScene(srcG, project, tp, sceneOpts(d, tp, forExport));
@@ -174,55 +180,45 @@ function thumb(canvas, templateId, dialect) {
   const g = canvas.getContext("2d");
   const isCurrent = templateId === state.templateId;
   const fields = isCurrent ? state.fields : Object.fromEntries(T.fields.map((f) => [f.key, f.value]));
-  const elements = isCurrent ? state.elements : (T.__els || (T.__els = instantiate(T)));
+  const pr = isCurrent ? state : tplProject(T, dialect);
+  const elements = isCurrent ? elementsOn(state, dialect, state.dialect) : pr.elements;
   const tt = T.beats[T.beats.length - 1][1] + 1.2;
-  renderScene(g, { elements }, tt, { dialect, fields, data: isCurrent ? state.data : sampleDataFor(T), images: isCurrent ? state.images : {}, wall: null, outro: false, duration: T.duration, title: T.name, frame: isCurrent ? state.frame : T.frame || "none", frameBox: T.frameBox, scale: canvas.width / W });
+  renderScene(g, { elements }, tt, { dialect, fields, data: isCurrent ? state.data : sampleDataFor(T), images: isCurrent ? state.images : {}, wall: null, outro: false, duration: T.duration, title: T.name, device: pr.devices[dialect], scale: canvas.width / W, noPower: true, transparent: isCurrent ? state.transparent : !!T.alpha });
 }
 let thumbTimer = 0;
 function thumbsSoon() { clearTimeout(thumbTimer); thumbTimer = setTimeout(() => renderThumbs(true), 250); }
 let thumbsDialect = null;
 function renderThumbs(currentOnly) {
   if (thumbsDialect !== state.dialect) { currentOnly = false; thumbsDialect = state.dialect; }
-  document.querySelectorAll("#templates canvas").forEach((c) => { if (!currentOnly || c.dataset.t === state.templateId) thumb(c, c.dataset.t, state.dialect); });
+  document.querySelectorAll("#templates canvas, #libTemplates canvas").forEach((c) => { if (!currentOnly || c.dataset.t === state.templateId) thumb(c, c.dataset.t, state.dialect); });
   document.querySelectorAll("#dialects canvas").forEach((c) => thumb(c, state.templateId, c.dataset.d));
 }
 
 // ------------------------------------------------------------ simple view
 
 function buildTemplates() {
-  const box = $("#templates");
-  box.replaceChildren(...TEMPLATE_GROUPS.map(([gid, gname]) => el("div", { class: "tgroup" },
+  for (const box of [$("#templates"), $("#libTemplates")]) box.replaceChildren(...templateList());
+  const cur = $("#templates").querySelector('[aria-pressed="true"]');
+  if (cur) cur.scrollIntoView({ block: "nearest" });
+}
+function templateList() {
+  return (TEMPLATE_GROUPS.map(([gid, gname]) => el("div", { class: "tgroup" },
     el("div", { class: "tgroup-head" }, gname),
     el("div", { class: "tgroup-list" }, TEMPLATES.filter((T) => T.group === gid).map((T) => el("button", {
       class: "recipe", "aria-pressed": String(T.id === state.templateId), title: T.blurb,
       onclick: () => { if (T.id !== state.templateId) { checkpoint(); loadTemplate(T.id); } },
     }, el("canvas", { width: 144, height: 81, "data-t": T.id }),
       el("span", { class: "rt" }, el("span", { class: "rn" }, T.name), el("span", { class: "ru" }, T.use))))))));
-  const cur = box.querySelector('[aria-pressed="true"]');
-  if (cur) cur.scrollIntoView({ block: "nearest" });
 }
 
 function buildContent() {
   const T = tpl();
   const box = $("#content");
-  const imgFields = T.fields.filter((f) => f.kind === "image");
-  const txtFields = T.fields.filter((f) => f.kind !== "image");
-  box.classList.toggle("no-image", !imgFields.length);
+  box.classList.toggle("no-image", !T.fields.some((f) => f.kind === "image"));
   $("#contentHint").textContent = T.source || T.blurb;
-  const kids = [];
-  if (imgFields.length) kids.push(el("div", { style: "display:grid;gap:8px;align-content:start" }, imgFields.map(dropZone)));
-  kids.push(el("div", { class: "fields" }, txtFields.map((f) => {
-    const input = el(f.long ? "textarea" : "input", { value: state.fields[f.key] ?? "", "aria-label": f.label, spellcheck: "false", rows: f.long ? 3 : null,
-      oninput: (e) => { checkpointSoft(); state.fields[f.key] = e.target.value; dirty = true; thumbsSoon(); save();
-        if (f.data) dataFieldChanged();
-        if (f.key === "minutes") state.epoch = Date.now(); } });
-    if (f.long) input.value = state.fields[f.key] ?? "";
-    return el("div", { class: "fld" + ((f.value || "").length > 22 ? " wide" : "") + (f.long ? " long" : "") },
-      el("label", {}, f.label),
-      el("div", { class: "input" }, input, f.data ? el("span", { class: "st", "data-status": f.key }) : null));
-  })));
-  box.replaceChildren(...kids);
+  box.replaceChildren(...contentNodes());
   updateFieldStatus();
+  if (state.view === "advanced" && !state.sel.length && state.selScreen == null) buildInspector();
 }
 
 function updateFieldStatus() {
@@ -279,12 +275,20 @@ function buildDialects() {
 }
 
 function setDialect(id) {
-  state.dialect = id; state.previewDialect = null; dirty = true;
+  if (id !== state.dialect) {
+    // content transfers; layout and hardware are the new device's own
+    commit(state, state.dialect);
+    const from = state.dialect;
+    state.dialect = id;
+    enter(state, id, from);
+    state.sel = []; state.selScreen = null;
+  }
+  state.previewDialect = null; dirty = true;
   if (!state.playing) prerollTo = state.t;
   document.querySelectorAll(".dcard").forEach((b) => b.setAttribute("aria-pressed", String(b.querySelector("canvas").dataset.d === id)));
   updateMonitorLabels(); renderThumbs(); save();
-  positionSel();
-  if (state.view === "advanced") buildInspector();
+  positionSel(); buildInspector(); buildDeviceRow(); buildLanes();
+  drawGalleryThumbs(); if (state.view === "advanced") buildLibrary();
 }
 
 function updateMonitorLabels() {
@@ -404,13 +408,6 @@ function exportPng() {
     else toast("Couldn't capture the frame. Try again.");
   }, "image/png");
 }
-function syncFrame() {
-  document.querySelectorAll("#frameSeg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.f === state.frame)));
-}
-document.querySelectorAll("#frameSeg button").forEach((b) => b.addEventListener("click", () => {
-  if (state.frame === b.dataset.f) return;
-  checkpoint(); state.frame = b.dataset.f; syncFrame(); positionSel(); post.resetTrail(); dirty = true; save(); thumbsSoon();
-}));
 function syncAlpha() {
   $("#alphaBtn").setAttribute("aria-pressed", String(state.transparent));
   screen.classList.toggle("alpha", state.transparent);
@@ -422,7 +419,7 @@ $("#exportPng").addEventListener("click", exportPng);
 
 // ---------------------------------------------------- ambient and sharing
 
-const project = () => ({ templateId: state.templateId, dialect: state.dialect, fields: state.fields, elements: state.elements, transparent: state.transparent, frame: state.frame });
+const project = () => ({ templateId: state.templateId, dialect: state.dialect, fields: state.fields, elements: cleanEls(), transparent: state.transparent, devices: state.devices });
 let idleTimer = 0;
 const wake = () => { document.documentElement.classList.remove("idle"); clearTimeout(idleTimer); if (state.ambient) idleTimer = setTimeout(() => document.documentElement.classList.add("idle"), 3000); };
 function enterAmbient() {
@@ -479,7 +476,7 @@ function buildLibraryList() { // the old text list, kept for narrow screens
 
 // ---- history: snapshots of the editable project, taken before each change
 const history = { past: [], future: [] };
-const snap = () => JSON.stringify({ frame: state.frame, templateId: state.templateId, fields: state.fields, elements: state.elements.filter((e) => !e.__preview).map(({ __err, ...e }) => e), rootFx: state.rootFx, rootTone: state.rootTone, frameBox: state.frameBox });
+const snap = () => JSON.stringify({ templateId: state.templateId, dialect: state.dialect, fields: state.fields, elements: cleanEls(), devices: state.devices });
 function checkpoint() {
   const s = snap();
   if (history.past[history.past.length - 1] === s) return;
@@ -500,12 +497,14 @@ function checkpointSoft() { const now = performance.now(); if (now > coalesceUnt
 function restore(s) {
   const o = JSON.parse(s);
   const tplChanged = o.templateId !== state.templateId;
-  state.templateId = o.templateId; state.fields = o.fields; state.elements = o.elements;
-  if (o.frame) { state.frame = o.frame; syncFrame(); }
-  state.rootFx = o.rootFx || {}; state.rootTone = o.rootTone || "deep"; state.frameBox = o.frameBox || null;
+  state.templateId = o.templateId; state.fields = o.fields; state.elements = o.elements; state.devices = o.devices;
+  const dChanged = o.dialect !== state.dialect;
+  state.dialect = o.dialect;
+  enter(state, state.dialect);
   state.sel = state.sel.filter((id) => state.elements.some((e) => e.id === id));
+  if (state.selScreen != null && state.selScreen >= screensNow().length) state.selScreen = null;
   coalesceUntil = 0;
-  if (tplChanged) { state.loop = tpl().loop; buildAll(); } else { buildContent(); positionSel(); buildInspector(); buildLanes(); }
+  if (tplChanged || dChanged) { state.loop = tpl().loop; buildAll(); } else { buildContent(); positionSel(); buildInspector(); buildLanes(); buildDeviceRow(); }
   dirty = true; if (!state.playing) prerollTo = state.t;
   save(); thumbsSoon(); updateHistory();
 }
@@ -515,7 +514,10 @@ function redo() { if (!history.future.length) { toast("Nothing to redo"); return
 function addElement(type) {
   checkpoint();
   const m = MODULES[type];
-  const e = { id: nextId(type.slice(0, 3)), type, x: Math.round((W - m.w) / 2 / 10) * 10, y: Math.round((H - m.h) / 2 / 10) * 10, w: m.w, h: m.h, at: 0, color: m.color, props: clone(m.props) };
+  // into the selected screen (or the one holding the selection), else the first
+  const si = state.selScreen ?? (selEl() ? (ownerOf(screensNow(), selEl()) || {}).i : 0) ?? 0;
+  const b = placeNew(state, state.dialect, m.w, m.h, si || 0);
+  const e = { id: nextId(type.slice(0, 3)), type, ...b, at: 0, color: m.color, props: clone(m.props), lay: { [state.dialect]: [b.x, b.y, b.w, b.h] } };
   state.elements.push(e);
   select(e.id); changed();
   if (!state.playing) prerollTo = state.t;
@@ -527,33 +529,34 @@ function changed() { dirty = true; save(); buildLanes(); thumbsSoon(); }
 const selEl = () => { const id = state.sel[state.sel.length - 1]; return state.elements.find((e) => e.id === id); };
 const selEls = () => state.elements.filter((e) => state.sel.includes(e.id));
 function select(id, add = false) {
+  state.selScreen = null;
   if (id == null) state.sel = [];
   else if (add) state.sel = state.sel.includes(id) ? state.sel.filter((x) => x !== id) : [...state.sel, id];
   else state.sel = [id];
   positionSel(); buildInspector(); buildLanes();
 }
-function selectMany(ids) { state.sel = ids; positionSel(); buildInspector(); buildLanes(); }
+function selectMany(ids) { state.sel = ids; state.selScreen = null; positionSel(); buildInspector(); buildLanes(); }
+function selectScreen(i) { state.sel = []; state.selScreen = i; positionSel(); buildInspector(); buildLanes(); }
+const screenAt = (x, y) => screensNow().find((s) => x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h) || null;
 const bbox = (els) => {
   const x0 = Math.min(...els.map((e) => e.x)), y0 = Math.min(...els.map((e) => e.y));
   const x1 = Math.max(...els.map((e) => e.x + e.w)), y1 = Math.max(...els.map((e) => e.y + e.h));
   return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 };
-// The overlay works in authored coordinates; a dialect's layout grammar
-// (Cathode refits everything into its terminal frame) maps them to screen.
-const lay = () => layoutOf(activeDialect(), frameNow(), frameBoxNow());
-const pct = (r) => {
-  const L = lay();
-  const x = r.x * L.s + L.ox, y = r.y * L.s + L.oy, w = r.w * L.s, h = r.h * L.s;
-  return { left: (x / W * 100) + "%", top: (y / H * 100) + "%", width: (w / W * 100) + "%", height: (h / H * 100) + "%" };
-};
+// The overlay works in artboard px (1920×1080).
+const pct = (r) => ({ left: (r.x / W * 100) + "%", top: (r.y / H * 100) + "%", width: (r.w / W * 100) + "%", height: (r.h / H * 100) + "%" });
 
 function positionSel() {
   const s = $("#sel"), els = selEls();
   const ghosts = $("#selMulti");
-  document.documentElement.toggleAttribute("data-sel", els.length > 0);
+  const so = $("#selScreen");
+  const sc = state.selScreen != null && !state.ambient ? screensNow()[state.selScreen] : null;
+  so.hidden = !sc;
+  if (sc) { Object.assign(so.style, pct(sc)); so.querySelector(".tag").textContent = sc.name; }
+  document.documentElement.toggleAttribute("data-sel", els.length > 0 || !!sc);
   if (!els.length || state.ambient) {
     s.hidden = true; ghosts.replaceChildren();
-    $("#selInfo").textContent = "Click to select, Shift-click or drag a box for several. Drag to move, corners to resize (Shift keeps proportions).";
+    $("#selInfo").textContent = sc ? `${sc.name}  ${Math.round(sc.w)} × ${Math.round(sc.h)}` : "";
     return;
   }
   s.hidden = false;
@@ -565,6 +568,9 @@ function positionSel() {
   $("#selTag").textContent = multi ? `${els.length} elements` : MODULES[els[0].type].label;
   $("#selInfo").textContent = `X ${Math.round(r.x)}  Y ${Math.round(r.y)}  W ${Math.round(r.w)}  H ${Math.round(r.h)}`;
 }
+
+// Clicking the empty workspace round the artboard deselects
+$(".mon-body").addEventListener("pointerdown", (ev) => { if (ev.target === ev.currentTarget || ev.target.classList.contains("ws-foot")) select(null); });
 
 // ---- smart snapping
 const MARGIN_X = 96, MARGIN_Y = 64;
@@ -585,13 +591,12 @@ function bestSnap(edges, targets, tol) {
   }
   return best;
 }
-const tolerance = () => 7 * W / overlay.getBoundingClientRect().width / lay().s;
+const tolerance = () => 7 * W / overlay.getBoundingClientRect().width;
 function showGuides(gx, gy) {
   const box = $("#guides");
   const kids = [];
-  const L = lay();
-  for (const x of gx) { const d = el("div", { class: "guide v" }); d.style.left = ((x * L.s + L.ox) / W * 100) + "%"; kids.push(d); }
-  for (const y of gy) { const d = el("div", { class: "guide h" }); d.style.top = ((y * L.s + L.oy) / H * 100) + "%"; kids.push(d); }
+  for (const x of gx) { const d = el("div", { class: "guide v" }); d.style.left = (x / W * 100) + "%"; kids.push(d); }
+  for (const y of gy) { const d = el("div", { class: "guide h" }); d.style.top = (y / H * 100) + "%"; kids.push(d); }
   box.replaceChildren(...kids);
 }
 
@@ -599,11 +604,11 @@ function showGuides(gx, gy) {
 const overlay = $("#overlay");
 let drag = null;
 const toCanvas = (ev) => {
-  const r = overlay.getBoundingClientRect(), L = lay();
-  return [((ev.clientX - r.left) / r.width * W - L.ox) / L.s, ((ev.clientY - r.top) / r.height * H - L.oy) / L.s];
+  const r = overlay.getBoundingClientRect();
+  return [(ev.clientX - r.left) / r.width * W, (ev.clientY - r.top) / r.height * H];
 };
 const grid = (v) => (state.snap ? Math.round(v / 10) * 10 : Math.round(v));
-const hitTest = (x, y) => { for (let i = state.elements.length - 1; i >= 0; i--) { const q = state.elements[i]; if (!shownIn(q, activeDialect())) continue; if (x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h) return q; } return null; };
+const hitTest = (x, y) => { for (let i = state.elements.length - 1; i >= 0; i--) { const q = state.elements[i]; if (q.off || q.__preview) continue; if (x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h) return q; } return null; };
 
 overlay.addEventListener("pointerdown", (ev) => {
   const [x, y] = toCanvas(ev);
@@ -612,8 +617,9 @@ overlay.addEventListener("pointerdown", (ev) => {
   if (!handle) {
     const hit = hitTest(x, y);
     if (!hit) {
-      // empty canvas: start a marquee
-      if (!add) select(null);
+      // empty glass selects its screen; the backdrop or housing deselects.
+      // Either way a drag draws a selection box.
+      if (!add) { const sc = screenAt(x, y); if (sc) selectScreen(sc.i); else select(null); }
       drag = { marquee: true, x0: x, y0: y, base: add ? [...state.sel] : [] };
       try { overlay.setPointerCapture(ev.pointerId); } catch {}
       return;
@@ -635,7 +641,7 @@ overlay.addEventListener("pointermove", (ev) => {
   if (drag.marquee) {
     const r = { x: Math.min(x, drag.x0), y: Math.min(y, drag.y0), w: Math.abs(dx), h: Math.abs(dy) };
     const m = $("#marquee"); m.hidden = false; Object.assign(m.style, pct(r));
-    const hits = state.elements.filter((e) => shownIn(e, activeDialect()) && e.x < r.x + r.w && e.x + e.w > r.x && e.y < r.y + r.h && e.y + e.h > r.y).map((e) => e.id);
+    const hits = state.elements.filter((e) => !e.off && e.x < r.x + r.w && e.x + e.w > r.x && e.y < r.y + r.h && e.y + e.h > r.y).map((e) => e.id);
     state.sel = [...new Set([...drag.base, ...hits])];
     positionSel();
     return;
@@ -761,7 +767,6 @@ function syncGeom() {
 
 function fieldControl(spec, get, set, preview) {
   const k = spec.kind || "text";
-  if (k === "select" && spec.key === "tone") return glassSwatches(spec.options.map((o) => o[0]), get, set, preview);
   if (k === "select") return choiceButtons(spec, get, set, preview);
   if (k === "textarea") {
     return el("textarea", { class: "area", spellcheck: "false", "aria-label": spec.label, oninput: (ev) => set(ev.target.value) }, get());
@@ -782,91 +787,230 @@ function fieldControl(spec, get, set, preview) {
   return el("div", { class: "field" }, el("input", { value: get() ?? "", spellcheck: "false", "aria-label": spec.label, oninput: (ev) => set(ev.target.value) }));
 }
 
+// ---- what each dialect lets you change. Mission: glass per screen, the
+// console, a crisp surface (glow, haze, vignette). Cathode: the phosphor and
+// the tube's effects. Nothing else is shown, so every control does something.
+const SURFACE_CONTROLS = {
+  mission: [
+    ["bloomStrength", "Glow", "Glow around bright lines and type", 0, 2],
+    ["halationStrength", "Glass haze", "Soft light spreading across the glass", 0, 1.5],
+    ["vignette", "Vignette", "Darker corners, like a camera lens", 0, 1],
+  ],
+  cathode: [
+    ["bloomStrength", "Bloom", "Glow around bright lines and type", 0, 2],
+    ["halationStrength", "Halation", "Wide haze around bright areas", 0, 1.5],
+    ["persistence", "Persistence", "Trails behind moving light", 0, 0.97],
+    ["scanStrength", "Scanlines", "Dark lines between the raster rows", 0, 0.8],
+    ["maskStrength", "RGB mask", "The tube's color dot pattern", 0, 0.8],
+    ["curvature", "Curvature", "How much the tube bulges", 0, 0.15],
+    ["aberration", "Color fringe", "Red and blue split at the edges", 0, 4],
+    ["vignette", "Vignette", "Darker corners", 0, 1],
+    ["grain", "Grain", "Camera noise", 0, 0.2],
+    ["flicker", "Flicker", "Brightness wobble", 0, 0.15],
+  ],
+};
+const lblTip = (text, tip) => el("span", { class: "lbl", "data-tip": tip }, text);
+const sect = (legend, aside, ...kids) => el("div", { class: "sect" },
+  el("div", { class: "sect-head" }, el("span", { class: "legend" }, legend), aside ? (typeof aside === "string" ? el("span", { class: "aside" }, aside) : aside) : null), ...kids);
+const unitName = (d = state.dialect) => DEVICES[d].unit;
+
+// Content: the template's own fields (and image drops). Simple shows it in
+// the deck; Advanced shows the same thing in the inspector.
+function contentNodes() {
+  const T = tpl();
+  const imgFields = T.fields.filter((f) => f.kind === "image");
+  const txtFields = T.fields.filter((f) => f.kind !== "image");
+  const kids = [];
+  if (imgFields.length) kids.push(el("div", { class: "drops" }, imgFields.map(dropZone)));
+  kids.push(el("div", { class: "fields" }, txtFields.map(fieldInput)));
+  return kids;
+}
+function fieldInput(f) {
+  const input = el(f.long ? "textarea" : "input", { value: state.fields[f.key] ?? "", "aria-label": f.label, spellcheck: "false", rows: f.long ? 3 : null,
+    oninput: (e) => { checkpointSoft(); state.fields[f.key] = e.target.value; dirty = true; thumbsSoon(); save();
+      if (f.data) dataFieldChanged();
+      if (f.key === "minutes") state.epoch = Date.now(); } });
+  if (f.long) input.value = state.fields[f.key] ?? "";
+  return el("div", { class: "fld" + ((f.value || "").length > 22 ? " wide" : "") + (f.long ? " long" : "") },
+    el("label", {}, f.label),
+    el("div", { class: "input" }, input, f.data ? el("span", { class: "st", "data-status": f.key }) : null));
+}
+// the template fields an element's text pulls in ({name}, {subject} ...)
+function boundFields(e) {
+  const keys = new Set();
+  for (const v of Object.values(e.props)) if (typeof v === "string") for (const m of v.matchAll(/\{(\w+)\}/g)) keys.add(m[1]);
+  return tpl().fields.filter((f) => keys.has(f.key) && f.kind !== "image");
+}
+
+// ---- device controls: layouts of the active dialect only
+function layoutPic(d, id, con) {
+  const L = DEVICES[d].layouts[id];
+  const rects = con && L.con ? L.con : L.rects;
+  return el("span", { class: "lay-pic" + (d === "cathode" ? " tube" : "") + (con ? " con" : "") },
+    rects.map(([x, y, w, h]) => el("i", { style: `left:${x / W * 100}%;top:${y / H * 100}%;width:${w / W * 100}%;height:${h / H * 100}%` })));
+}
+function previewChange(change) {
+  const p = { elements: JSON.parse(JSON.stringify(state.elements.filter((e) => !e.__preview))), devices: JSON.parse(JSON.stringify(state.devices)) };
+  relayout(p, state.dialect, change);
+  state.preview = p; post.resetTrail(); repaint();
+}
+function endPreview() { if (state.preview) { state.preview = null; post.resetTrail(); repaint(); } }
+function applyDevice(change, msg) {
+  checkpoint();
+  const moved = relayout(state, state.dialect, change);
+  state.preview = null; state.selScreen = null;
+  post.resetTrail(); positionSel(); changed(); buildInspector(); buildDeviceRow();
+  toast(moved ? `${msg}. ${moved} element${moved > 1 ? "s" : ""} moved into ${unitName()} ${screensNow().length}. Ctrl+Z undoes it.` : msg + ".");
+}
+function deviceControls() {
+  const d = state.dialect, dev = state.devices[d], DV = DEVICES[d];
+  const tiles = el("div", { class: "layouts" }, DV.order.map((id) => {
+    const b = el("button", { class: "lay", "aria-pressed": String(dev.layout === id), "data-tip": `${DV.layouts[id].name}: hover to preview, click to use` },
+      layoutPic(d, id, dev.console), el("span", {}, DV.layouts[id].name));
+    b.addEventListener("pointerenter", () => { if (dev.layout !== id) previewChange({ layout: id }); });
+    b.addEventListener("pointerleave", endPreview);
+    b.addEventListener("click", () => { if (dev.layout !== id) applyDevice({ layout: id }, DV.layouts[id].name); });
+    return b;
+  }));
+  const kids = [el("div", { class: "row top" }, lblTip("Layout", `How the ${DV.units.toLowerCase()} are arranged on this device`), tiles)];
+  if (d === "mission") {
+    const con = el("div", { class: "seg fill", role: "group", "aria-label": "Console" }, [[false, "Housing"], [true, "Console"]].map(([v, l]) => {
+      const b = el("button", { "aria-pressed": String(!!dev.console === v), "data-tip": v ? "Set the screens into the console, with key strips and ring keys" : "Plain metal housing round the screens" }, l);
+      b.addEventListener("pointerenter", () => { if (!!dev.console !== v) previewChange({ console: v }); });
+      b.addEventListener("pointerleave", endPreview);
+      b.addEventListener("click", () => { if (!!dev.console !== v) applyDevice({ console: v }, v ? "Console on" : "Console off"); });
+      return b;
+    }));
+    kids.push(el("div", { class: "row" }, lblTip("Mount", "What the screens are set into"), con));
+  } else {
+    const wrap = el("div", { class: "chips" });
+    for (const id of PHOSPHOR_ORDER) {
+      const ph = PHOSPHORS[id], col = { ...DIALECTS.cathode.palette, ...ph.pal }.signal;
+      const b = el("button", { class: "chip", "aria-label": ph.name, "data-tip": `${ph.name} phosphor`, "aria-pressed": String((dev.phosphor || "green") === id) }, el("i", { style: `background:${col}` }));
+      let saved = dev.phosphor;
+      previewable(b, () => { saved = dev.phosphor; dev.phosphor = id; }, () => { dev.phosphor = saved; },
+        () => { checkpoint(); dev.phosphor = id; saved = id; wrap.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === b))); changed(); renderThumbs(); });
+      wrap.append(b);
+    }
+    kids.push(el("div", { class: "row" }, lblTip("Phosphor", "The color the tube glows"), wrap));
+  }
+  return kids;
+}
+function buildDeviceRow() {
+  const box = $("#deviceRow"); if (!box) return;
+  box.replaceChildren(...deviceControls());
+}
+
+function surfaceSection() {
+  const d = state.dialect;
+  const base = { ...SURFACE_DEFAULTS, ...DIALECTS[d].surface };
+  return sect("Surface", el("button", { class: "btn sm", "data-tip": "Back to the dialect's own surface", onclick: () => { delete state.surface[d]; repaint(); save(); buildInspector(); } }, "Reset"),
+    SURFACE_CONTROLS[d].map(([k, lbl, tip, mn, mx]) => el("div", { class: "row" }, lblTip(lbl, tip),
+      slider({ label: lbl, min: mn, max: mx, step: (mx - mn) / 200, def: base[k],
+        get: () => surfaceFor(d)[k], set: (v) => { (state.surface[d] ||= {})[k] = v; repaint(); save(); } }))));
+}
+const SHORTCUTS = "Click to select · Shift-click to add · Double-click text to type · Right-click for actions · Esc deselects · Arrows nudge (Shift ×10) · Alt shows distances · Ctrl+' grid · Ctrl+Z / Shift+Ctrl+Z undo, redo · Ctrl+D duplicate · Del removes · ] [ forward, backward · Sliders: double-click resets, Shift-drag for fine control";
+
 function buildInspector() {
   const box = $("#inspector");
   const els = selEls();
   const e = selEl();
   geomRefs = null;
+  const d = state.dialect, D = DIALECTS[d];
   if (els.length > 1) {
     $("#inspTitle").textContent = `${els.length} elements`;
     $("#inspId").textContent = "";
-    const D = DIALECTS[state.dialect];
-    box.replaceChildren(
+    box.replaceChildren(...[
       alignBar(true),
-      el("div", { class: "sect" },
-        el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Look"), el("span", { class: "aside" }, D.name + " palette")),
-        el("div", { class: "row" }, el("span", { class: "lbl" }, "Color"), colorChips(els))),
-      el("div", { class: "sect" },
-        el("p", {}, "Drag to move them together, drag a corner to resize them together. Shift-click to add or remove one."),
+      D.swatches.length > 1 && els.some(usesColor) ? sect("Color", D.name + " palette", el("div", { class: "row" }, lblTip("Color", "The ink these elements draw in"), colorChips(els.filter(usesColor)))) : null,
+      sect("Actions", null,
         el("div", { class: "actions" },
-          el("button", { class: "btn", onclick: duplicateSelected }, icon("i-dup"), "Duplicate"),
-          el("button", { class: "btn danger", onclick: removeSelected }, icon("i-trash"), "Delete"))),
-    );
+          el("button", { class: "btn", onclick: duplicateSelected, "data-tip": "Duplicate", "data-kbd": "Ctrl+D" }, icon("i-dup"), "Duplicate"),
+          el("button", { class: "btn danger", onclick: removeSelected, "data-tip": "Delete", "data-kbd": "Del" }, icon("i-trash"), "Delete"))),
+    ].filter(Boolean));
     return;
   }
+  if (!e && state.selScreen != null) { buildScreenInspector(box, state.selScreen); return; }
   if (!e) {
-    $("#inspTitle").textContent = "Screen";
+    $("#inspTitle").textContent = DEVICES[d].name;
     $("#inspId").textContent = tpl().name;
-    const d = state.dialect;
-    const sf = surfaceFor(d);
-    const sliders = [["bloomStrength", "Bloom", 0, 2], ["halationStrength", "Halation", 0, 1.5], ["persistence", "Persistence", 0, 0.97], ["scanStrength", "Scanlines", 0, 0.8], ["maskStrength", "RGB mask", 0, 0.8], ["curvature", "Curvature", 0, 0.15], ["aberration", "Aberration", 0, 4], ["vignette", "Vignette", 0, 1], ["grain", "Grain", 0, 0.2], ["flicker", "Flicker", 0, 0.15]];
-    box.replaceChildren(
-      el("div", { class: "sect" },
-        el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Dialect")),
-        el("div", { class: "seg", style: "display:flex" }, DIALECT_ORDER.map((id) => el("button", { style: "flex:1", "aria-pressed": String(id === d), onclick: () => setDialect(id) }, DIALECTS[id].name))),
-        el("p", { style: "margin-top:10px" }, DIALECTS[d].blurb)),
-      el("div", { class: "sect" },
-        el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Surface"), el("button", { class: "btn", onclick: () => { delete state.surface[d]; dirty = true; save(); buildInspector(); } }, "Reset")),
-        sliders.map(([k, lbl, mn, mx]) => el("div", { class: "row" }, el("span", { class: "lbl" }, lbl),
-          slider({ label: lbl, min: mn, max: mx, step: (mx - mn) / 200, def: { ...SURFACE_DEFAULTS, ...DIALECTS[d].surface }[k],
-            get: () => surfaceFor(d)[k], set: (v) => { (state.surface[d] ||= {})[k] = v; repaint(); save(); } })))),
-      rootScreenSection(),
-      el("div", { class: "sect" },
-        el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Template")),
-        el("p", {}, `${state.elements.length} elements. Text in {braces} pulls from the content fields in the Simple view.`),
-        el("button", { class: "btn", onclick: () => { checkpoint(); loadTemplate(state.templateId, { keep: false }); toast("Template restored. Ctrl+Z undoes it."); } }, icon("i-reset"), "Restore template layout")),
-      el("div", { class: "sect" },
-        el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Shortcuts")),
-        el("p", { class: "keys" }, "Ctrl+Z undo · Shift+Ctrl+Z redo · Arrows nudge (Shift 10) · Shift-drag resize keeps proportions · Ctrl+A all · Ctrl+D duplicate · Delete removes")),
-    );
+    const adv = state.view === "advanced";
+    box.replaceChildren(...[
+      adv ? sect("Content", tpl().source ? "Live" : null, ...contentNodes()) : null,
+      adv ? sect("Dialect", null,
+        el("div", { class: "seg fill" }, DIALECT_ORDER.map((id) => {
+          const b = el("button", { "aria-pressed": String(id === d), "data-tip": DIALECTS[id].blurb }, DIALECTS[id].name);
+          b.addEventListener("pointerenter", () => { if (id !== state.dialect) { state.previewDialect = id; repaint(); updateMonitorLabels(); } });
+          b.addEventListener("pointerleave", () => { if (state.previewDialect) { state.previewDialect = null; repaint(); updateMonitorLabels(); } });
+          b.addEventListener("click", () => setDialect(id));
+          return b;
+        }))) : null,
+      adv ? sect("Device", DEVICES[d].name, ...deviceControls())
+        : sect("Edit", null, el("p", {}, `Click anything on the artboard to edit it: an element, or the empty glass of a ${unitName().toLowerCase()}. Double-click text to type. The device layout is in step 3 below.`)),
+      surfaceSection(),
+      sect("Shortcuts", null, el("p", { class: "keys" }, SHORTCUTS)),
+    ].filter(Boolean));
+    updateFieldStatus();
     return;
   }
   const m = MODULES[e.type];
-  if (isScreen(e)) { buildScreenInspector(box, e); return; }
+  const own = ownerOf(screensNow(), e) || screensNow()[0];
   $("#inspTitle").textContent = m.label;
-  $("#inspId").textContent = e.id.toUpperCase().slice(0, 6);
-  const D = DIALECTS[state.dialect];
+  $("#inspId").textContent = `in ${own.name}`;
   const geom = {};
   const gField = (k) => {
-    const inp = el("input", { class: "num", type: "number", value: Math.round(e[k]), step: 10, "aria-label": k.toUpperCase(),
-      oninput: (ev) => { const v = parseFloat(ev.target.value); if (!isNaN(v)) { checkpointSoft(); e[k] = k === "w" || k === "h" ? Math.max(20, v) : v; dirty = true; positionSel(); save(); } },
+    const off = k === "x" ? own.x : k === "y" ? own.y : 0;
+    const inp = el("input", { class: "num", type: "number", value: Math.round(e[k] - off), step: 1, "aria-label": k.toUpperCase(),
+      oninput: (ev) => { const v = parseFloat(ev.target.value); if (!isNaN(v)) { checkpointSoft(); e[k] = k === "w" || k === "h" ? Math.max(8, v) : v + off; dirty = true; positionSel(); save(); } },
       onchange: () => changed() });
-    geom[k] = inp;
+    geom[k] = inp; inp.dataset.off = off;
     return el("div", { class: "field" }, el("span", { class: "unit" }, k.toUpperCase()), inp);
   };
-  box.replaceChildren(
-    el("div", { class: "sect" },
-      el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Content")),
-      m.fields.map((f) => el("div", { class: "row" + (f.kind === "textarea" ? " top" : "") }, el("span", { class: "lbl" }, f.label),
+  const bound = boundFields(e);
+  const slot = e.props.slot;
+  const slotField = slot && (tpl().fields.find((f) => f.slot === slot) || { key: slot, label: "Image", slot });
+  box.replaceChildren(...[
+    slotField || bound.length ? sect("Content", null,
+      slotField ? el("div", { class: "drops one" }, dropZone(slotField)) : null,
+      bound.length ? el("div", { class: "fields" }, bound.map(fieldInput)) : null) : null,
+    m.fields.length ? sect(m.label, null,
+      m.fields.map((f) => el("div", { class: "row" + (f.kind === "textarea" ? " top" : "") }, lblTip(f.label, f.tip || f.label),
         fieldControl(f, () => e.props[f.key], (v) => { checkpointSoft(); e.props[f.key] = v; dirty = true; if (!state.playing) prerollTo = state.t; save(); thumbsSoon(); },
-          (v) => { e.props[f.key] = v; dirty = true; if (!state.playing) prerollTo = state.t; }))),
-      el("p", { class: "hint", style: "margin:8px 0 0" }, "{name} style text pulls from the content fields.")),
-    el("div", { class: "sect" },
-      el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Look"), el("span", { class: "aside" }, D.name + " palette")),
-      el("div", { class: "row" }, el("span", { class: "lbl" }, "Color"), colorChips([e]))),
-    el("div", { class: "sect" },
-      el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Position")),
+          (v) => { e.props[f.key] = v; dirty = true; if (!state.playing) prerollTo = state.t; })))) : null,
+    D.swatches.length > 1 && usesColor(e) ? sect("Color", D.name + " palette", el("div", { class: "row" }, lblTip("Ink", "The color this element draws in"), colorChips([e]))) : null,
+    sect("Position", `in ${own.name}`,
       el("div", { class: "quad" }, gField("x"), gField("y"), gField("w"), gField("h")),
-      el("div", { class: "row", style: "margin-top:8px" }, el("span", { class: "lbl" }, "Builds at"),
+      el("div", { class: "row", style: "margin-top:8px" }, lblTip("Builds at", "When it appears, in seconds"),
         el("div", { class: "field" }, el("input", { class: "num", type: "number", value: e.at, step: 0.1, min: 0, "aria-label": "Build time in seconds",
           oninput: (ev) => { const v = parseFloat(ev.target.value); if (!isNaN(v)) { checkpointSoft(); e.at = Math.max(0, v); changed(); } } }), el("span", { class: "unit" }, "s")))),
     alignBar(false),
-    el("div", { class: "sect" },
+    sect("Actions", null,
       el("div", { class: "actions" },
-        el("button", { class: "btn", onclick: duplicateSelected }, icon("i-dup"), "Duplicate"),
-        el("button", { class: "btn danger", onclick: removeSelected }, icon("i-trash"), "Delete element"))),
-  );
+        el("button", { class: "btn", onclick: duplicateSelected, "data-tip": "Duplicate", "data-kbd": "Ctrl+D" }, icon("i-dup"), "Duplicate"),
+        el("button", { class: "btn", onclick: resetSelected, "data-tip": "Back to the template's original" }, icon("i-reset"), "Reset"),
+        el("button", { class: "btn danger", onclick: removeSelected, "data-tip": "Delete", "data-kbd": "Del" }, icon("i-trash"), "Delete"))),
+  ].filter(Boolean));
   geomRefs = geom;
+  updateFieldStatus();
+}
+
+// ---- a screen's (Mission) or pane's (Cathode) inspector
+function buildScreenInspector(box, i) {
+  const d = state.dialect, s = screensNow()[i], own = state.devices[d].screens[i] ||= {};
+  const inside = state.elements.filter((q) => !q.off && !q.__preview && (ownerOf(screensNow(), q) || {}).i === i);
+  $("#inspTitle").textContent = s.name;
+  $("#inspId").textContent = d === "mission" ? GLASS_NAMES[s.tone] || "" : "";
+  box.replaceChildren(...[
+    d === "mission" ? sect("Glass", null,
+      glassSwatches(GLASS, () => own.tone || s.tone, (v) => { checkpoint(); own.tone = v; $("#inspId").textContent = GLASS_NAMES[v] || ""; changed(); }, (v) => { own.tone = v; })) : null,
+    d === "mission" ? sect("Surface", null, el("div", { class: "row" }, lblTip("Glow", "Glow on this screen only (1 = as the dialect)"),
+      slider({ label: "Glow", min: 0, max: 2, step: 0.05, def: 1, get: () => own.glow ?? 1, set: (v) => { checkpointSoft(); own.glow = v; repaint(); save(); } }))) : null,
+    sect(s.name, null,
+      el("div", { class: "row" }, lblTip("Title", d === "mission" ? "A small caption in the screen's corner" : "Printed into the pane's top rule"),
+        fieldControl({ key: "title", label: "Title" }, () => own.title || "", (v) => { checkpointSoft(); own.title = v; repaint(); save(); })),
+      el("p", { class: "hint" }, inside.length ? `${inside.length} element${inside.length > 1 ? "s" : ""} in this ${unitName().toLowerCase()}, clipped to it.` : `Empty. Add elements from the gallery; they go into this ${unitName().toLowerCase()}.`)),
+    sect("Device", DEVICES[d].name, el("p", { class: "hint" }, `${unitName()}s belong to the device. Change the layout to add or remove them.`), ...deviceControls()),
+  ].filter(Boolean));
 }
 
 function buildLanes() {
@@ -912,7 +1056,7 @@ addEventListener("keydown", (e) => {
   const has = state.sel.length > 0;
   if (mod && e.key.toLowerCase() === "a") { e.preventDefault(); selectMany(state.elements.map((q) => q.id)); return; }
   if ((e.key === "Delete" || e.key === "Backspace") && has) { e.preventDefault(); removeSelected(); }
-  if (e.key === "Escape") select(null);
+  if (e.key === "Escape") { select(null); closeMenu(); }
   if (has && e.key.startsWith("Arrow")) {
     e.preventDefault();
     const st = e.shiftKey ? 10 : 1;
@@ -930,7 +1074,10 @@ addEventListener("keydown", (e) => {
 // the gallery and the timing lanes. Visual choices preview on hover and
 // commit on click.
 
-const isScreen = (e) => e && e.type === "pane" && e.props.tone !== "outline" && e.props.tone !== "bezel";
+// Elements whose drawing ignores the ink color (they use the dialect's
+// fixed colors); the Color control is hidden for them.
+const NO_COLOR = new Set();
+const usesColor = (e) => !NO_COLOR.has(e.type);
 const GLASS = ["glass", "deep", "blue", "lilac", "rose", "periwinkle", "vermilion", "jade", "magenta", "cyan", "violet", "field"];
 const GLASS_NAMES = { glass: "Teal glass", deep: "Dark glass", blue: "Blue glass", lilac: "Lilac glass", rose: "Rose glass", periwinkle: "Periwinkle glass", vermilion: "Vermilion glass", jade: "Jade glass", magenta: "Magenta glass", cyan: "Cyan glass", violet: "Violet glass", field: "Lit field", outline: "Outline only" };
 const glassColor = (tone) => {
@@ -1025,54 +1172,6 @@ function slider({ label, min, max, step, def, get, set, fmt = (v) => v.toFixed(2
   return el("div", { class: "slider" }, track, out);
 }
 
-// ---- a screen's inspector: glass, surface amounts, frame
-const FX = [["glow", "Glow"], ["tube", "Scanlines and tube"], ["noise", "Grain and flicker"]];
-function fxSliders(get, set) {
-  return FX.map(([k, l]) => el("div", { class: "row" }, el("span", { class: "lbl" }, l),
-    slider({ label: l, min: 0, max: 2, step: 0.05, def: 1, get: () => get(k), set: (v) => { checkpointSoft(); set(k, v); repaint(); save(); } })));
-}
-function frameRow() {
-  return el("div", { class: "row" }, el("span", { class: "lbl" }, "Frame"),
-    choiceButtons({ label: "Frame", options: [["none", "None"], ["console", "Console"]] }, () => state.frame,
-      (v) => { if (v !== state.frame) { checkpoint(); state.frame = v; syncFrame(); positionSel(); post.resetTrail(); save(); thumbsSoon(); buildInspector(); } repaint(); },
-      (v) => { state.previewFrame = v === state.frame ? null : v; positionSel(); }));
-}
-function buildScreenInspector(box, e) {
-  $("#inspTitle").textContent = "Screen";
-  $("#inspId").textContent = GLASS_NAMES[e.props.tone] || "";
-  const kids = e.props;
-  box.replaceChildren(
-    el("div", { class: "sect" },
-      el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Glass")),
-      glassSwatches([...GLASS, "outline"], () => e.props.tone,
-        (v) => { checkpoint(); e.props.tone = v; $("#inspId").textContent = GLASS_NAMES[v] || ""; changed(); },
-        (v) => { e.props.tone = v; })),
-    el("div", { class: "sect" },
-      el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Surface on this screen"), el("span", { class: "aside" }, "1 = as the dialect")),
-      fxSliders((k) => kids[k] ?? 1, (k, v) => { kids[k] = v; })),
-    el("div", { class: "sect" },
-      el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Screen")),
-      el("div", { class: "row" }, el("span", { class: "lbl" }, "Title"), fieldControl({ key: "title", label: "Title" }, () => e.props.title, (v) => { checkpointSoft(); e.props.title = v; repaint(); save(); })),
-      frameRow()),
-    el("div", { class: "sect" },
-      el("p", {}, "Everything inside this screen is clipped to its glass. Right-click for more."),
-      el("div", { class: "actions" },
-        el("button", { class: "btn", onclick: duplicateSelected, title: "Duplicate (Ctrl+D)" }, icon("i-dup"), "Duplicate"),
-        el("button", { class: "btn", onclick: resetSelected, title: "Reset to the template's original" }, icon("i-reset"), "Reset"),
-        el("button", { class: "btn danger", onclick: removeSelected, title: "Delete (Del)" }, icon("i-trash"), "Delete"))),
-  );
-  geomRefs = null;
-}
-// The root screen (nothing selected): its glass in the console, its amounts
-function rootScreenSection() {
-  return el("div", { class: "sect" },
-    el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Main screen"), el("span", { class: "aside" }, "Everything outside a glass pane")),
-    frameRow(),
-    state.frame === "console" ? el("div", { class: "row" }, el("span", { class: "lbl" }, "Glass"),
-      glassSwatches(GLASS, () => state.rootTone, (v) => { checkpoint(); state.rootTone = v; repaint(); save(); }, (v) => { state.rootTone = v; })) : null,
-    fxSliders((k) => state.rootFx[k] ?? 1, (k, v) => { state.rootFx = { ...state.rootFx, [k]: v }; }));
-}
-
 // ---- order, reset
 function reorder(dir) {
   const els = selEls(); if (!els.length) return;
@@ -1109,7 +1208,6 @@ function textKeyOf(e) {
 }
 function editInline(e) {
   if (!e) return;
-  if (isScreen(e)) { buildInspector(); return; }
   const key = textKeyOf(e);
   if (!key) { const f = $("#inspector input, #inspector textarea"); if (f) f.focus(); return; }
   const get = () => (key.fields ? key.fields.map((f) => state.fields[f]).join("\n") : e.props[key.prop]);
@@ -1189,16 +1287,19 @@ overlay.addEventListener("contextmenu", (ev) => {
   if (!hit) select(null);
   const els = selEls(), e = selEl();
   if (!els.length) {
+    const si = state.selScreen;
+    const sc = si != null ? screensNow()[si] : null;
     openMenu(ev, [
-      el("div", { class: "mh" }, "Main screen"),
-      menuItem("Screen settings", null, () => { setView("advanced"); }),
-      menuItem(state.frame === "console" ? "Frame: none" : "Frame: console", null, () => { checkpoint(); state.frame = state.frame === "console" ? "none" : "console"; syncFrame(); positionSel(); post.resetTrail(); repaint(); save(); buildInspector(); }),
-      menuItem("Add an element", null, () => { setView("advanced"); $("#library").focus(); }),
-      menuItem("Select all", "Ctrl+A", () => selectMany(state.elements.map((q) => q.id))),
+      el("div", { class: "mh" }, sc ? sc.name : DEVICES[state.dialect].name),
+      sc && state.dialect === "mission" ? el("div", { class: "mlbl" }, "Glass") : null,
+      sc && state.dialect === "mission" ? el("div", { class: "mrow" }, glassSwatches(GLASS, () => sc.tone, (v) => { checkpoint(); state.devices.mission.screens[si].tone = v; changed(); buildInspector(); closeMenu(); }, (v) => { state.devices.mission.screens[si].tone = v; })) : null,
+      menuItem(sc ? `Add an element to ${sc.name}` : "Add an element", null, () => { if (state.view !== "advanced") setView("advanced"); libTab("gallery"); }),
+      state.dialect === "mission" ? menuItem(state.devices.mission.console ? "Console off" : "Console on", null, () => applyDevice({ console: !state.devices.mission.console }, state.devices.mission.console ? "Console off" : "Console on")) : null,
+      menuItem("Select all", "Ctrl+A", () => selectMany(state.elements.filter((q) => !q.off).map((q) => q.id))),
     ]);
     return;
   }
-  const scr = els.length === 1 && isScreen(e);
+  const scr = false;
   const D = DIALECTS[state.dialect];
   const swatchRow = scr
     ? el("div", { class: "mrow" }, glassSwatches(GLASS, () => e.props.tone, (v) => { checkpoint(); e.props.tone = v; changed(); buildInspector(); closeMenu(); }, (v) => { e.props.tone = v; }))
@@ -1247,12 +1348,15 @@ function drawGalleryThumbs(force) {
 }
 function buildLibrary() {
   const groups = {};
-  for (const type of LIBRARY_ORDER) { const m = MODULES[type]; if (m) (groups[m.group] ||= []).push(m); }
+  const hide = (DIALECTS[state.dialect].layout || {}).hide || [];
+  for (const type of LIBRARY_ORDER) { const m = MODULES[type]; if (m && !hide.includes(type)) (groups[m.group] ||= []).push(m); }
+  // New layout: the active device's own layouts, empty
+  const dv = DEVICES[state.dialect], mis = state.dialect === "mission";
   const blank = el("div", { class: "group newlayout" },
     el("div", { class: "group-head legend" }, "New layout"),
-    el("p", { class: "hint" }, "Start blank: pick screens, then add elements below."),
-    el("div", { class: "layouts" }, [1, 2, 3].flatMap((n) => [false, true].map((con) => el("button", { class: "lay", title: `${n} screen${n > 1 ? "s" : ""}${con ? " in a console" : ""}. Replaces the current layout (Ctrl+Z undoes it)`, onclick: () => newLayout(n, con) },
-      el("span", { class: "lay-pic" + (con ? " con" : "") }, Array.from({ length: n }, () => el("i"))), el("span", {}, `${n}${con ? " + console" : ""}`))))));
+    el("p", { class: "hint" }, `Start blank on the ${dv.name}. Replaces the current screen (Ctrl+Z undoes it).`),
+    el("div", { class: "layouts" }, dv.order.flatMap((id) => (mis ? [false, true] : [false]).map((con) => el("button", { class: "lay", "data-tip": `${dv.layouts[id].name}${con ? " in the console" : ""}, empty`, onclick: () => newLayout(id, con) },
+      layoutPic(state.dialect, id, con), el("span", {}, dv.layouts[id].name + (con ? " +C" : "")))))));
   $("#library").replaceChildren(blank, ...Object.entries(groups).map(([g, mods]) => el("div", { class: "group" },
     el("div", { class: "group-head legend" }, g),
     el("div", { class: "tiles" }, mods.map((m) => {
@@ -1272,27 +1376,36 @@ function buildLibrary() {
   drawGalleryThumbs();
 }
 
-// ---- blank layouts: 1, 2 or 3 screens, with or without the console
-const LAYOUTS = {
-  console: { box: [0, 190, 1920, 660], 1: [[20, 210, 1880, 620]], 2: [[20, 210, 920, 620], [980, 210, 920, 620]], 3: [[20, 210, 600, 620], [660, 210, 600, 620], [1300, 210, 600, 620]] },
-  none: { 1: [[100, 100, 1720, 880]], 2: [[100, 160, 840, 760], [980, 160, 840, 760]], 3: [[100, 200, 540, 680], [690, 200, 540, 680], [1280, 200, 540, 680]] },
-};
-function newLayout(n, con) {
+// ---- left panel tabs (Advanced): templates, gallery, layers
+function libTab(tab) {
+  state.libTab = tab;
+  document.querySelectorAll("#libTabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+  $("#library").hidden = tab !== "gallery"; $("#libTemplates").hidden = tab !== "templates"; $("#layers").hidden = tab !== "layers";
+  if (tab === "templates") renderThumbs();
+  if (tab === "layers") buildLayers();
+  store.set("hud-studio-libtab", tab);
+}
+document.querySelectorAll("#libTabs button").forEach((b) => b.addEventListener("click", () => libTab(b.dataset.tab)));
+function buildLayers() {} // filled in with the layers list
+
+// ---- blank layouts: the active device's layouts, empty
+function newLayout(layout, con) {
   checkpoint();
-  const L = LAYOUTS[con ? "console" : "none"];
-  const tones = ["glass", "deep", "blue"];
+  const d = state.dialect;
+  if (!DEVICES[d].layouts[layout]) layout = DEVICES[d].order[0];
   state.templateId = "blank";
   state.fields = { title: "My console" };
-  state.elements = L[n].map(([x, y, w, h], i) => ({ id: nextId("pan"), type: "pane", x, y, w, h, at: 0.1 + i * 0.15, color: "dim", props: { ...clone(MODULES.pane.props), tone: tones[i % 3] } }));
-  state.frame = con ? "console" : "none"; state.frameBox = con ? L.box : null;
-  state.rootFx = {}; state.transparent = false;
-  state.t = 0; state.playing = true; state.sel = []; state.loop = true;
+  state.elements = [];
+  state.devices = blankDevices(d, layout, con);
+  state.transparent = false;
+  state.t = 0; state.playing = true; state.sel = []; state.selScreen = null; state.loop = true;
   startData(); buildAll(); save();
-  toast(`${n} screen${n > 1 ? "s" : ""}${con ? " in a console" : ""}. Add elements from the gallery.`);
+  toast(`${DEVICES[d].layouts[layout].name}${con ? " in the console" : ""}. Add elements from the gallery.`);
 }
 function updateEmpty() {
-  const empty = !state.elements.some((e) => !isScreen(e) && !e.__preview);
+  const empty = !state.elements.some((e) => !e.off && !e.__preview);
   $("#emptyHint").hidden = !empty || !!state.ambient;
+  if (empty) $("#emptyText").textContent = state.view === "advanced" ? `Add elements from the gallery. They go into the selected ${DEVICES[state.dialect].unit.toLowerCase()}.` : "Pick a template below, or switch to Advanced to build from the gallery.";
 }
 
 // ---- first run: three coach marks
@@ -1365,13 +1478,6 @@ document.addEventListener("pointerover", (ev) => {
 });
 document.addEventListener("pointerdown", () => { clearTimeout(tipTimer); tip.hidden = true; }, true);
 
-// ---- frame buttons preview on hover
-document.querySelectorAll("#frameSeg button").forEach((b) => {
-  b.addEventListener("pointerenter", () => { if (b.dataset.f !== state.frame) { state.previewFrame = b.dataset.f; positionSel(); repaint(); } });
-  b.addEventListener("pointerleave", () => { if (state.previewFrame) { state.previewFrame = null; positionSel(); repaint(); } });
-  b.addEventListener("click", () => { state.previewFrame = null; });
-});
-
 // a photo's on-device analysis finished: draw it (also while paused)
 addEventListener("hud-vision", () => { repaint(); thumbsSoon(); });
 addEventListener("hud-data", () => { repaint(); thumbsSoon(); });
@@ -1382,7 +1488,7 @@ setInterval(updateEmpty, 500);
 
 function buildAll() {
   buildTemplates(); buildContent(); buildDialects(); buildBeats(); buildLibrary();
-  updateMonitorLabels(); updatePlay(); positionSel(); buildInspector(); buildLanes(); syncAlpha(); syncFrame(); updateHistory();
+  updateMonitorLabels(); updatePlay(); positionSel(); buildInspector(); buildLanes(); syncAlpha(); buildDeviceRow(); updateHistory();
   dirty = true; renderThumbs();
 }
 
@@ -1390,9 +1496,8 @@ const saved = store.get(KEY);
 setMode(store.get("hud-studio-mode") || "dark");
 const params = new URLSearchParams(location.search);
 if (saved && saved.templateId && !params.has("template")) {
-  Object.assign(state, { rootFx: saved.rootFx || {}, rootTone: saved.rootTone || "deep", frameBox: saved.frameBox || null });
-  Object.assign(state, { frame: saved.frame || templateById(saved.templateId).frame || "none", transparent: !!saved.transparent, templateId: saved.templateId, dialect: saved.dialect || "mission", fields: saved.fields || {}, elements: saved.elements || [], loop: saved.loop ?? true, surface: saved.surface || {} });
-  if (!state.elements.length) state.elements = instantiate(tpl());
+  Object.assign(state, { transparent: !!saved.transparent, templateId: saved.templateId, dialect: saved.dialect || "mission", fields: saved.fields || {}, elements: saved.elements || [], devices: saved.devices || templateDevices(tpl()), loop: saved.loop ?? true, surface: saved.surface || {} });
+  enter(state, state.dialect);
   startData();
   buildAll();
 } else {
@@ -1400,6 +1505,7 @@ if (saved && saved.templateId && !params.has("template")) {
   loadTemplate(params.get("template") || "console");
 }
 setView(params.get("view") || store.get("hud-studio-view") || "simple");
+libTab(store.get("hud-studio-libtab") || "gallery");
 requestAnimationFrame(frame);
 Promise.all(FONT_LOADS.map((f) => document.fonts.load(f))).then(() => { dirty = true; renderThumbs(); });
 

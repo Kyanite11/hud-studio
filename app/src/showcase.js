@@ -12,6 +12,7 @@ import { TEMPLATES } from "./templates.js";
 import { renderScene, W } from "./scene.js";
 import { startLive } from "./live.js";
 import { nextId, rrect } from "./util.js";
+import { fromTemplate } from "./project.js";
 
 const SW = 960, SH = 540;
 const src = document.createElement("canvas");
@@ -22,11 +23,12 @@ post.setFixedSize(SW, SH);
 
 const data = {};
 
-function project(id) {
+function project(id, dialect) {
   const T = TEMPLATES.find((t) => t.id === id);
+  const p = fromTemplate(T, dialect || "mission");
   return {
-    T,
-    elements: T.elements.map((e) => ({ ...JSON.parse(JSON.stringify(e)), id: nextId(e.type.slice(0, 3)) })),
+    T, devices: p.devices,
+    elements: p.elements,
     fields: Object.fromEntries(T.fields.filter((f) => f.kind !== "image").map((f) => [f.key, f.value])),
   };
 }
@@ -40,7 +42,7 @@ const CASES = [
   { key: "dual", id: "quakes", dialect: "mission", draw: drawDual },
 ].map((c) => {
   const canvas = document.querySelector(`[data-case="${c.key}"] canvas.hud`);
-  return { ...c, ...project(c.id), canvas, ctx: canvas.getContext("2d"), visible: false, start: performance.now() };
+  return { ...c, ...project(c.id, c.dialect), canvas, ctx: canvas.getContext("2d"), visible: false, start: performance.now() };
 });
 
 const io = new IntersectionObserver((entries) => {
@@ -245,7 +247,7 @@ function frame(now) {
     const tt = T.live ? t : t % T.duration;
     const r = renderScene(sg, { elements: c.elements }, tt, {
       dialect: c.dialect, fields: c.fields, data, images: {},
-      wall: T.live ? t : null, outro: T.outro, duration: T.duration, title: T.name, scale: SW / W, frame: c.frame || T.frame || "none", frameBox: T.frameBox,
+      wall: T.live ? t : null, outro: T.outro, duration: T.duration, title: T.name, scale: SW / W, device: c.devices[c.dialect],
     });
     // persistence off: the trail buffer is shared between the four scenes
     const surface = { ...SURFACE_DEFAULTS, ...DIALECTS[c.dialect].surface, persistence: 0 };

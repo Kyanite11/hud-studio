@@ -1,0 +1,203 @@
+// Devices. Each dialect is its own piece of hardware, not a skin:
+//   Mission: a physical console. One to three glass CRT screens set into
+//            a metal housing, with or without the console interior (key
+//            strips and ring keys).
+//   Cathode: one monochrome terminal tube divided into panes on a 12 px
+//            character grid. No console, no glass, no housing options.
+// A layout belongs to its device. Content (text, numbers, images, live
+// data) transfers between dialects; layout and hardware do not.
+//
+// Terms (used in the UI and here):
+//   Artboard  the output frame (1920×1080), exactly what is exported
+//   Backdrop  the part of the artboard outside the device; no content there
+//   Device    the dialect's hardware
+//   Screens   (Mission) / Panes (Cathode): where elements live
+
+export const AW = 1920, AH = 1080;
+export const CELL = 12;
+
+const across = (n, x, y, w, h, gap) => {
+  const cw = (w - gap * (n - 1)) / n;
+  return Array.from({ length: n }, (_, i) => [Math.round(x + i * (cw + gap)), y, Math.round(cw), h]);
+};
+
+export const DEVICES = {
+  mission: {
+    name: "Mission console", unit: "Screen", units: "Screens", grid: 8,
+    // rects: screens in the plain housing; con: the same screens set into
+    // the console interior (smaller, leaving room for keys and ring keys)
+    layouts: {
+      "1": { name: "1 screen", rects: [[48, 48, 1824, 984]], con: [[226, 252, 1468, 484]] },
+      "2": { name: "2 screens", rects: [[48, 48, 1128, 984], [1208, 48, 664, 984]], con: across(2, 226, 252, 1468, 484, 30) },
+      "2s": { name: "2 stacked", rects: [[48, 48, 1824, 476], [48, 556, 1824, 476]], con: [[226, 205, 1468, 273], [226, 510, 1468, 273]] },
+      "3": { name: "3 screens", rects: across(3, 48, 48, 1824, 984, 32), con: across(3, 226, 252, 1468, 484, 30) },
+      "12": { name: "1 + 2", rects: [[48, 48, 1128, 984], [1208, 48, 664, 476], [1208, 556, 664, 476]], con: [[226, 205, 922, 578], [1179, 205, 516, 273], [1179, 510, 516, 273]] },
+      overlay: { name: "Overlay", rects: [[0, 0, AW, AH]], clear: true, hidden: true },
+    },
+    order: ["1", "2", "2s", "3", "12"],
+  },
+  cathode: {
+    name: "Cathode terminal", unit: "Pane", units: "Panes", grid: CELL,
+    // The tube: header line above, prompt line below (see scene.js). Panes
+    // are divided by rules inside it, every edge on the 12 px cell.
+    layouts: {
+      full: { name: "Full terminal", rects: [[72, 132, 1776, 840]] },
+      split: { name: "Two panes", rects: [[72, 132, 876, 840], [972, 132, 876, 840]] },
+      sidebar: { name: "Sidebar + main", rects: [[72, 132, 528, 840], [624, 132, 1224, 840]] },
+      header3: { name: "Header + 3 columns", rects: [[72, 132, 1776, 204], [72, 360, 576, 612], [672, 360, 576, 612], [1272, 360, 576, 612]] },
+      overlay: { name: "Overlay", rects: [[0, 0, AW, AH]], clear: true, hidden: true },
+    },
+    order: ["full", "split", "sidebar", "header3"],
+  },
+};
+
+// Phosphors a Cathode tube can be built with (palette overrides + the
+// tint the surface pass uses for black lift and halation).
+export const PHOSPHORS = {
+  green: { name: "P1 green", pal: {}, tint: [0.45, 1.0, 0.75] },
+  mint: { name: "P31 mint", pal: { signal: "#b4ffd9", vector: "#b4ffd9", dim: "#4fae86", faint: "#123d2c", fieldInk: "#f1fff8", bezelEdge: "#4fae86" }, tint: [0.6, 1.0, 0.85] },
+  white: { name: "P4 white", pal: { bg: "#040506", signal: "#e8eef2", vector: "#e8eef2", mark: "#ffffff", alert: "#ffffff", lamp: "#e8eef2", dim: "#8a959c", faint: "#2a3034", fieldInk: "#ffffff", glassHi: "#0d1012", glassLo: "#040506", deepHi: "#0a0c0e", deepLo: "#040506", fieldHi: "#2a3034", fieldLo: "#1a1e21", bezelHi: "#040506", bezelLo: "#040506", bezelEdge: "#8a959c" }, tint: [0.85, 0.92, 1.0] },
+  cyan: { name: "P7 blue-white", pal: { bg: "#010406", signal: "#8fe3ff", vector: "#8fe3ff", mark: "#e6f8ff", alert: "#e6f8ff", lamp: "#8fe3ff", dim: "#3a8fb0", faint: "#0e3344", fieldInk: "#eefaff", glassHi: "#03121a", glassLo: "#010406", deepHi: "#020d13", deepLo: "#010406", fieldHi: "#0c3346", fieldLo: "#072230", bezelHi: "#010406", bezelLo: "#010406", bezelEdge: "#3a8fb0" }, tint: [0.45, 0.85, 1.0] },
+  amber: { name: "P3 amber", pal: { bg: "#060301", signal: "#ffb84a", vector: "#ffb84a", mark: "#ffe2b0", alert: "#ffe2b0", lamp: "#ffb84a", dim: "#a86a1c", faint: "#3d2408", fieldInk: "#fff1d9", glassHi: "#160c03", glassLo: "#060301", deepHi: "#100902", deepLo: "#060301", fieldHi: "#3a2209", fieldLo: "#281705", bezelHi: "#060301", bezelLo: "#060301", bezelEdge: "#a86a1c" }, tint: [1.0, 0.72, 0.35] },
+};
+export const PHOSPHOR_ORDER = ["green", "mint", "white", "cyan", "amber"];
+
+export function layoutDef(dialect, id) {
+  const D = DEVICES[dialect] || DEVICES.mission;
+  return D.layouts[id] || D.layouts[D.order[0]];
+}
+
+// The screens (Mission) or panes (Cathode) of a device, in artboard px.
+// dev: { layout, console, screens: [{ tone, glow, title }] }
+export function deviceScreens(dialect, dev) {
+  const D = DEVICES[dialect] || DEVICES.mission;
+  const L = layoutDef(dialect, dev && dev.layout);
+  const rects = dev && dev.console && L.con ? L.con : L.rects;
+  const own = (dev && dev.screens) || [];
+  return rects.map(([x, y, w, h], i) => ({
+    i, id: "s" + i, x, y, w, h, clear: !!L.clear,
+    name: `${D.unit} ${i + 1}`,
+    tone: (own[i] && own[i].tone) || (i === 0 ? "deep" : ["glass", "blue", "violet"][(i - 1) % 3]),
+    glow: own[i] && own[i].glow != null ? own[i].glow : 1,
+    title: (own[i] && own[i].title) || "",
+  }));
+}
+
+// Where content may sit inside a screen: clear of the rounded corners
+// (Mission) or the ruled border (Cathode), below the title when there is one.
+export function innerOf(dialect, s) {
+  if (s.clear) return { x: s.x, y: s.y, w: s.w, h: s.h };
+  const pad = dialect === "cathode" ? 24 : 40;
+  const top = s.title ? (dialect === "cathode" ? 36 : 30) : 0;
+  return { x: s.x + pad, y: s.y + pad + top, w: s.w - pad * 2, h: s.h - pad * 2 - top };
+}
+
+// Which screen an element belongs to: the smallest one holding its center,
+// else the nearest. Moving an element into another screen moves it there.
+export function ownerOf(screens, e) {
+  const cx = e.x + e.w / 2, cy = e.y + e.h / 2;
+  let best = null;
+  for (const s of screens) if (cx >= s.x && cx <= s.x + s.w && cy >= s.y && cy <= s.y + s.h && (!best || s.w * s.h < best.w * best.h)) best = s;
+  if (best) return best;
+  let bd = Infinity;
+  for (const s of screens) { const d = Math.hypot(cx - (s.x + s.w / 2), cy - (s.y + s.h / 2)); if (d < bd) { bd = d; best = s; } }
+  return best;
+}
+
+// Move a box from one screen to another, keeping its place proportionally.
+export function remapBox(b, from, to, dialect) {
+  const fi = innerOf(dialect, from), ti = innerOf(dialect, to);
+  const sx = ti.w / fi.w, sy = ti.h / fi.h, k = Math.min(sx, sy);
+  let w = b.w * k, h = b.h * k;
+  const cx = ti.x + (b.x + b.w / 2 - fi.x) * sx, cy = ti.y + (b.y + b.h / 2 - fi.y) * sy;
+  let x = cx - w / 2, y = cy - h / 2;
+  // keep it inside the new screen
+  w = Math.min(w, ti.w); h = Math.min(h, ti.h);
+  x = Math.max(ti.x, Math.min(ti.x + ti.w - w, x)); y = Math.max(ti.y, Math.min(ti.y + ti.h - h, y));
+  return quant(dialect, { x, y, w, h }, k);
+}
+function quant(dialect, b, k = 1) {
+  const q = dialect === "cathode" ? (v) => Math.round(v / CELL) * CELL : Math.round;
+  const x = q(b.x), y = q(b.y);
+  return { x, y, w: Math.max(dialect === "cathode" ? CELL : 8, q(b.x + b.w) - x), h: Math.max(dialect === "cathode" ? CELL : 8, q(b.y + b.h) - y), k };
+}
+
+// ---------------------------------------------------------------- flow
+// A template's layout for a device is designed, not computed from another
+// dialect: which screen each element goes in and how they stack (rows of
+// cells; a cell is an element index, an array of indices drawn over each
+// other, or { col: rows } for a column inside a row). The flow below turns
+// that into boxes that fill each screen.
+
+const LOCK = new Set(["radar", "earth", "moon", "schematic", "craft", "wireframe", "aurora", "skydome"]);
+const locked = (e) => LOCK.has(e.type) || (e.type === "gauge" && e.props.kind === "ring") || (e.type === "image" && e.props.emblem);
+
+export function flowScreens(dialect, screens, spec, els) {
+  const out = new Map();
+  const gap = dialect === "cathode" ? 24 : 24;
+  const nat = (cell) => {
+    if (typeof cell === "number") { const e = els[cell]; return { w: e.w, h: e.h, lock: locked(e) }; }
+    if (Array.isArray(cell)) { const n = cell.map(nat); return { w: Math.max(...n.map((q) => q.w)), h: Math.max(...n.map((q) => q.h)), lock: n.every((q) => q.lock) }; }
+    const rows = cell.col.map(rowNat);
+    return { w: Math.max(...rows.map((r) => r.w)), h: rows.reduce((a, r) => a + r.h, 0) + gap * (rows.length - 1), lock: false };
+  };
+  const cellsOf = (row) => (Array.isArray(row) ? row : [row]);
+  function rowNat(row) { const cs = cellsOf(row).map(nat); return { w: cs.reduce((a, c) => a + c.w, 0) + gap * (cs.length - 1), h: Math.max(...cs.map((c) => c.h)) }; }
+  const put = (i, x, y, w, h) => {
+    const e = els[i];
+    if (locked(e)) { const ar = e.w / e.h; let ww = w, hh = w / ar; if (hh > h) { hh = h; ww = h * ar; } x += (w - ww) / 2; y += (h - hh) / 2; w = ww; h = hh; }
+    out.set(i, quant(dialect, { x, y, w, h }));
+  };
+  function placeCell(cell, x, y, w, h) {
+    if (typeof cell === "number") put(cell, x, y, w, h);
+    else if (Array.isArray(cell)) for (const i of cell) put(i, x, y, w, h);
+    else flowRows(cell.col, x, y, w, h);
+  }
+  function flowRow(row, x, y, w, h) {
+    const cs = cellsOf(row), n = cs.map(nat);
+    const avail = w - gap * (cs.length - 1);
+    // aspect-locked cells take what their height allows; the rest share
+    const lw = n.map((c) => (c.lock ? (c.w / c.h) * h : 0));
+    let fixed = lw.reduce((a, v) => a + v, 0);
+    const freeNat = n.reduce((a, c) => a + (c.lock ? 0 : c.w), 0);
+    // locked cells leave the free ones room for their natural width
+    const lockMax = freeNat ? avail - Math.min(freeNat, avail * 0.45) : avail;
+    let k = 1;
+    if (fixed > lockMax) k = lockMax / fixed;
+    const rest = Math.max(0, avail - fixed * k);
+    const widths = n.map((c, i) => (c.lock ? lw[i] * k : (rest * c.w) / freeNat));
+    let used = widths.reduce((a, v) => a + v, 0) + gap * (cs.length - 1);
+    let cx = x + (w - used) / 2;
+    cs.forEach((c, i) => { placeCell(c, cx, y, widths[i], h); cx += widths[i] + gap; });
+  }
+  function flowRows(rows, x, y, w, h) {
+    const n = rows.map(rowNat);
+    const hs = n.map((r) => r.h);
+    const sum = hs.reduce((a, v) => a + v, 0);
+    let g = gap;
+    const total = sum + g * (rows.length - 1);
+    let top = y;
+    if (total > h) { const k = (h - g * (rows.length - 1)) / sum; for (let i = 0; i < hs.length; i++) hs[i] *= k; }
+    else {
+      let extra = h - total;
+      const grow = hs.map((v) => v >= 200);
+      const gs = hs.reduce((a, v, i) => a + (grow[i] ? v : 0), 0);
+      if (gs) {
+        // heroes grow, but not past 1.8× their designed height
+        for (let i = 0; i < hs.length; i++) if (grow[i]) { const add = Math.min((extra * hs[i]) / gs, hs[i] * 0.8); hs[i] += add; }
+        const left = h - (hs.reduce((a, v) => a + v, 0) + g * (rows.length - 1));
+        if (left > 0) { if (rows.length > 1) g += Math.min(left / (rows.length - 1), 32); top += Math.max(0, h - (hs.reduce((a, v) => a + v, 0) + g * (rows.length - 1))) / 2; }
+      } else {
+        if (rows.length > 1) { const add = Math.min(extra / (rows.length - 1), 40); g += add; extra -= add * (rows.length - 1); }
+        top += extra / 2;
+      }
+    }
+    for (let i = 0; i < rows.length; i++) { flowRow(rows[i], x, top, w, hs[i]); top += hs[i] + g; }
+  }
+  spec.forEach((rows, si) => {
+    const s = screens[si]; if (!s || !rows) return;
+    const r = innerOf(dialect, s);
+    flowRows(rows, r.x, r.y, r.w, r.h);
+  });
+  return out;
+}

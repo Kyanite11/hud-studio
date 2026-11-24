@@ -1,0 +1,137 @@
+// The project model. Content (fields, images, each element's text and
+// settings) is shared by both dialects; layout and hardware are not. Every
+// element keeps one box per dialect in `lay` ({ mission: [x, y, w, h],
+// cathode: [...] }); null means "not on this device". The active dialect's
+// box is also mirrored in x, y, w, h, which is what the editor moves.
+
+import { LAYOUTS } from "./layouts.js";
+import { DEVICES, deviceScreens, flowScreens, ownerOf, remapBox, innerOf } from "./devices.js";
+import { nextId } from "./util.js";
+
+export const DIALECT_IDS = ["mission", "cathode"];
+const clone = (o) => JSON.parse(JSON.stringify(o));
+
+// A template's device for each dialect, as designed in layouts.js
+export function templateDevices(T) {
+  const L = LAYOUTS[T.id] || {};
+  const m = L.mission || { layout: "1", screens: [["deep", null]] };
+  const c = L.cathode || { layout: "full", panes: [null] };
+  return {
+    mission: { layout: m.layout, console: !!m.console, screens: (m.screens || []).map(([tone]) => ({ tone, glow: 1, title: "" })) },
+    cathode: { layout: c.layout, phosphor: "green", screens: (c.panes || []).map((p) => ({ title: Array.isArray(p) && typeof p[0] === "string" ? p[0] : "" })) },
+  };
+}
+
+// Boxes for every template element on one device: index -> box | null
+function templateBoxes(T, dialect, dev) {
+  const L = (LAYOUTS[T.id] || {})[dialect];
+  const out = new Map();
+  if (!L) return out;
+  if (L.abs) { for (const i of L.abs) { const e = T.elements[i]; out.set(i, { x: e.x, y: e.y, w: e.w, h: e.h }); } return out; }
+  const rows = dialect === "cathode" ? L.panes.map((p) => (Array.isArray(p) && typeof p[0] === "string" ? p[1] : p)) : L.screens.map((s) => s[1]);
+  return flowScreens(dialect, deviceScreens(dialect, dev), rows, T.elements);
+}
+
+// A fresh project from a template: elements with a box per dialect
+export function fromTemplate(T, dialect) {
+  const devices = templateDevices(T);
+  const boxes = Object.fromEntries(DIALECT_IDS.map((d) => [d, templateBoxes(T, d, devices[d])]));
+  const elements = [];
+  T.elements.forEach((e, i) => {
+    if (!DIALECT_IDS.some((d) => boxes[d].has(i))) return; // screens are hardware now
+    const lay = {};
+    for (const d of DIALECT_IDS) { const b = boxes[d].get(i); lay[d] = b ? [b.x, b.y, b.w, b.h] : null; }
+    const el = { ...clone(e), id: nextId(e.type.slice(0, 3)), tplIndex: i, lay };
+    elements.push(el);
+  });
+  const p = { elements, devices };
+  enter(p, dialect);
+  return p;
+}
+
+// Make `dialect` the active one: load each element's box for it, placing
+// elements that have never been on this device into the matching screen.
+export function enter(p, dialect, from) {
+  const scr = deviceScreens(dialect, p.devices[dialect]);
+  const fromScr = from ? deviceScreens(from, p.devices[from]) : null;
+  for (const e of p.elements) {
+    const b = e.lay && e.lay[dialect];
+    if (b === null) { e.off = true; continue; }
+    if (b) { [e.x, e.y, e.w, e.h] = b; e.off = false; continue; }
+    // new on this device: same screen number, same place in it
+    e.lay ||= {};
+    if (fromScr) {
+      const src = ownerOf(fromScr, e) || fromScr[0];
+      const dst = scr[Math.min(src.i, scr.length - 1)];
+      const nb = remapBox(e, src, dst, dialect);
+      Object.assign(e, { x: nb.x, y: nb.y, w: nb.w, h: nb.h });
+    }
+    e.lay[dialect] = [e.x, e.y, e.w, e.h]; e.off = false;
+  }
+}
+// Write the active dialect's boxes back before leaving it.
+export function commit(p, dialect) {
+  for (const e of p.elements) { e.lay ||= {}; if (!e.off) e.lay[dialect] = [e.x, e.y, e.w, e.h]; }
+}
+// The elements as they sit on another dialect's device (for thumbnails and
+// hover previews), without touching the project.
+export function elementsOn(p, dialect, active) {
+  if (dialect === active) return p.elements;
+  const scrA = deviceScreens(active, p.devices[active]), scr = deviceScreens(dialect, p.devices[dialect]);
+  const out = [];
+  for (const e of p.elements) {
+    const b = e.lay && e.lay[dialect];
+    if (b === null) continue;
+    if (b) { out.push({ ...e, x: b[0], y: b[1], w: b[2], h: b[3], off: false }); continue; }
+    const src = ownerOf(scrA, e) || scrA[0];
+    const nb = remapBox(e, src, scr[Math.min(src.i, scr.length - 1)], dialect);
+    out.push({ ...e, x: nb.x, y: nb.y, w: nb.w, h: nb.h, off: false });
+  }
+  return out;
+}
+
+// Switch the active dialect's device layout (or Mission's console): every
+// element moves to the same-numbered screen, or the last one if there are
+// fewer now. Returns how many had to move into another screen.
+export function relayout(p, dialect, change) {
+  const dev = p.devices[dialect];
+  const before = deviceScreens(dialect, dev);
+  const next = { ...dev, ...change };
+  const n = DEVICES[dialect].layouts[next.layout].rects.length;
+  next.screens = Array.from({ length: n }, (_, i) => dev.screens[i] || { tone: ["deep", "glass", "blue"][i % 3], glow: 1, title: "" });
+  const after = deviceScreens(dialect, next);
+  let moved = 0;
+  for (const e of p.elements) {
+    if (e.off) continue;
+    const src = ownerOf(before, e) || before[0];
+    if (src.i >= after.length) moved++;
+    const nb = remapBox(e, src, after[Math.min(src.i, after.length - 1)], dialect);
+    Object.assign(e, { x: nb.x, y: nb.y, w: nb.w, h: nb.h });
+    // its size props follow, so text keeps its proportions
+    if (nb.k && nb.k !== 1 && typeof e.props.size === "number") e.props.size = Math.max(8, Math.round(e.props.size * nb.k));
+    e.lay[dialect] = [e.x, e.y, e.w, e.h];
+  }
+  p.devices[dialect] = next;
+  return moved;
+}
+
+// Where a new element goes: centered in a screen, fitted inside it
+export function placeNew(p, dialect, w, h, screenIndex = 0) {
+  const scr = deviceScreens(dialect, p.devices[dialect]);
+  const s = scr[Math.min(screenIndex, scr.length - 1)];
+  const r = innerOf(dialect, s);
+  const k = Math.min(1, r.w / w, r.h / h);
+  const q = dialect === "cathode" ? (v) => Math.round(v / 12) * 12 : (v) => Math.round(v / 8) * 8;
+  const ww = q(w * k), hh = q(h * k);
+  return { x: q(r.x + (r.w - ww) / 2), y: q(r.y + (r.h - hh) / 2), w: ww, h: hh };
+}
+
+// A blank project on a device layout
+export function blankDevices(dialect, layout, con) {
+  const d = templateDevices({ id: "blank" });
+  const n = DEVICES[dialect].layouts[layout].rects.length;
+  d[dialect] = dialect === "cathode"
+    ? { layout, phosphor: "green", screens: Array.from({ length: n }, () => ({ title: "" })) }
+    : { layout, console: !!con, screens: Array.from({ length: n }, (_, i) => ({ tone: ["deep", "glass", "blue"][i % 3], glow: 1, title: "" })) };
+  return d;
+}

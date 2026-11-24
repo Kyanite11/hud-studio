@@ -487,3 +487,20 @@ All keyless, all with sample data shown at once and kept when offline, all in bo
   - The list is chronological, so rocket bodies and old satellites can come before the space station.
 - **Bug fixed from run 2:** `ambient.js` declared `frame` twice (a constant and the draw loop) since the console-frame commit, so `ambient.html` failed to load. Renamed to `frameMode`; checked an ambient link of the Space weather screen.
 - Checked: 22 templates × 2 dialects × 2 frames (176 frames), no errors; steady frames under 2.5 ms for the new screens; live data from all four feeds in the browser.
+
+# Run 4: the device model
+
+## Phase 1: each dialect is its own device
+
+What changed:
+- **Devices** (`devices.js`). Mission is a console: one to three glass screens set into a metal housing, with or without the console interior. Its layouts are 1 screen, 2 screens, 2 stacked, 3 screens and 1 + 2, each with or without the console. Cathode is one terminal tube divided into ruled panes on its 12 px cell. Its layouts are full terminal, two panes, sidebar + main, and header + three columns. Screens and panes are hardware now, not elements.
+- **Templates keep content, not positions.** Each template has a layout per device (`layouts.js`), written as which screen or pane each element goes in and how the elements stack. A flow in `devices.js` turns that into boxes. Every element keeps one box per dialect (`lay`). Switching dialect saves the boxes on the old device and loads them on the new one; text, numbers, images and settings are shared. An element added on one device goes into the same-numbered screen on the other.
+- **The renderer draws the device first** (housing or console, then black glass, or the Cathode tube), then each element clipped to its own screen. Cathode no longer squeezes the Mission layout into a terminal frame.
+- **Layouts belong to the device.** The layout picker (in the deck, the inspector and the gallery's New layout) shows only the active dialect's layouts. A hovered layout previews on the artboard. Console on and off is a Mission-only control. The Frame switch is gone. The gallery's Frames group is now Borders, and the old glass pane element is now a plain Panel (outline, lit field or dark inset).
+- **Advanced has everything Simple has.** Export moved to the top bar for both views. In Advanced, the inspector (with nothing selected) shows the template's content (photo drop and fields), the dialect, the device and the surface. The left panel has Templates, Gallery and Layers tabs. Selecting Scan's photo element shows its photo drop.
+- `sheet.html` is a dev contact sheet: every template on each device (`?d=cathode`). I used it to check all 21 layouts on both devices.
+
+Decisions:
+- Kept absolute artboard coordinates and derived ownership from the element's center (smallest screen holding it, else the nearest). Dragging an element into another screen moves it there, and it is clipped to that screen.
+- Lower third uses a hidden "Overlay" layout on both devices: no hardware, the plate where it was designed.
+- Saves use a new key (`hud-studio-project-v3`), so older saved projects open as the console template.

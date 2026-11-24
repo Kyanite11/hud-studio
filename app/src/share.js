@@ -8,6 +8,7 @@
 // not included (too large for a URL); image slots fall back to their stand-ins.
 
 import { MODULES } from "./modules.js";
+import { fromTemplate } from "./project.js";
 
 const b64u = (bytes) => {
   let s = "";
@@ -27,18 +28,18 @@ async function pipe(bytes, stream) {
 
 // Strip what a template already knows, so links stay short.
 // Modules fill in default props as they draw, so compare with defaults applied.
-const strip = (els) => els.map(({ id, seed, __err, ...e }) => ({ ...e, props: { ...((MODULES[e.type] || {}).props || {}), ...e.props } }));
+const strip = (els) => els.map(({ id, seed, __err, off, x, y, w, h, ...e }) => ({ ...e, props: { ...((MODULES[e.type] || {}).props || {}), ...e.props } }));
 
-export async function encodeShare({ templateId, dialect, fields, elements, transparent, frame }, T) {
+export async function encodeShare({ templateId, dialect, fields, elements, transparent, devices }, T) {
   const o = { t: templateId, d: dialect };
   const defaults = Object.fromEntries(T.fields.filter((f) => f.kind !== "image").map((f) => [f.key, f.value]));
   const f = {};
   for (const k in fields) if (fields[k] !== defaults[k]) f[k] = fields[k];
   if (Object.keys(f).length) o.f = f;
-  const mine = JSON.stringify(strip(elements));
-  if (mine !== JSON.stringify(strip(T.elements))) o.e = elements.map(({ id, seed, __err, ...e }) => e);
+  const fresh = fromTemplate(T, dialect);
+  if (JSON.stringify(strip(elements)) !== JSON.stringify(strip(fresh.elements))) o.e = elements.map(({ id, seed, __err, off, x, y, w, h, ...e }) => e);
+  if (JSON.stringify(devices) !== JSON.stringify(fresh.devices)) o.dv = devices;
   if (transparent) o.a = 1;
-  if (frame && frame !== (T.frame || "none")) o.fr = frame;
   const json = new TextEncoder().encode(JSON.stringify(o));
   if (window.CompressionStream) {
     try { return "#s1." + b64u(await pipe(json, new CompressionStream("deflate-raw"))); } catch {}

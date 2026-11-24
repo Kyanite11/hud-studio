@@ -1,10 +1,18 @@
-// Renders a project at time t into a 2D context in the 1920x1080 frame.
+// Renders a project at time t into a 2D context in the 1920x1080 artboard.
 // One clock drives everything, so playback, thumbnails and export match.
+//
+// The device is drawn first (Mission: housing or console with its glass
+// screens; Cathode: one terminal tube with ruled panes), then every
+// element inside the screen or pane it belongs to, clipped to it. Screens
+// start as black glass and power on like a CRT: a dot opens into a line,
+// the line opens into the raster, the phosphor warms up, then content
+// builds. On the outro they collapse back to a line and a dot.
 
 import { MODULES, say, measure, dotted, glassFace, cornerOf } from "./modules.js";
 import { DIALECTS } from "./dialects.js";
-import { hash1, hexA, pad } from "./util.js";
-import { consoleChrome } from "./console.js";
+import { hash1, hexA, pad, rrect } from "./util.js";
+import { consoleChrome, housing } from "./console.js";
+import { deviceScreens, ownerOf, PHOSPHORS } from "./devices.js";
 
 export const W = 1920, H = 1080;
 
@@ -32,9 +40,15 @@ export function resolver(fields, data) {
   });
 }
 
+// The palette a device actually shows (Cathode: its phosphor)
+export function paletteOf(dialect, device) {
+  const D = DIALECTS[dialect] || DIALECTS.mission;
+  const ph = dialect === "cathode" && device && PHOSPHORS[device.phosphor];
+  return ph ? { ...D.palette, ...ph.pal } : D.palette;
+}
+
 function appear(D, lt, seed) {
   if (lt < 0) return 0;
-  // Mission: a clean fade-up, the way the film's screens come on
   if (D.motion.on === "fade") return lt < D.motion.onDur ? lt / D.motion.onDur : 1;
   if (D.motion.on === "flicker" && lt < D.motion.onDur) {
     const f = Math.floor(lt * 60);
@@ -43,108 +57,49 @@ function appear(D, lt, seed) {
   return 1;
 }
 
-function outro(D, rem, seed) {
-  if (rem > 0.5) return 1;
-  if (rem <= 0) return 0;
-  if (D.motion.on === "fade") return Math.min(1, rem / 0.4);
-  if (D.motion.on === "flicker") {
-    const k = rem / 0.5, f = Math.floor(rem * 60);
-    return hash1(seed * 3 + f) > 0.35 ? k : k * 0.2;
+// ------------------------------------------------------------ power
+// A CRT powering on: 0 → LINE s a dot stretches into a bright line, then
+// over OPEN s the line opens into the full raster; the phosphor warms up
+// over WARM s. Power-off (outro) runs it backwards in the last 0.5 s.
+const LINE = 0.12, OPEN = 0.16, WARM = 0.6;
+export const READY = LINE + OPEN; // content starts building after this
+const ease = (v) => 1 - (1 - v) * (1 - v);
+const cl = (v) => Math.max(0, Math.min(1, v));
+function powerOf(lt, rem) {
+  if (lt < 0) return { w: 0, h: 0, warm: 0, on: false };
+  let w = ease(cl(lt / LINE)), h = ease(cl((lt - LINE) / OPEN)), warm = 0.3 + 0.7 * ease(cl((lt - LINE) / WARM));
+  if (rem != null && rem < 0.5) {
+    const k = Math.max(0, rem) / 0.5;
+    h = Math.min(h, ease(cl((k - 0.45) / 0.55)));
+    w = Math.min(w, ease(cl(k / 0.45)));
+    warm = Math.max(warm, 1);
   }
-  return rem < 0.08 + hash1(seed) * 0.34 ? 0 : 1;
+  return { w, h, warm, on: w > 0 };
+}
+// the raster rect of a screen at a power state
+function raster(s, p) {
+  const w = s.w * p.w, h = Math.max(3, s.h * p.h);
+  return { x: s.x + (s.w - w) / 2, y: s.y + (s.h - h) / 2, w, h };
+}
+function lineFlash(g, P, s, p) {
+  // the bright line (and dot) before the raster opens
+  if (p.h >= 0.98 || !p.on) return;
+  const r = raster(s, p), k = 1 - p.h;
+  const gr = g.createLinearGradient(r.x, 0, r.x + r.w, 0);
+  gr.addColorStop(0, hexA(P.signal, 0)); gr.addColorStop(0.5, hexA(P.signal, 0.9 * k)); gr.addColorStop(1, hexA(P.signal, 0));
+  g.fillStyle = gr; g.fillRect(r.x, s.y + s.h / 2 - 2, r.w, 4);
+  g.fillStyle = hexA("#ffffff", 0.8 * k); g.fillRect(s.x + s.w / 2 - 3, s.y + s.h / 2 - 2, 6, 4);
 }
 
-// ---------------------------------------------------------- layout grammar
-// A dialect may refit the authored layout (Cathode puts everything inside
-// a terminal frame). The editor uses the same transform for hit testing.
-// frame: "console" wraps the layout in the console interior (Mission); the
-// content is refitted inside it to leave room for keys and ring keys.
-// box: the authored area the console should fit (a template's frameBox),
-// so a three-screen bank fills the console instead of the whole 16:9 frame.
-export function layoutOf(dialect, frame, box) {
-  const D = DIALECTS[dialect] || DIALECTS.mission;
-  const L = D.layout || {};
-  const inset = L.inset || (frame === "console" && L.frame && L.frame.inset);
-  if (!inset) return { s: 1, ox: 0, oy: 0, cell: 0, L };
-  const [l, t, r, b] = inset;
-  if (!L.inset && box) {
-    const [bx, by, bw, bh] = box;
-    const s = Math.min((W - l - r) / bw, (H - t - b) / bh);
-    return { s, ox: l + (W - l - r - bw * s) / 2 - bx * s, oy: t + (H - t - b - bh * s) / 2 - by * s, cell: 0, L, console: true };
-  }
-  const s = Math.min((W - l - r) / W, (H - t - b) / H);
-  return { s, ox: l + (W - l - r - W * s) / 2, oy: t + (H - t - b - H * s) / 2, cell: L.cell || 0, L, console: !L.inset };
-}
-export function shownIn(el, dialect) {
-  const L = (DIALECTS[dialect] || DIALECTS.mission).layout || {};
-  if (L.hide && L.hide.includes(el.type)) return false;
-  if (el.type === "pane" && L.hideTones && L.hideTones.includes(el.props.tone)) return false;
-  return true;
-}
-// Box of an element as drawn in a dialect
-export function boxIn(el, lay) {
-  if (lay.s === 1 && !lay.cell) return { x: el.x, y: el.y, w: el.w, h: el.h };
-  const q = (v) => (lay.cell ? Math.round(v / lay.cell) * lay.cell : v);
-  const x = q(el.x * lay.s + lay.ox), y = q(el.y * lay.s + lay.oy);
-  return { x, y, w: Math.max(lay.cell || 1, q((el.x + el.w) * lay.s + lay.ox) - x), h: Math.max(lay.cell || 1, q((el.y + el.h) * lay.s + lay.oy) - y) };
-}
-
-// ------------------------------------------------------------- screens
-// A screen is a window of glass. Every element belongs to exactly one
-// screen and is clipped to it; nothing is drawn on the housing. Glass
-// panes are screens; whatever sits outside them belongs to the root
-// screen: the whole frame, or (Frame: console) one glass screen round the
-// layout. Each screen carries its own surface amounts (glow, tube, noise),
-// which the post pass reads from its screen mask.
-export const isScreenPane = (e) => e.type === "pane" && e.props.tone !== "outline" && e.props.tone !== "bezel";
-export { cornerOf };
-const fxOf = (p) => ({ glow: p.glow ?? 1, tube: p.tube ?? 1, noise: p.noise ?? 1 });
-export function screensOf(els, lay, D, opts) {
-  const list = [];
-  for (const e of els) if (isScreenPane(e)) {
-    const b = boxIn(e, lay);
-    list.push({ ...b, r: cornerOf(D, b.w, b.h, lay.s), id: e.id, tone: e.props.tone, fx: fxOf(e.props), el: e });
-  }
-  const within = (s, x, y) => x >= s.x && x <= s.x + s.w && y >= s.y && y <= s.y + s.h;
-  const owner = new Map();
-  let loose = [];
-  for (const e of els) {
-    if (isScreenPane(e)) continue;
-    const b = boxIn(e, lay), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-    let best = null;
-    for (const s of list) if (within(s, cx, cy) && (!best || s.w * s.h < best.w * best.h)) best = s;
-    if (best) owner.set(e.id, best); else loose.push(e);
-  }
-  let root = null;
-  const rfx = fxOf((opts && opts.rootFx) || {});
-  if (lay.console) {
-    if (loose.length) {
-      // one glass screen round the whole layout
-      const src = els.map((e) => boxIn(e, lay)), pad = 22;
-      const x0 = Math.min(...src.map((b) => b.x)) - pad, y0 = Math.min(...src.map((b) => b.y)) - pad;
-      const x1 = Math.max(...src.map((b) => b.x + b.w)) + pad, y1 = Math.max(...src.map((b) => b.y + b.h)) + pad;
-      root = { x: x0, y: y0, w: x1 - x0, h: y1 - y0, id: "root", tone: (opts && opts.rootTone) || "deep", fx: rfx, root: true };
-      root.r = cornerOf(D, root.w, root.h, 1);
-    } else {
-      // a stray element with no screen goes to the nearest one (and is clipped)
-      for (const e of loose) {
-        const b = boxIn(e, lay), cx = b.x + b.w / 2, cy = b.y + b.h / 2;
-        let best = list[0], bd = Infinity;
-        for (const s of list) { const d = Math.hypot(cx - (s.x + s.w / 2), cy - (s.y + s.h / 2)); if (d < bd) { bd = d; best = s; } }
-        if (best) owner.set(e.id, best);
-      }
-    }
-  } else {
-    root = { x: 0, y: 0, w: W, h: H, r: 0, id: "root", tone: null, fx: rfx, root: true };
-  }
-  if (root) for (const e of loose) owner.set(e.id, root);
-  for (const s of list) owner.set(s.id, s);
-  return { list, root, owner, all: root ? [root, ...list] : list };
-}
-function clipTo(g, s) {
-  g.beginPath();
-  if (s.r) g.roundRect(s.x, s.y, s.w, s.h, s.r); else g.rect(s.x, s.y, s.w, s.h);
-  g.clip();
+// Black glass: what a screen looks like switched off. Dark, with a faint
+// reflection of the room along the top.
+function blackGlass(g, s) {
+  const gr = g.createLinearGradient(0, s.y, 0, s.y + s.h);
+  gr.addColorStop(0, "#0a0f11"); gr.addColorStop(0.5, "#040607"); gr.addColorStop(1, "#020303");
+  rrect(g, s.x, s.y, s.w, s.h, s.r || 0); g.fillStyle = gr; g.fill();
+  const sh = g.createLinearGradient(s.x, s.y, s.x + s.w * 0.6, s.y + s.h * 0.5);
+  sh.addColorStop(0, "rgba(160,200,215,0.06)"); sh.addColorStop(1, "rgba(160,200,215,0)");
+  g.fillStyle = sh; g.fill();
 }
 
 // Cathode prints its screen in reading order; late narrative beats keep
@@ -158,11 +113,11 @@ function printTimes(els, L) {
   return map;
 }
 
-// The terminal frame: header line, rules, prompt. Drawn in Cathode only.
-function terminalChrome(g, D, P, t, opts, a) {
+// The Cathode tube: frame, header line, rules, prompt.
+export const TUBE = { x: 40, y: 40, w: W - 80, h: H - 80 };
+function terminalChrome(g, D, P, t, opts) {
   const c = { g, D, P, col: P.signal, lt: t, t };
   g.save();
-  g.globalAlpha = a;
   g.strokeStyle = P.dim; g.lineWidth = D.line.stroke;
   g.strokeRect(40, 40, W - 80, H - 80);
   g.lineWidth = D.line.hair;
@@ -181,61 +136,119 @@ function terminalChrome(g, D, P, t, opts, a) {
   say(c, "MEM 64K   LINK OK   DECK 4", W - 92, H - 58, { size: 22, color: P.dim, align: "right" });
   g.restore();
 }
+// A pane: a ruled box on the character grid, its title printed inverted
+// into the top rule.
+function paneBox(g, D, P, s, t) {
+  const c = { g, D, P, col: P.signal, lt: t, t };
+  g.strokeStyle = hexA(P.dim, 0.85); g.lineWidth = D.line.hair;
+  g.strokeRect(s.x + 0.5, s.y + 0.5, s.w - 1, s.h - 1);
+  if (s.title) {
+    const label = " " + String(s.title).toUpperCase() + " ";
+    const tw = measure(c, label, "data", 20);
+    g.fillStyle = P.dim; g.fillRect(s.x + 12, s.y - 1, tw + 4, 26);
+    say(c, label, s.x + 14, s.y + 18, { size: 20, color: P.bg });
+  }
+}
 
-// opts: { dialect, fields, data, images, wall, outro, duration, selectedId, scale, title }
+// opts: { dialect, device, fields, data, images, wall, outro, duration,
+//         title, scale, transparent, noPower }
 export function renderScene(g, project, t, opts) {
   const D = DIALECTS[opts.dialect] || DIALECTS.mission;
-  const P = D.palette;
+  const cath = opts.dialect === "cathode";
+  const dev = opts.device || {};
+  const P = paletteOf(opts.dialect, dev);
   const scale = opts.scale || 1;
   g.setTransform(scale, 0, 0, scale, 0, 0);
   g.globalAlpha = 1;
-  // transparent: only the elements are drawn (for overlays with alpha)
+  // transparent: no backdrop and no hardware, only the screens' content
   if (opts.transparent) g.clearRect(0, 0, W, H);
   else { g.fillStyle = P.bg; g.fillRect(0, 0, W, H); }
   const txt0 = resolver(opts.fields || {}, opts.data);
   const txt = D.type.upper ? (s) => upper(txt0(s)) : txt0;
   const image = (slot) => (opts.images && opts.images[slot]) || null;
-  const rem = opts.outro ? opts.duration - t : 1;
-  const lay = layoutOf(opts.dialect, opts.frame, opts.frameBox);
-  const els = project.elements.filter((e) => shownIn(e, opts.dialect) && !(lay.console && e.type === "pane" && e.props.tone === "bezel"));
-  const printed = printTimes(els, lay.L);
-  if (lay.L.grammar === "terminal") terminalChrome(g, D, P, t, opts, opts.outro ? outro(D, rem, 7) : 1);
-  const S = screensOf(els, lay, D, opts);
-  if (lay.console) {
-    // the outline hugs the screen bank
-    const src = S.all, pad = S.root ? 14 : 22;
-    const bank = src.length ? {
-      x: Math.min(...src.map((b) => b.x)) - pad, y: Math.min(...src.map((b) => b.y)) - pad,
-    } : { x: 300, y: 160, w: 1320, h: 680 };
-    if (src.length) {
-      bank.w = Math.max(...src.map((b) => b.x + b.w)) + pad - bank.x;
-      bank.h = Math.max(...src.map((b) => b.y + b.h)) + pad - bank.y;
+  const rem = opts.outro ? opts.duration - t : null;
+  const screens = deviceScreens(opts.dialect, dev).map((s) => ({ ...s, r: cath || s.clear ? 0 : cornerOf(D, s.w, s.h, 1) }));
+  const clear = screens.some((s) => s.clear);
+  const els = project.elements.filter((e) => !e.off && MODULES[e.type]);
+  const printed = printTimes(els, D.layout || {});
+
+  // power: Mission screens come on one after another; the Cathode tube once
+  const onAt = (i) => (opts.noPower ? -10 : cath ? 0.1 : 0.15 + i * 0.16);
+  const pw = screens.map((s, i) => powerOf(t - onAt(cath ? 0 : i), rem));
+  const tubeP = pw[0] || powerOf(t, rem);
+
+  // ---- hardware
+  if (!clear) {
+    if (cath) {
+      if (!opts.transparent) {
+        g.save();
+        const r = raster(TUBE, tubeP);
+        g.beginPath(); g.rect(r.x, r.y, r.w, r.h); g.clip();
+        g.globalAlpha = tubeP.warm * (tubeP.on ? 1 : 0);
+        terminalChrome(g, D, P, t, opts);
+        g.restore();
+        lineFlash(g, P, TUBE, tubeP);
+      }
+    } else if (!opts.transparent) {
+      if (dev.console) {
+        const pad = 22;
+        const bank = { x: Math.min(...screens.map((b) => b.x)) - pad, y: Math.min(...screens.map((b) => b.y)) - pad };
+        bank.w = Math.max(...screens.map((b) => b.x + b.w)) + pad - bank.x;
+        bank.h = Math.max(...screens.map((b) => b.y + b.h)) + pad - bank.y;
+        const lit = Math.max(...pw.map((p) => p.warm * (p.on ? 1 : 0)));
+        consoleChrome(g, D, P, t, { ...opts, title: (opts.fields && opts.fields.title) ? txt(opts.fields.title) : opts.title }, bank, screens, lit);
+      } else housing(g, P, screens);
     }
-    const power = clampN((t - 0.15) / 0.3) * (opts.outro ? outro(D, rem, 11) : 1);
-    // the maker's plate reads the screen's own title when it has one
-    consoleChrome(g, D, P, t, { ...opts, title: (opts.fields && opts.fields.title) ? txt(opts.fields.title) : opts.title }, bank, S.all, power);
-    // the root screen's glass, under everything else
-    if (S.root) { g.save(); g.globalAlpha = power; glassFace(g, D, P, S.root); g.restore(); }
+    // the screens themselves
+    screens.forEach((s, i) => {
+      const p = pw[i];
+      if (cath) {
+        if (p.h > 0.5) { g.save(); g.globalAlpha = p.warm; paneBox(g, D, P, s, t); g.restore(); }
+        return;
+      }
+      blackGlass(g, s);
+      if (!p.on) return;
+      g.save();
+      const r = raster(s, p);
+      rrect(g, s.x, s.y, s.w, s.h, s.r); g.clip();
+      g.beginPath(); g.rect(r.x, r.y, r.w, r.h); g.clip();
+      g.globalAlpha = p.warm;
+      glassFace(g, D, P, s);
+      if (s.title && p.h > 0.9) {
+        const c = { g, D, P, col: P.signal, lt: t, t };
+        say(c, String(txt(s.title)), s.x + 40, s.y + 44, { size: 15, color: hexA(P.signal, 0.75) });
+      }
+      g.restore();
+      lineFlash(g, P, s, p);
+    });
   }
+
+  // ---- content, each element inside its own screen or pane
   for (const el of els) {
     const mod = MODULES[el.type];
-    if (!mod) continue;
     for (const k in mod.props) if (!(k in el.props)) el.props[k] = mod.props[k];
     const seed = el.seed ?? (el.seed = seedOf(el.id));
-    const at = printed.has(el.id) ? printed.get(el.id) : el.at;
+    const own = ownerOf(screens, el) || screens[0];
+    const p = clear ? powerOf(10, rem) : pw[own.i];
+    if (!p.on) continue;
+    const ready = clear || opts.noPower ? 0 : onAt(cath ? 0 : own.i) + READY;
+    const at0 = printed.has(el.id) ? printed.get(el.id) : el.at;
+    const at = Math.max(at0, ready);
     const lt = t - at;
-    let a = appear(D, lt, seed);
-    if (opts.outro) a *= outro(D, rem, seed);
+    let a = appear(D, lt, seed) * p.warm;
     if (a <= 0) continue;
-    const b = boxIn(el, lay);
     g.save();
-    const own = S.owner.get(el.id);
-    if (own && (own !== S.root || lay.console)) clipTo(g, own);
-    g.translate(b.x, b.y);
+    if (!clear) {
+      g.beginPath();
+      if (own.r) g.roundRect(own.x, own.y, own.w, own.h, own.r); else g.rect(own.x, own.y, own.w, own.h);
+      g.clip();
+      if (p.h < 0.999 || p.w < 0.999) { const r = raster(cath ? TUBE : own, p); g.beginPath(); g.rect(r.x, r.y, r.w, r.h); g.clip(); }
+    }
+    g.translate(el.x, el.y);
     g.globalAlpha = a;
     g.lineCap = "butt"; g.lineJoin = "miter";
     const c = {
-      g, D, P, el, w: b.w, h: b.h, lt, t, a, seed, ts: lay.s,
+      g, D, P, el, w: el.w, h: el.h, lt, t, a, seed, ts: 1,
       wall: opts.wall, data: opts.data, txt, image,
       col: P[el.color] || P[mod.color] || P.signal,
     };
@@ -243,6 +256,10 @@ export function renderScene(g, project, t, opts) {
     g.restore();
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
-  return { screens: S.all.map((s) => ({ x: s.x, y: s.y, w: s.w, h: s.h, r: s.r, fx: s.fx, id: s.id })), console: !!lay.console };
+  // what the surface pass treats as glass: Mission's screens (each with its
+  // own glow), or the whole Cathode tube
+  const glassOf = clear ? [{ x: 0, y: 0, w: W, h: H, r: 0, fx: { glow: 1, tube: 1, noise: 1 }, id: "s0" }]
+    : cath ? [{ ...TUBE, r: 0, fx: { glow: 1, tube: 1, noise: 1 }, id: "tube" }]
+    : screens.map((s) => ({ x: s.x, y: s.y, w: s.w, h: s.h, r: s.r, fx: { glow: s.glow, tube: 1, noise: 1 }, id: s.id }));
+  return { screens: glassOf, device: screens };
 }
-const clampN = (v) => Math.max(0, Math.min(1, v));

@@ -240,14 +240,13 @@ function cross(g, x, y, s, kind) {
 // ================================================================ modules
 
 def("pane", {
-  label: "Frame", group: "Frames", w: 520, h: 600, color: "dim",
-  props: { tone: "glass", title: "", glow: 1, tube: 1, noise: 1 },
+  // A panel drawn on a screen: an outline box, a lit field or a dark inset.
+  // Screens themselves are part of the device (devices.js), not elements.
+  label: "Panel", group: "Borders", w: 520, h: 600, color: "dim",
+  props: { tone: "outline", title: "" },
   fields: [
-    { key: "title", label: "Title" },
-    { key: "glow", label: "Glow", kind: "range", min: 0, max: 2, step: 0.05 },
-    { key: "tube", label: "Scanlines and tube", kind: "range", min: 0, max: 2, step: 0.05 },
-    { key: "noise", label: "Grain and flicker", kind: "range", min: 0, max: 2, step: 0.05 },
-    { key: "tone", label: "Glass", kind: "select", options: [["glass", "Teal glass"], ["deep", "Dark glass"], ["blue", "Blue glass"], ["lilac", "Lilac glass"], ["rose", "Rose glass"], ["periwinkle", "Periwinkle glass"], ["vermilion", "Vermilion glass"], ["jade", "Jade glass"], ["magenta", "Magenta glass"], ["cyan", "Cyan glass"], ["violet", "Violet glass"], ["field", "Lit field"], ["outline", "Outline only"]] },
+    { key: "title", label: "Title", tip: "A small caption on the panel" },
+    { key: "tone", label: "Style", kind: "select", tip: "How the panel is drawn", options: [["outline", "Outline"], ["field", "Lit field"], ["deep", "Dark inset"]] },
   ],
   draw(c) {
     const { g, w, h, el, D, lt } = c;
@@ -1209,7 +1208,7 @@ def("weather", {
 // -------------------------------------------------------------- lamps --
 
 def("lamps", {
-  label: "Indicator keys", group: "Frames", w: 520, h: 36, color: "signal",
+  label: "Indicator keys", group: "Borders", w: 520, h: 36, color: "signal",
   props: { count: 8 },
   fields: [{ key: "count", label: "Keys", kind: "number", min: 1, max: 32, step: 1 }],
   draw(c) {
@@ -1557,7 +1556,7 @@ def("datastream", {
 });
 
 def("knobs", {
-  label: "Ring keys", group: "Frames", w: 90, h: 250, color: "signal",
+  label: "Ring keys", group: "Borders", w: 90, h: 250, color: "signal",
   props: { count: 2 },
   fields: [{ key: "count", label: "Keys", kind: "number", min: 1, max: 8, step: 1 }],
   draw(c) {

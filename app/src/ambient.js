@@ -17,6 +17,7 @@ import { renderScene, W, H } from "./scene.js";
 import { decodeShare } from "./share.js";
 import { startLive } from "./live.js";
 import { nextId } from "./util.js";
+import { fromTemplate, enter, templateDevices } from "./project.js";
 
 const q = new URLSearchParams(location.search);
 const fps = Math.min(60, Math.max(5, +q.get("fps") || 30));
@@ -27,9 +28,12 @@ const cfg = (await decodeShare(location.hash)) || { t: q.get("template") || "con
 const T = templateById(cfg.t);
 const dialect = DIALECTS[cfg.d] ? cfg.d : "mission";
 const fields = { ...Object.fromEntries(T.fields.filter((f) => f.kind !== "image").map((f) => [f.key, f.value])), ...(cfg.f || {}) };
-const elements = (cfg.e || T.elements).map((e) => ({ ...JSON.parse(JSON.stringify(e)), id: nextId(e.type.slice(0, 3)) }));
+// the screen as it sits on its dialect's device
+const proj = cfg.e ? { elements: cfg.e.map((e) => ({ ...JSON.parse(JSON.stringify(e)), id: nextId(e.type.slice(0, 3)) })), devices: cfg.dv || templateDevices(T) } : fromTemplate(T, dialect);
+if (cfg.e) enter(proj, dialect);
+if (cfg.dv && !cfg.e) proj.devices = cfg.dv;
+const elements = proj.elements;
 const transparent = !!cfg.a || q.has("alpha");
-const frameMode = cfg.fr || q.get("frame") || T.frame || "none";
 if (transparent) document.body.classList.add("alpha");
 document.title = `${T.name} · HUD Studio`;
 
@@ -51,7 +55,7 @@ function frame(now) {
   const tt = T.live ? t : t % T.duration;
   const r = renderScene(g, { elements }, tt, {
     dialect, fields, data, images: {}, wall: T.live ? t : null,
-    outro: !T.live && T.outro, duration: T.duration, title: T.name, transparent, frame: frameMode, frameBox: T.frameBox,
+    outro: !T.live && T.outro, duration: T.duration, title: T.name, transparent, device: proj.devices[dialect],
   });
   post.render(src, surface, tt, { alpha: transparent, mask: r && r.screens });
 }

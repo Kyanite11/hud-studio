@@ -48,10 +48,8 @@ export const DIALECTS = {
     line: { hair: 1.25, rule: 1.6, stroke: 2, wire: 1.6, mark: 2.4 },
     shape: { pane: "glass", radius: 0.07, radiusPx: 30, frame: "hairline", marks: "cross", image: "duotone", cursor: "none", gauge: "hairline" },
     motion: { step: 0, on: "fade", onDur: 0.3, cps: 26, rot: 0.16, sweep: 4.5 },
-    // Layout grammar: glass screens set in a console, composed as authored.
-    // Frame: console wraps the screens in the console interior: a white
-    // outline round the screen bank, key strips below, ring keys either side.
-    layout: { grammar: "console", frame: { inset: [210, 104, 210, 196] } },
+    // The device (screens, housing, console) is in devices.js.
+    layout: {},
     surface: {
       // Crisp, like the film: no grain, noise, flicker, scanlines or mask.
       // Only a soft glass glow and a slight bloom on the vector lines.
@@ -94,12 +92,11 @@ export const DIALECTS = {
     line: { hair: 2, rule: 2.5, stroke: 3, wire: 2.6, mark: 3 },
     shape: { pane: "box", radius: 0, frame: "box", marks: "cross", image: "dither", cursor: "block", gauge: "blocks" },
     motion: { step: 1 / 12, on: "step", onDur: 0.17, cps: 40, rot: 0.24, sweep: 3.6 },
-    // Layout grammar: one terminal frame with a header and a prompt line;
-    // content is refitted inside it on a 12 px character grid; ornaments
-    // are dropped; elements print top to bottom.
+    // The device (one tube, ruled panes on a 12 px grid) is in devices.js.
+    // Ornaments a terminal doesn't have are left out of its gallery;
+    // elements print top to bottom.
     layout: {
-      grammar: "terminal", inset: [72, 124, 72, 104], cell: 12,
-      hide: ["lamps", "knobs", "datastream", "marks"], hideTones: ["bezel", "outline"],
+      hide: ["lamps", "knobs", "datastream", "marks"],
       print: { start: 0.2, step: 1 / 6, keepAfter: 2.5 },
     },
     surface: {

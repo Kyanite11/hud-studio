@@ -61,7 +61,7 @@ function ringKey(g, P, x, y, r, lit) {
   g.fillStyle = hole; g.beginPath(); g.arc(x, y, rr * 0.62, 0, Math.PI * 2); g.fill();
 }
 
-function keyStrip(g, P, x, y, w, h, align, pattern, t, seed) {
+function keyStrip(g, P, x, y, w, h, align, pattern, t, seed, lit = 1) {
   g.strokeStyle = hexA(P.outline, 0.42); g.lineWidth = 1.4;
   g.strokeRect(Math.round(x) + 0.5, Math.round(y) + 0.5, Math.round(w), Math.round(h));
   const s = Math.round(h * 0.5), gap = Math.round(s * 0.55), n = pattern.length;
@@ -70,8 +70,8 @@ function keyStrip(g, P, x, y, w, h, align, pattern, t, seed) {
   const ky = y + (h - s) / 2;
   pattern.forEach((on, i) => {
     // one key per strip blinks slowly, like a status lamp waiting for input
-    const blink = i === (seed % n) ? (Math.floor(t * 0.8 + seed) % 2 ? 1 : 0.25) : 1;
-    if (on) {
+    const blink = (i === (seed % n) ? (Math.floor(t * 0.8 + seed) % 2 ? 1 : 0.25) : 1) * lit;
+    if (on && blink > 0.02) {
       g.fillStyle = hexA(P.key, 0.25 * blink); rrect(g, kx - 3, ky - 3, s + 6, s + 6, 5); g.fill();
       const kg = g.createLinearGradient(0, ky, 0, ky + s);
       kg.addColorStop(0, hexA("#bfe9ff", 0.95 * blink)); kg.addColorStop(0.5, hexA(P.key, blink)); kg.addColorStop(1, hexA(P.key, 0.8 * blink));
@@ -107,8 +107,8 @@ export function consoleChrome(g, D, P, t, opts, bank, screens, a) {
   const sy = bank.y + bank.h + 14, sh = 50;
   const cols = row ? row.map((s, i) => [i === 0 ? bank.x : s.x - 10, i === row.length - 1 ? bank.x + bank.w : s.x + s.w + 10])
     : [0, 1, 2].map((i) => [bank.x + (bank.w + 20) * i / 3, bank.x + (bank.w + 20) * (i + 1) / 3 - 20]);
-  g.globalAlpha = a;
-  cols.forEach(([x0, x1], i) => keyStrip(g, P, x0, sy, x1 - x0, sh, i === 0 ? "left" : i === cols.length - 1 ? "right" : "center", PATTERNS[i % 3], t, i * 3 + 1));
+  // keys and ring keys are part of the housing: visible but unlit until power-on
+  cols.forEach(([x0, x1], i) => keyStrip(g, P, x0, sy, x1 - x0, sh, i === 0 ? "left" : i === cols.length - 1 ? "right" : "center", PATTERNS[i % 3], t, i * 3 + 1, a));
   // ring keys: two each side, level with the top of the screens and just
   // above their middle, a hand's width outside the outline
   const top = row ? Math.min(...row.map((s) => s.y)) : bank.y + 20;
@@ -118,11 +118,25 @@ export function consoleChrome(g, D, P, t, opts, bank, screens, a) {
   const r = Math.max(26, Math.min(52, sw * 0.105));
   for (const side of [-1, 1]) {
     const x = side < 0 ? bank.x - r - 34 : bank.x + bank.w + r + 34;
-    ringKey(g, P, x, top + hgt * 0.13, r, 1);
-    ringKey(g, P, x, top + hgt * 0.47, r, 1);
+    ringKey(g, P, x, top + hgt * 0.13, r, a);
+    ringKey(g, P, x, top + hgt * 0.47, r, a);
     // tiny engraved labels
     say(c, side < 0 ? "SEL" : "MODE", x, top + hgt * 0.47 + r + 26, { size: 10, color: P.emboss, align: "center" });
     say(c, side < 0 ? "CH A" : "CH B", x + side * (r + 26), top + hgt * 0.3 + 4, { size: 10, color: P.emboss, align: "center" });
   }
   g.globalAlpha = 1;
+}
+
+// The plain housing (no console): the same dark metal, darker, with each
+// screen set into a recess. Physical: it never scans, flickers or glows.
+export function housing(g, P, screens) {
+  g.drawImage(metalCanvas(P), 0, 0, W, H);
+  g.fillStyle = "rgba(0,0,0,0.45)"; g.fillRect(0, 0, W, H);
+  for (const s of screens) {
+    // the recess: a dark lip, then a thin catch-light on its lower edge
+    g.strokeStyle = "rgba(0,0,0,0.85)"; g.lineWidth = 12;
+    rrect(g, s.x - 6, s.y - 6, s.w + 12, s.h + 12, (s.r || 0) + 6); g.stroke();
+    g.strokeStyle = hexA(P.bezelEdge, 0.1); g.lineWidth = 1;
+    rrect(g, s.x - 12.5, s.y - 12.5, s.w + 25, s.h + 25, (s.r || 0) + 12); g.stroke();
+  }
 }
