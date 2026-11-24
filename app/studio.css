@@ -293,7 +293,7 @@ textarea.area:focus { border-color: var(--accent-soft); }
 html.ambient .monitor { position: fixed; inset: 0; z-index: 40; background: #000; grid-template-rows: minmax(0, 1fr); }
 html.ambient .monitor > .mon-bar { display: none; }
 html.ambient .mon-body { padding: 0 !important; }
-html.ambient .overlay { display: none; }
+html.ambient .overlay, html.ambient .ws-foot, html.ambient .deck-grip { display: none !important; }
 html.ambient .screen.alpha { background: #000; }
 html.ambient.idle, html.ambient.idle * { cursor: none !important; }
 

@@ -93,16 +93,27 @@ export function elementsOn(p, dialect, active) {
 // Switch the active dialect's device layout (or Mission's console): every
 // element moves to the same-numbered screen, or the last one if there are
 // fewer now. Returns how many had to move into another screen.
-export function relayout(p, dialect, change) {
+export function relayout(p, dialect, change, T) {
   const dev = p.devices[dialect];
   const before = deviceScreens(dialect, dev);
   const next = { ...dev, ...change };
   const n = DEVICES[dialect].layouts[next.layout].rects.length;
   next.screens = Array.from({ length: n }, (_, i) => dev.screens[i] || { tone: ["deep", "glass", "blue"][i % 3], glow: 1, title: "" });
   const after = deviceScreens(dialect, next);
+  // Template elements are re-flowed from the template's own design for this
+  // device, so switching layouts never compounds: going back to a layout
+  // gives the same arrangement every time. Screens that no longer exist
+  // become side-by-side columns in the last screen.
+  const designed = T ? designedBoxes(T, dialect, after) : null;
   let moved = 0;
   for (const e of p.elements) {
     if (e.off) continue;
+    if (designed && e.tplIndex != null && designed.has(e.tplIndex)) {
+      const b = designed.get(e.tplIndex);
+      Object.assign(e, { x: b.x, y: b.y, w: b.w, h: b.h });
+      e.lay[dialect] = [e.x, e.y, e.w, e.h];
+      continue;
+    }
     const src = ownerOf(before, e) || before[0];
     if (src.i >= after.length) moved++;
     const nb = remapBox(e, src, after[Math.min(src.i, after.length - 1)], dialect);
@@ -113,6 +124,20 @@ export function relayout(p, dialect, change) {
   }
   p.devices[dialect] = next;
   return moved;
+}
+
+// The template's designed rows flowed onto any screens of this device
+function designedBoxes(T, dialect, screens) {
+  const L = (LAYOUTS[T.id] || {})[dialect];
+  if (!L || L.abs) return null;
+  const rows = dialect === "cathode" ? L.panes.map((q) => (Array.isArray(q) && typeof q[0] === "string" ? q[1] : q)) : L.screens.map((q) => q[1]);
+  const n = screens.length;
+  let spec = rows;
+  if (rows.length > n) {
+    const rest = rows.slice(n - 1).filter((r) => r && r.length);
+    spec = [...rows.slice(0, n - 1), rest.length > 1 ? [rest.map((r) => ({ col: r }))] : rest[0] || null];
+  }
+  return flowScreens(dialect, screens, spec, T.elements);
 }
 
 // Where a new element goes: centered in a screen, fitted inside it

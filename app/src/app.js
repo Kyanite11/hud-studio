@@ -439,7 +439,7 @@ function enterAmbient() {
   positionSel(); wake(); dirty = true;
   const fs = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
   if (fs) fs.catch(() => {});
-  toast("Ambient. Esc leaves.");
+  toast("Ambient mode. Press Esc to return to the studio.");
 }
 function exitAmbient() {
   if (!state.ambient) return;
@@ -1032,13 +1032,13 @@ function layoutPic(d, id, con) {
 }
 function previewChange(change) {
   const p = { elements: JSON.parse(JSON.stringify(state.elements.filter((e) => !e.__preview))), devices: JSON.parse(JSON.stringify(state.devices)) };
-  relayout(p, state.dialect, change);
+  relayout(p, state.dialect, change, templateById(state.templateId));
   state.preview = p; post.resetTrail(); repaint();
 }
 function endPreview() { if (state.preview) { state.preview = null; post.resetTrail(); repaint(); } }
 function applyDevice(change, msg) {
   checkpoint();
-  const moved = relayout(state, state.dialect, change);
+  const moved = relayout(state, state.dialect, change, templateById(state.templateId));
   state.preview = null; state.selScreen = null;
   post.resetTrail(); positionSel(); changed(); buildInspector(); buildDeviceRow();
   toast(moved ? `${msg}. ${moved} element${moved > 1 ? "s" : ""} moved into ${unitName()} ${screensNow().length}. Ctrl+Z undoes it.` : msg + ".");
