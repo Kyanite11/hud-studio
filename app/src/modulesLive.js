@@ -299,7 +299,7 @@ const MARIA = [[-0.25, -0.3, 0.22], [0.1, -0.35, 0.16], [0.28, -0.05, 0.2], [-0.
 def("moon", {
   label: "Moon phase", group: "Live", w: 520, h: 520, color: "signal",
   props: { label: "" },
-  fields: [{ key: "label", label: "Label" }],
+  fields: [],
   draw(c) {
     const { g, w, h, P, D, lt } = c;
     const t = stepT(c, lt);
@@ -487,8 +487,7 @@ def("epoch", {
   fields: [
     { key: "label", label: "Label" },
     { key: "target", label: "Date (YYYY-MM-DD HH:MM)" },
-    { key: "mode", label: "Mode", kind: "select", options: [["up", "Time since"], ["down", "Time until"]] },
-    { key: "size", label: "Size", kind: "number", min: 20, max: 300, step: 2 },
+    // T+ after the date, T- before it; the digits fill the box
     { key: "align", label: "Align", kind: "select", options: [["left", "Left"], ["center", "Center"], ["right", "Right"]] },
   ],
   draw(c) {

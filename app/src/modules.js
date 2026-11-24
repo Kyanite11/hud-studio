@@ -607,7 +607,7 @@ def("graph", {
   fields: [
     { key: "label", label: "Label" },
     { key: "kind", label: "Kind", kind: "select", options: [["line", "Trajectory"], ["surface", "Surface mesh"], ["hourly", "Hourly temperature"]] },
-    { key: "slot", label: "Weather slot", kind: "number", min: 0, max: 2, step: 1 },
+    { key: "slot", label: "City", kind: "number", min: 0, max: 2, step: 1, tip: "Which of the template's cities", when: (p) => p.kind === "hourly" },
   ],
   draw(c) {
     const { g, el, w, h, P, D, lt } = c, p = el.props;
@@ -998,7 +998,7 @@ def("countdown", {
     { key: "minutes", label: "Minutes" },
     { key: "mode", label: "Mode", kind: "select", options: [["down", "Count down"], ["up", "Count up"]] },
     { key: "align", label: "Align", kind: "select", options: [["left", "Left"], ["center", "Center"], ["right", "Right"]] },
-    { key: "size", label: "Size", kind: "number", min: 20, max: 240, step: 2 },
+    // the digits fill the box: resize the element to change their size
   ],
   draw(c) {
     const { g, el, w, h, P, D } = c, p = el.props;
@@ -1076,8 +1076,7 @@ def("image", {
   label: "Image", group: "Scanners", w: 360, h: 360, color: "signal",
   props: { slot: "image", label: "", emblem: false },
   fields: [
-    { key: "label", label: "Label" },
-    { key: "slot", label: "Image slot", kind: "select", options: [["image", "Image"], ["photo", "Photo"], ["logo", "Logo"], ["map", "Map"]] },
+    // the picture itself is chosen with the photo drop in the inspector
   ],
   draw(c) {
     const { g, el, w, h, P, D, lt } = c, p = el.props;

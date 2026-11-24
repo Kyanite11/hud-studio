@@ -504,3 +504,22 @@ Decisions:
 - Kept absolute artboard coordinates and derived ownership from the element's center (smallest screen holding it, else the nearest). Dragging an element into another screen moves it there, and it is clipped to that screen.
 - Lower third uses a hidden "Overlay" layout on both devices: no hardware, the plate where it was designed.
 - Saves use a new key (`hud-studio-project-v3`), so older saved projects open as the console template.
+
+## Phase 2: controls only where they apply
+
+What changed:
+- **Each dialect declares its controls.** Mission: glass color and glow per screen, Housing or Console, and a crisp surface with three sliders (Glow, Glass haze, Vignette). Cathode: the phosphor (P1 green, P31 mint, P4 white, P7 blue-white, P3 amber) and the tube's ten effects. Panes have only a title. The per-screen "Scanlines and tube" and "Grain and flicker" sliders are gone: Mission has no scanlines or grain to scale, and Cathode is one tube.
+- **The phosphor changes the whole tube**: palette, halation and black-lift tint, the gallery and the template thumbnails.
+- **Audit of every element control in both dialects.** `audit.html` draws each element alone on each device, changes each control, and counts the pixels that change. That is 435 checks. Before the fixes, these did nothing:
+  - Ring keys, Indicator keys and Panel ignore the ink color. The Color control is now hidden for them.
+  - Date clock's Mode drew the same thing both ways (T+ after the date, T- before it, whichever was set). Removed.
+  - Date clock's and Countdown's Size did nothing, because the digits already fill the box. Removed; resizing the element sizes the digits.
+  - Image's Label and Moon's Label were never drawn. Removed.
+  - Image's "slot" picker was plumbing, not a choice. Removed; an image element now shows a photo drop in its inspector instead.
+  - Graph's Weather slot only matters for the hourly graph. It now shows only then, as "City".
+  - In Cathode, Bright and Vector are the same ink, so the chips now mark whichever matches the element's ink.
+- What's left in the audit is three test artifacts, not dead controls. Type-on only shows while text builds. Terminal's Rule under and Wrap need text with several long lines. Satellite sky's track count needs a whole number.
+- Surface and device controls (WebGL) were checked with before and after screenshots. Mission's Glow, Glass haze and Vignette at 0 and at maximum; one screen's glow at 0 beside another at 1; Cathode in amber.
+- Gallery thumbnails are drawn in the active dialect and phosphor, and they redraw when either changes. The gallery leaves out what the device doesn't have (Cathode has no ring keys, indicator keys, data stream or registration marks).
+
+Decision: Cathode's design notes say "no amber", but a phosphor choice was asked for, and amber (P3) is the classic terminal phosphor, so it is offered. Green stays the default.

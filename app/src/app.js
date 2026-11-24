@@ -5,7 +5,7 @@ import { DIALECTS, DIALECT_ORDER, FONT_LOADS } from "./dialects.js";
 import { MODULES, LIBRARY_ORDER } from "./modules.js";
 import "./modules3d.js";
 import { TEMPLATES, TEMPLATE_GROUPS, templateById } from "./templates.js";
-import { renderScene, W, H } from "./scene.js";
+import { renderScene, paletteOf, W, H } from "./scene.js";
 import { fromTemplate, enter, commit, elementsOn, relayout, placeNew, blankDevices, templateDevices } from "./project.js";
 import { DEVICES, deviceScreens, ownerOf, innerOf, PHOSPHORS, PHOSPHOR_ORDER } from "./devices.js";
 import { startLive, SOURCES } from "./live.js";
@@ -49,7 +49,12 @@ const shown = () => state.preview || state;
 const deviceOf = (d) => (d === state.dialect ? shown() : state).devices[d];
 const screensNow = () => deviceScreens(state.dialect, deviceOf(state.dialect));
 const activeDialect = () => state.previewDialect || state.dialect;
-const surfaceFor = (d) => ({ ...SURFACE_DEFAULTS, ...DIALECTS[d].surface, ...(state.surface[d] || {}) });
+// the surface pass, with the tube's phosphor tint on Cathode
+const surfaceFor = (d) => {
+  const ph = d === "cathode" && PHOSPHORS[(state.devices.cathode || {}).phosphor];
+  const tint = ph ? { halationTint: ph.tint, blackTint: ph.tint.map((v) => v * 0.6) } : {};
+  return { ...SURFACE_DEFAULTS, ...DIALECTS[d].surface, ...tint, ...(state.surface[d] || {}) };
+};
 
 // tplIndex: where an element came from, so Reset can bring back the original
 const tplCache = new Map();
@@ -889,7 +894,7 @@ function deviceControls() {
       const b = el("button", { class: "chip", "aria-label": ph.name, "data-tip": `${ph.name} phosphor`, "aria-pressed": String((dev.phosphor || "green") === id) }, el("i", { style: `background:${col}` }));
       let saved = dev.phosphor;
       previewable(b, () => { saved = dev.phosphor; dev.phosphor = id; }, () => { dev.phosphor = saved; },
-        () => { checkpoint(); dev.phosphor = id; saved = id; wrap.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === b))); changed(); renderThumbs(); });
+        () => { checkpoint(); dev.phosphor = id; saved = id; wrap.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === b))); changed(); renderThumbs(); drawGalleryThumbs(); });
       wrap.append(b);
     }
     kids.push(el("div", { class: "row" }, lblTip("Phosphor", "The color the tube glows"), wrap));
@@ -973,8 +978,8 @@ function buildInspector() {
     slotField || bound.length ? sect("Content", null,
       slotField ? el("div", { class: "drops one" }, dropZone(slotField)) : null,
       bound.length ? el("div", { class: "fields" }, bound.map(fieldInput)) : null) : null,
-    m.fields.length ? sect(m.label, null,
-      m.fields.map((f) => el("div", { class: "row" + (f.kind === "textarea" ? " top" : "") }, lblTip(f.label, f.tip || f.label),
+    m.fields.some((f) => !f.when || f.when(e.props)) ? sect(m.label, null,
+      m.fields.filter((f) => !f.when || f.when(e.props)).map((f) => el("div", { class: "row" + (f.kind === "textarea" ? " top" : "") }, lblTip(f.label, f.tip || f.label),
         fieldControl(f, () => e.props[f.key], (v) => { checkpointSoft(); e.props[f.key] = v; dirty = true; if (!state.playing) prerollTo = state.t; save(); thumbsSoon(); },
           (v) => { e.props[f.key] = v; dirty = true; if (!state.playing) prerollTo = state.t; })))) : null,
     D.swatches.length > 1 && usesColor(e) ? sect("Color", D.name + " palette", el("div", { class: "row" }, lblTip("Ink", "The color this element draws in"), colorChips([e]))) : null,
@@ -1076,7 +1081,7 @@ addEventListener("keydown", (e) => {
 
 // Elements whose drawing ignores the ink color (they use the dialect's
 // fixed colors); the Color control is hidden for them.
-const NO_COLOR = new Set();
+const NO_COLOR = new Set(["pane", "lamps", "knobs"]);
 const usesColor = (e) => !NO_COLOR.has(e.type);
 const GLASS = ["glass", "deep", "blue", "lilac", "rose", "periwinkle", "vermilion", "jade", "magenta", "cyan", "violet", "field"];
 const GLASS_NAMES = { glass: "Teal glass", deep: "Dark glass", blue: "Blue glass", lilac: "Lilac glass", rose: "Rose glass", periwinkle: "Periwinkle glass", vermilion: "Vermilion glass", jade: "Jade glass", magenta: "Magenta glass", cyan: "Cyan glass", violet: "Violet glass", field: "Lit field", outline: "Outline only" };
@@ -1100,8 +1105,11 @@ function colorChips(els) {
   const wrap = el("div", { class: "chips" });
   const orig = () => els.map((q) => q.color);
   let saved = orig();
+  const P = paletteOf(state.dialect, state.devices[state.dialect]);
+  const ink = (q) => P[q.color] || P.signal;
+  const NAMES = { signal: "Bright", vector: "Vector", mark: "Mark", dim: "Dim", alert: "Alert" };
   for (const k of D.swatches) {
-    const b = el("button", { class: "chip", title: `${k[0].toUpperCase() + k.slice(1)} (hover to preview)`, "aria-label": k, "aria-pressed": String(els.every((q) => q.color === k)) }, el("i", { style: `background:${D.palette[k]}` }));
+    const b = el("button", { class: "chip", "data-tip": NAMES[k] || k, "aria-label": NAMES[k] || k, "aria-pressed": String(els.every((q) => ink(q) === P[k])) }, el("i", { style: `background:${P[k]}` }));
     previewable(b, () => { saved = orig(); for (const q of els) q.color = k; }, () => els.forEach((q, i) => (q.color = saved[i])),
       () => { checkpoint(); for (const q of els) q.color = k; saved = orig(); wrap.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === b))); changed(); });
     wrap.append(b);
@@ -1327,8 +1335,9 @@ function galleryElement(type) {
 }
 let galDialect = null, galQueue = [], galCv = null;
 function drawGalleryThumbs(force) {
-  if (!force && galDialect === state.dialect) return;
-  galDialect = state.dialect;
+  const key = state.dialect + (state.dialect === "cathode" ? state.devices.cathode.phosphor : "");
+  if (!force && galDialect === key) return;
+  galDialect = key;
   galQueue = [...document.querySelectorAll("#library canvas")];
   const step = (deadline) => {
     while (galQueue.length && (!deadline || deadline.timeRemaining() > 4)) {
@@ -1336,7 +1345,7 @@ function drawGalleryThumbs(force) {
       // render at full size on one shared canvas, then fit the element's box into the tile
       galCv ||= Object.assign(document.createElement("canvas"), { width: W, height: H });
       const gg = galCv.getContext("2d");
-      try { renderScene(gg, { elements: [e] }, 5, { dialect: state.dialect, fields: state.fields, data: state.data, images: state.images, duration: 12, title: "" }); } catch {}
+      try { renderScene(gg, { elements: [e] }, 5, { dialect: state.dialect, device: { layout: "overlay", phosphor: state.devices.cathode.phosphor }, noPower: true, fields: state.fields, data: state.data, images: state.images, duration: 12, title: "" }); } catch {}
       const bw = e.w + 48, bh = e.h + 48, k = Math.min(c.width / bw, c.height / bh);
       const tg = c.getContext("2d");
       tg.fillStyle = DIALECTS[state.dialect].palette.bg; tg.fillRect(0, 0, c.width, c.height);
@@ -1364,7 +1373,8 @@ function buildLibrary() {
       let ghost = null;
       b.addEventListener("pointerenter", () => {
         const g = galleryElement(m.type);
-        ghost = { ...clone(g), id: "preview", __preview: true, x: Math.round((W - m.w) / 2), y: Math.round((H - m.h) / 2), w: m.w, h: m.h, at: -2 };
+        const si = state.selScreen ?? (selEl() ? (ownerOf(screensNow(), selEl()) || {}).i : 0) ?? 0;
+        ghost = { ...clone(g), id: "preview", __preview: true, ...placeNew(state, state.dialect, m.w, m.h, si || 0), at: -2 };
         state.elements.push(ghost); repaint();
       });
       const drop = () => { if (ghost) { state.elements = state.elements.filter((q) => q !== ghost); ghost = null; repaint(); } };
