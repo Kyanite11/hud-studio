@@ -545,3 +545,14 @@ What changed:
 - **Layers** (Advanced, left panel): grouped by screen or pane, top layer first. Click selects (Shift adds), drag reorders, the eye hides (not drawn or exported), the lock stops it being picked or moved on the artboard. Elements a device doesn't show are listed under "Not on this device", with an Add button.
 
 Checked: grid and layers in Mission; Alt-measuring; snapping during a scripted drag (the right edge locked onto the readout's center and Y onto the grid; the guide appeared and the live label cleared on release).
+
+## Phase 5: UX fixes
+
+What changed:
+- **Advanced has everything Simple has, and more.** Export is in the top bar in both views. Advanced's left panel has Templates, Gallery and Layers. With nothing selected, Advanced's inspector shows the template's content (photo drop and text fields), the dialect, the device and the surface. Selecting a photo element (Scan, Image) shows its photo drop in the inspector, and double-clicking it on the artboard opens the file picker. Checked by dropping a picture into Advanced's inspector: Scan analysed it, and the outline, colors and size stayed on the photo.
+- **Scan's overlays stay on the photo**: clipped to the photo's own box, inside its screen.
+- **Deselecting.** Esc, or a click on the empty workspace, or a click on the housing or backdrop. A click on empty glass selects that screen. That last one was broken: releasing the click ended a zero-size selection box that wiped it.
+- **The empty-state hint sits in the workspace beside the toolbar**, never on the artwork, and hides once an element is added.
+- **The Simple inspector is docked in a column beside the artboard.** It never covers the artwork, and nothing shifts when something is selected.
+- **Hover, active and focus states, measured.** A script copies every `:hover` rule onto a test class, applies it to each button in turn and computes text contrast against the real background. It covered every text button and icon button, at rest and on hover, in light and dark, Simple and Advanced. Ambient and Wallpaper and OBS hover now keep light text on the dark artboard bar. In light mode the toolbar's pressed Grid and Snap measured 2.6:1; the always-dark toolbar now keeps its own light accent. Everything else measured 3:1 or better. (Measure after the 200 ms color transitions finish; the first pass read mid-transition values.)
+- **Tooltips**: one short line saying what the control does, and the shortcut on a muted second line only where one exists. Sliders and fields take theirs from their label word (dotted underline), not from the slider. "Double-click resets" is said once, in the Shortcuts list.

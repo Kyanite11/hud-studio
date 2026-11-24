@@ -213,7 +213,7 @@ function templateList() {
   return (TEMPLATE_GROUPS.map(([gid, gname]) => el("div", { class: "tgroup" },
     el("div", { class: "tgroup-head" }, gname),
     el("div", { class: "tgroup-list" }, TEMPLATES.filter((T) => T.group === gid).map((T) => el("button", {
-      class: "recipe", "aria-pressed": String(T.id === state.templateId), title: T.blurb,
+      class: "recipe", "aria-pressed": String(T.id === state.templateId), "data-tip": T.blurb,
       onclick: () => { if (T.id !== state.templateId) { checkpoint(); loadTemplate(T.id); } },
     }, el("canvas", { width: 144, height: 81, "data-t": T.id }),
       el("span", { class: "rt" }, el("span", { class: "rn" }, T.name), el("span", { class: "ru" }, T.use))))))));
@@ -248,13 +248,13 @@ function updateFieldStatus() {
 function dropZone(f) {
   const slot = f.slot;
   const img = state.images[slot];
-  const z = el("button", { class: "drop", title: "Drop an image or click to choose", "aria-label": f.label,
+  const z = el("button", { class: "drop", "data-tip": `Drop a picture here, or click to choose one`, "aria-label": f.label,
     onclick: () => pickImage(slot),
     ondragover: (e) => { e.preventDefault(); z.classList.add("over"); },
     ondragleave: () => z.classList.remove("over"),
     ondrop: (e) => { e.preventDefault(); z.classList.remove("over"); const file = e.dataTransfer.files[0]; if (file) setImage(slot, file); },
   });
-  if (img) z.append(el("img", { src: img.src, alt: "" }), el("span", { class: "file" }, el("span", {}, f.label), el("span", { role: "button", onclick: (e) => { e.stopPropagation(); delete state.images[slot]; dirty = true; buildContent(); thumbsSoon(); } }, "Clear")));
+  if (img) z.append(el("img", { src: img.src, alt: "" }), el("span", { class: "file" }, el("span", {}, f.label), el("span", { role: "button", onclick: (e) => { e.stopPropagation(); delete state.images[slot]; dirty = true; buildContent(); buildInspector(); thumbsSoon(); } }, "Clear")));
   else z.append(el("span", { class: "empty" }, icon("i-frame"), el("span", {}, f.label), el("span", { class: "num" }, "Drop or click")));
   return z;
 }
@@ -266,7 +266,7 @@ let imgId = 0;
 function setImage(slot, file) {
   if (!file.type.startsWith("image/")) { toast("That file isn't an image. Try a PNG, JPG or WebP."); return; }
   const img = new Image();
-  img.onload = () => { img.__id = ++imgId; state.images[slot] = img; dirty = true; if (!state.playing) prerollTo = state.t; buildContent(); thumbsSoon(); };
+  img.onload = () => { img.__id = ++imgId; state.images[slot] = img; dirty = true; if (!state.playing) prerollTo = state.t; buildContent(); buildInspector(); thumbsSoon(); };
   img.onerror = () => toast("Couldn't read that image. Try another file.");
   img.src = URL.createObjectURL(file);
 }
@@ -274,7 +274,7 @@ function setImage(slot, file) {
 function buildDialects() {
   $("#dialects").replaceChildren(...DIALECT_ORDER.map((id) => {
     const D = DIALECTS[id];
-    return el("button", { class: "dcard", "aria-pressed": String(id === state.dialect), title: D.blurb,
+    return el("button", { class: "dcard", "aria-pressed": String(id === state.dialect), "data-tip": D.blurb + " Hover to preview.",
       onclick: () => setDialect(id),
       onpointerenter: () => { if (id !== state.dialect) { state.previewDialect = id; dirty = true; updateMonitorLabels(); } },
       onpointerleave: () => { if (state.previewDialect) { state.previewDialect = null; dirty = true; updateMonitorLabels(); } },
@@ -480,7 +480,7 @@ function buildLibraryList() { // the old text list, kept for narrow screens
   for (const type of LIBRARY_ORDER) { const m = MODULES[type]; (groups[m.group] ||= []).push(m); }
   $("#library").replaceChildren(...Object.entries(groups).map(([g, mods]) => el("div", { class: "group" },
     el("div", { class: "group-head legend" }, g),
-    mods.map((m) => el("button", { class: "mod", title: `Add ${m.label.toLowerCase()}`, onclick: () => addElement(m.type) }, el("span", {}, m.label), icon("i-plus"))))));
+    mods.map((m) => el("button", { class: "mod", "data-tip": `Add ${m.label.toLowerCase()}`, onclick: () => addElement(m.type) }, el("span", {}, m.label), icon("i-plus"))))));
 }
 
 // ---- history: snapshots of the editable project, taken before each change
@@ -777,6 +777,8 @@ overlay.addEventListener("pointermove", (ev) => {
   const [x, y] = toCanvas(ev);
   const dx = x - drag.x0, dy = y - drag.y0;
   if (drag.marquee) {
+    if (!drag.boxed && Math.hypot(dx, dy) < 4) return;
+    drag.boxed = true;
     const r = { x: Math.min(x, drag.x0), y: Math.min(y, drag.y0), w: Math.abs(dx), h: Math.abs(dy) };
     const m = $("#marquee"); m.hidden = false; Object.assign(m.style, pct(r));
     const hits = state.elements.filter((e) => !e.off && !e.hidden && !e.locked && e.x < r.x + r.w && e.x + e.w > r.x && e.y < r.y + r.h && e.y + e.h > r.y).map((e) => e.id);
@@ -858,7 +860,7 @@ function settleInScreens(els, orig) {
 const endDrag = () => {
   const d = drag; drag = null;
   overlay.classList.remove("drag"); showGuides([], []);
-  if (d && d.marquee) { $("#marquee").hidden = true; selectMany(state.sel); }
+  if (d && d.marquee) { $("#marquee").hidden = true; if (d.boxed) selectMany(state.sel); }
   else if (d && d.moved) { if (!d.handle) settleInScreens(d.orig.map((o) => o.e), d.orig); positionSel(); buildInspector(); changed(); }
   else positionSel();
 };
@@ -1295,7 +1297,7 @@ function glassSwatches(tones, get, set, preview) {
   const wrap = el("div", { class: "chips glass" });
   let saved = get();
   for (const tone of tones) {
-    const b = el("button", { class: "chip" + (tone === "outline" ? " outline" : ""), title: GLASS_NAMES[tone] || tone, "aria-label": GLASS_NAMES[tone] || tone, "aria-pressed": String(get() === tone) }, el("i", { style: `background:${glassColor(tone)}` }));
+    const b = el("button", { class: "chip" + (tone === "outline" ? " outline" : ""), "data-tip": GLASS_NAMES[tone] || tone, "aria-label": GLASS_NAMES[tone] || tone, "aria-pressed": String(get() === tone) }, el("i", { style: `background:${glassColor(tone)}` }));
     previewable(b, () => { saved = get(); (preview || set)(tone); }, () => (preview || set)(saved),
       () => { set(tone); saved = tone; wrap.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === b))); });
     wrap.append(b);
@@ -1307,7 +1309,7 @@ function choiceButtons(spec, get, set, preview) {
   const wrap = el("div", { class: spec.options.length <= 3 ? "seg fill" : "choices", role: "group", "aria-label": spec.label });
   let saved = get();
   for (const [v, l] of spec.options) {
-    const b = el("button", { "aria-pressed": String(String(get()) === v), title: `${l} (hover to preview)` }, l);
+    const b = el("button", { "aria-pressed": String(String(get()) === v) }, l);
     previewable(b, () => { saved = get(); (preview || set)(v); }, () => (preview || set)(saved),
       () => { set(v); saved = v; wrap.querySelectorAll("button").forEach((c) => c.setAttribute("aria-pressed", String(c === b))); });
     wrap.append(b);
@@ -1321,7 +1323,7 @@ function slider({ label, min, max, step, def, get, set, fmt = (v) => v.toFixed(2
   const span = max - min, st = step || span / 200;
   const pctOf = (v) => ((v - min) / span) * 100;
   const fill = el("i", { class: "fill" }), knob = el("i", { class: "knob" }), tick = el("i", { class: "tick", style: `left:${pctOf(def)}%` });
-  const track = el("div", { class: "track", role: "slider", tabindex: "0", "aria-label": label, "aria-valuemin": min, "aria-valuemax": max, title: `${label}. Double-click resets; Shift-drag for fine control` }, el("b"), fill, tick, knob);
+  const track = el("div", { class: "track", role: "slider", tabindex: "0", "aria-label": label, "aria-valuemin": min, "aria-valuemax": max }, el("b"), fill, tick, knob);
   const out = el("input", { class: "val num", value: fmt(+get()), "aria-label": label + " value", spellcheck: "false" });
   const show = (v) => { const p = pctOf(v); fill.style.width = p + "%"; knob.style.left = p + "%"; track.setAttribute("aria-valuenow", v); if (document.activeElement !== out) out.value = fmt(v); };
   const put = (v) => { v = Math.max(min, Math.min(max, Math.round(v / st) * st)); set(v); show(v); };
@@ -1390,6 +1392,8 @@ function textKeyOf(e) {
 }
 function editInline(e) {
   if (!e) return;
+  // a photo element: double-click (or Enter) picks the picture
+  if (e.props && e.props.slot && ["image", "scan", "map"].includes(e.type)) { pickImage(e.props.slot); return; }
   const key = textKeyOf(e);
   if (!key) { const f = $("#inspector input, #inspector textarea"); if (f) f.focus(); return; }
   const get = () => (key.fields ? key.fields.map((f) => state.fields[f]).join("\n") : e.props[key.prop]);
@@ -1543,7 +1547,7 @@ function buildLibrary() {
   $("#library").replaceChildren(blank, ...Object.entries(groups).map(([g, mods]) => el("div", { class: "group" },
     el("div", { class: "group-head legend" }, g),
     el("div", { class: "tiles" }, mods.map((m) => {
-      const b = el("button", { class: "tile", title: `${m.label}. Hover to preview on the screen, click to add` }, el("canvas", { width: 160, height: 90, "data-type": m.type }), el("span", {}, m.label));
+      const b = el("button", { class: "tile", "data-tip": `Add ${m.label.toLowerCase()} (hover to preview)` }, el("canvas", { width: 160, height: 90, "data-type": m.type }), el("span", {}, m.label));
       let ghost = null;
       b.addEventListener("pointerenter", () => {
         const g = galleryElement(m.type);
@@ -1679,7 +1683,7 @@ function showCoach() {
       el("div", { class: "coach-step num" }, `${coachAt + 1} of ${COACH.length}`),
       el("h3", {}, title), el("p", {}, body),
       el("div", { class: "coach-act" },
-        el("button", { class: "btn", onclick: endCoach, title: "Skip the tour (Esc). Press ? to see it again" }, "Skip"),
+        el("button", { class: "btn", onclick: endCoach, "data-tip": "Skip the tour. Press ? to see it again", "data-kbd": "Esc" }, "Skip"),
         el("button", { class: "btn primary", onclick: () => { coachAt++; showCoach(); } }, last ? "Done" : "Next"))));
   document.body.append(card);
   const ring = card.querySelector(".coach-ring"), cc = card.querySelector(".coach-card");
@@ -1695,25 +1699,29 @@ function showCoach() {
 addEventListener("keydown", (ev) => { if (coachAt >= 0 && ev.key === "Escape") endCoach(); }, true);
 addEventListener("resize", () => { if (coachAt >= 0) showCoach(); });
 
-// ---- tooltips on every control, with shortcuts
+// ---- tooltips: one short line saying what the control does, and the
+// keyboard shortcut on a muted second line where there is one. Sliders and
+// fields are explained by their label word, not by the control itself.
 const tip = el("div", { class: "tip", role: "tooltip", hidden: true });
 document.body.append(tip);
 let tipTimer = 0, tipFor = null;
-const KBD = { undoBtn: "Ctrl+Z", redoBtn: "Ctrl+Shift+Z", playBtn: "Space", snapBtn: null, exportVideo: null };
+const KBD = { playBtn: "Space", loopBtn: null };
 function tipText(n) {
   if (n.title) { n.dataset.tip = n.title; n.removeAttribute("title"); }
-  return n.dataset.tip || n.getAttribute("aria-label") || "";
+  return n.dataset.tip || (n.matches("button, a.btn") ? n.getAttribute("aria-label") : "") || "";
 }
 document.addEventListener("pointerover", (ev) => {
-  const n = ev.target.closest("button, [role=slider], select, input, a.btn, .recipe, .dcard");
+  const n = ev.target.closest("[data-tip], [title], button, a.btn");
   if (n === tipFor) return;
   tipFor = n; clearTimeout(tipTimer); tip.hidden = true;
-  if (!n || n.closest(".ctxmenu") || state.ambient) return;
-  const text = tipText(n); if (!text) return;
+  if (!n || n.closest(".ctxmenu") || state.ambient || n.matches("[role=slider], input, textarea")) return;
+  let text = tipText(n); if (!text) return;
+  // an old-style "(Ctrl+Z)" at the end moves to the second line
+  const m = /\s*\(([^)]*(Ctrl|Shift|Space|Del|Esc|Enter)[^)]*)\)\s*$/.exec(text);
+  if (m) text = text.slice(0, m.index);
+  const k = n.dataset.kbd || KBD[n.id] || (m ? m[1] : null);
   tipTimer = setTimeout(() => {
-    const m = /\(([^)]*(Ctrl|Shift|Space|Del|Esc|Enter)[^)]*)\)\s*$/.exec(text);
-    const k = KBD[n.id] || (m ? m[1] : null);
-    tip.replaceChildren(el("span", {}, m ? text.slice(0, m.index).trim() : text), k ? el("kbd", {}, k) : null);
+    tip.replaceChildren(...[el("span", { class: "t1" }, text), k ? el("span", { class: "t2" }, k) : null].filter(Boolean));
     tip.hidden = false;
     const r = n.getBoundingClientRect(), tr = tip.getBoundingClientRect();
     let y = r.bottom + 8; if (y + tr.height > innerHeight - 8) y = r.top - tr.height - 8;

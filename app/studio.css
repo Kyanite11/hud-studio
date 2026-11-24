@@ -377,8 +377,8 @@ html.ambient, html.ambient body { overflow: hidden; }
 kbd { font: var(--type-num); font-size: 10px; color: var(--text-lo); }
 
 /* tooltips */
-.tip { position: fixed; z-index: 50; max-width: 280px; display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: var(--r-1); background: var(--text-hi); color: var(--bg-panel); font: var(--type-label); font-size: 11px; pointer-events: none; }
-.tip kbd { color: var(--bg-active); padding: 1px 4px; border-radius: 2px; background: color-mix(in srgb, var(--bg-panel) 14%, transparent); }
+.tip { position: fixed; z-index: 50; max-width: 260px; display: grid; gap: 2px; padding: 6px 8px; border-radius: var(--r-1); background: var(--text-hi); color: var(--bg-panel); font: var(--type-label); font-size: 11px; line-height: 15px; pointer-events: none; }
+.tip .t2 { font: var(--type-num); font-size: 10px; opacity: .62; }
 
 /* coach marks */
 .coach { position: fixed; inset: 0; z-index: 45; pointer-events: none; }
@@ -403,7 +403,9 @@ kbd { font: var(--type-num); font-size: 10px; color: var(--text-lo); }
 .toolbar .tbtn { width: 32px; height: 32px; color: oklch(1 0 0 / .7); }
 .toolbar .tbtn:hover:not(:disabled) { background: oklch(1 0 0 / .1); color: #fff; }
 .toolbar .tbtn:disabled { opacity: .35; cursor: default; }
-.toolbar .tbtn.tog[aria-pressed="true"] { background: oklch(1 0 0 / .14); color: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent-soft); }
+/* the toolbar is always dark, so it keeps the dark-mode soft accent in both modes */
+.toolbar { --tb-accent: oklch(from var(--accent) 0.74 calc(c * 0.55) h); }
+.toolbar .tbtn.tog[aria-pressed="true"] { background: oklch(1 0 0 / .14); color: var(--tb-accent); box-shadow: inset 0 -2px 0 var(--tb-accent); }
 .toolbar .tsep { width: 1px; height: 20px; margin: 0 6px; background: oklch(1 0 0 / .14); }
 .toolbar .num { color: oklch(1 0 0 / .55); padding: 0 8px; min-width: 150px; white-space: nowrap; }
 .gsize { display: flex; gap: 2px; }

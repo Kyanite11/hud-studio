@@ -1473,6 +1473,17 @@ def("scan", {
 // Name plate for a lower third: a rule draws, the plate opens, name and
 // title settle. Mission: a glass plate with a red index mark. Cathode: an
 // inverse bar with the title on a bracketed line beneath.
+// Scan's analysis (brackets, measure lines, the ID-match panel) stays on
+// the photo: it is clipped to the element's own box (plus its corner ticks),
+// inside the screen it already belongs to.
+{
+  const drawScan = MODULES.scan.draw;
+  MODULES.scan.draw = (c) => {
+    c.g.save(); c.g.beginPath(); c.g.rect(-14, -14, c.w + 28, c.h + 28); c.g.clip();
+    try { drawScan(c); } finally { c.g.restore(); }
+  };
+}
+
 def("plate", {
   label: "Name plate", group: "Text", w: 820, h: 170, color: "signal",
   props: { name: "NAME", title: "TITLE", code: "ID 07" },

@@ -47,7 +47,7 @@
     <div class="spacer"></div>
     <a class="toplink hide-narrow" href="showcase.html">Made with HUD Studio</a>
     <div class="seg" role="group" aria-label="Color mode" id="modeSeg">
-      <button data-m="light" aria-pressed="false" title="Light studio">Light</button><button data-m="dark" aria-pressed="true" title="Dark studio">Dark</button>
+      <button data-m="light" aria-pressed="false" data-tip="Light studio">Light</button><button data-m="dark" aria-pressed="true" data-tip="Dark studio">Dark</button>
     </div>
     <div class="seg" role="group" aria-label="View" id="viewSeg">
       <button data-v="simple" aria-pressed="true" data-tip="Templates and your content, edited on the artboard">Simple</button><button data-v="advanced" aria-pressed="false" data-tip="Everything in Simple, plus the gallery, layers, blank layouts and timing">Advanced</button>
@@ -108,11 +108,11 @@
 
   <section class="playbar" aria-label="Playback">
     <div class="transport">
-      <button class="play" id="playBtn" aria-label="Pause" title="Play / pause (Space)"><svg class="icon"><use href="#i-pause"/></svg></button>
+      <button class="play" id="playBtn" aria-label="Pause" data-tip="Play or pause" data-kbd="Space"><svg class="icon"><use href="#i-pause"/></svg></button>
       <div class="tc"><span class="now" id="tcNow">00:00</span><span class="num" id="tcDur">/ 00:12</span></div>
     </div>
     <div class="beatline" id="beatline"></div>
-    <div class="loopctl"><button class="tbtn on" id="loopBtn" aria-pressed="true" title="Loop" aria-label="Loop"><svg class="icon"><use href="#i-loop"/></svg></button><span id="loopLbl">Loop</span></div>
+    <div class="loopctl"><button class="tbtn on" id="loopBtn" aria-pressed="true" data-tip="Loop: play it again from the start" aria-label="Loop"><svg class="icon"><use href="#i-loop"/></svg></button><span id="loopLbl">Loop</span></div>
   </section>
 
   <section class="deck simple-only" aria-label="Controls">
@@ -146,9 +146,9 @@
 </div>
 
 <dialog class="help" id="helpDlg" aria-labelledby="helpTitle">
-  <div class="help-head"><h2 id="helpTitle">Use as wallpaper or stream source</h2><button class="tbtn" id="helpClose" aria-label="Close" title="Close (Esc)">✕</button></div>
+  <div class="help-head"><h2 id="helpTitle">Use as wallpaper or stream source</h2><button class="tbtn" id="helpClose" aria-label="Close" data-tip="Close" data-kbd="Esc">✕</button></div>
   <p>Every screen has a link that plays it fullscreen, looping, with no interface. The link holds the whole screen: template, dialect, your text and layout. Nothing is uploaded. Dropped images aren't included.</p>
-  <div class="linkrow"><input id="shareUrl" readonly aria-label="Screen link"><button class="btn" id="copyLink" title="Copy the link">Copy link</button><a class="btn" id="openLink" target="_blank" rel="noopener" title="Open the link in a new tab">Open</a></div>
+  <div class="linkrow"><input id="shareUrl" readonly aria-label="Screen link"><button class="btn" id="copyLink" data-tip="Copy the link">Copy link</button><a class="btn" id="openLink" target="_blank" rel="noopener" data-tip="Open the link in a new tab">Open</a></div>
   <ol class="uses">
     <li><b>Fullscreen tab or screensaver.</b> Open the link, then double-click or press F. The cursor hides after 3 seconds.</li>
     <li><b>Desktop wallpaper.</b> On Windows, in Lively Wallpaper choose Add wallpaper and paste the link; in Wallpaper Engine choose Open wallpaper, then Open from URL. On a Mac, in Plash choose Add website. For ultrawide screens, add <code>?fit=cover</code> before the <code>#</code> to fill the screen.</li>
