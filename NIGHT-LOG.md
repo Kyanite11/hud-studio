@@ -424,3 +424,10 @@ Your notes after the last run changed the brief: don't build the whole physical 
 - **First run**: three coach marks (pick a screen, click anything to edit, export or go Ambient), skippable, remembered, replay with `?`.
 - **Tooltips** on every control (styled, shown after 450 ms, with the shortcut in a key cap when there is one). Controls without a title use their accessible name.
 - Checked in the browser: coach marks, floating inspector, context menu, inline edit, gallery thumbnails, a blank 3-screen console with a hover preview clipped to its screen. Error sweep over all templates with selections: none.
+
+## Phase 4: control polish
+
+- **Sliders** (`slider()` in app.js, used by the surface, per-screen and every range field): no outline box, a 2 px track with a fill, a 1 px tick at the default, a round knob with a focus ring. Double-click resets to the default; Shift-drag moves at a tenth of the speed; the value is an editable number (Enter commits); arrow keys step (Shift for fine), Home and End jump.
+- **Soft accent.** New token `--accent-soft`: the accent's hue at L 0.72 and about half the chroma in dark mode (L 0.58, 0.62× chroma in light). Selection, handles, the selection tag, pressed segments, chips, toggles, the current beat, lanes, focus rings, the marquee and every wash or line derived from the accent now use it. Full-strength vermilion is left only on Export.
+- **Spacing audit.** Every padding, gap and margin in `studio.css` is now on the 4 px scale (`3→4, 5→4, 6→8, 10→12, 14→12, 18→16, 20→24, 22→24`). Fixed sizes (control heights, the 26 px compact row) were left as the design system defines them.
+- Checked: dark and light, the screen inspector, slider value edit (1.5) and double-click reset (back to 1).

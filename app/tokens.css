@@ -107,11 +107,19 @@
   --acc-l-max: 0.6;
 }
 
-/* Derived: accent used as text or a thin line, clamped to read on the surface */
+/* Derived. Full-strength --accent is kept for the one primary action
+   (Export). Everything active or selected uses --accent-soft: the same hue,
+   less saturated, so a selection or a pressed segment never shouts. */
+:root, [data-mode="dark"] {
+  --accent-soft: oklch(from var(--accent) 0.72 calc(c * 0.52) h);
+}
+[data-mode="light"] {
+  --accent-soft: oklch(from var(--accent) 0.58 calc(c * 0.62) h);
+}
 :root, [data-mode] {
-  --accent-text: oklch(from var(--accent) clamp(var(--acc-l-min), l, var(--acc-l-max)) c h);
-  --accent-wash: oklch(from var(--accent) l c h / 0.12);
-  --accent-line: oklch(from var(--accent) l c h / 0.5);
+  --accent-text: oklch(from var(--accent-soft) clamp(var(--acc-l-min), l, var(--acc-l-max)) c h);
+  --accent-wash: oklch(from var(--accent-soft) l c h / 0.13);
+  --accent-line: oklch(from var(--accent-soft) l c h / 0.55);
 }
 
 @media (prefers-reduced-motion: reduce) {
