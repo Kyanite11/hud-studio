@@ -32,7 +32,7 @@ Done 2026-11-24: in flowed layouts, pictures, maps and plots stay within 1.2× o
 - **Moon in the Mission style.** The moon is a photo and doesn't match the wireframe look. Draw it accurately (real maria and major craters, correct phase) as vector linework: contour rings for craters, hatched maria, and a terminator line.
 - **Backdrop options.** Mission: keep the metal housing, and add a tighter margin option. Cathode: the tube floats in black, which reads oddly. Options: (a) a terminal bezel and case around the tube, (b) "Fill": the tube fills the whole artboard (best for wallpapers and screensavers), (c) black. Probably default Cathode to Fill.
 - **Real screensavers.** Windows: a .scr is just an .exe. Wrap the ambient page in a small WebView2 or Electron shell renamed .scr (it handles /s to run, /c for settings, /p for preview). Mac: a .saver bundle built around WKWebView. Both are doable as packaging work, but they need a build step and code signing (Mac) or a SmartScreen warning (Windows). Until then, use Lively Wallpaper or Wallpaper Engine (Windows) or Plash (Mac) with the Wallpaper link.
-- **Ambient discoverability.** Show a small "Esc to return to the studio" hint for a few seconds, and an on-screen exit button when the mouse moves.
+- (Done 2026-11-24: a "Back to the studio" button appears on mouse move.) **Ambient discoverability.** Show a small "Esc to return to the studio" hint for a few seconds, and an on-screen exit button when the mouse moves.
 
 - Resize and split screens on the artboard, within the device's rules.
 - A hand pass on each template's device layouts, especially Cathode's sparse panes.

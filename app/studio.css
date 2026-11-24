@@ -499,3 +499,9 @@ kbd { font: var(--type-num); font-size: 10px; color: var(--text-lo); }
 .choices.stack { flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
 .choices.stack button { height: auto; min-height: 30px; padding: 6px 10px; text-align: left; white-space: normal; line-height: 16px; }
 .inspector .row:has(> .choices.stack) { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+
+/* Ambient exit: only in ambient, hidden with the cursor when idle */
+.amb-exit { display: none; }
+html.ambient .amb-exit { display: block; position: fixed; top: 20px; right: 20px; z-index: 60; height: 32px; padding: 0 14px; border-radius: var(--r-1); border: 1px solid oklch(1 0 0 / .25); background: oklch(0 0 0 / .55); color: #e8eef0; font: var(--type-label); cursor: pointer; transition: opacity .3s; }
+html.ambient .amb-exit:hover { background: oklch(0 0 0 / .8); border-color: oklch(1 0 0 / .5); }
+html.ambient.idle .amb-exit { opacity: 0; pointer-events: none; }

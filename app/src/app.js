@@ -1799,3 +1799,11 @@ window.__hud = { newLayout, startCoach, reorder, resetSelected, editInline, ente
   h.addEventListener("dblclick", () => { setH(null); store.set("hud-studio-deck-h", null); });
   h.addEventListener("keydown", (e) => { const s = e.key === "ArrowUp" ? 24 : e.key === "ArrowDown" ? -24 : 0; if (s) { e.preventDefault(); setH(cur() + s); store.set("hud-studio-deck-h", cur()); } });
 }
+
+// ---- Ambient: an exit button that shows while the mouse moves and fades
+// with the cursor after 3 s of stillness.
+{
+  const b = el("button", { class: "amb-exit", "aria-label": "Back to the studio", "data-kbd": "Esc" }, "Back to the studio");
+  b.addEventListener("click", () => exitAmbient());
+  document.body.append(b);
+}
