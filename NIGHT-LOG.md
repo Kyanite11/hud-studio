@@ -523,3 +523,13 @@ What changed:
 - Gallery thumbnails are drawn in the active dialect and phosphor, and they redraw when either changes. The gallery leaves out what the device doesn't have (Cathode has no ring keys, indicator keys, data stream or registration marks).
 
 Decision: Cathode's design notes say "no amber", but a phosphor choice was asked for, and amber (P3) is the classic terminal phosphor, so it is offered. Green stays the default.
+
+## Phase 3: screens behave like screens
+
+What changed:
+- **Power-on.** Every screen starts as black glass, dark with a faint reflection along the top. Then it powers on like a CRT: a dot stretches into a bright line (0.12 s), the line opens into the raster (0.16 s), and the phosphor warms from 30 % to full brightness (0.6 s). Content builds only once its screen is open. Mission's screens come on one after another, 0.16 s apart. Cathode's tube comes on once, then its panes print. On the outro the raster collapses back to a line and a dot.
+- **In Mission the housing is there before power-on.** The metal, the outline and the keys are drawn unlit; the keys and ring keys light up with the screens.
+- **Elements belong to their screen and are clipped to it** (Phase 1). A dragged element now lands wholly inside the screen its center was dropped in. An element moved into a screen too small for it shrinks to fit, its text size with it. Nothing is left on the housing or the backdrop.
+- **Fixed a paused-redraw bug.** With Mission's zero persistence, a pending "pre-roll" never cleared, so the phosphor trail was held: while paused, an edit left the old frame on screen under the new one. The trail is now cleared on every paused redraw.
+
+Checked: Mission console at 0.05, 0.24, 0.42 and 1.1 s (unlit housing, then a line, then a raster, one screen at a time); Cathode at 0.24 and 0.75 s; and a drag from screen 1 into the smaller screen 2.

@@ -137,8 +137,11 @@ function drawFrame(t, forExport = false) {
   const d = activeDialect();
   const surface = surfaceFor(d);
   const project = { elements: elementsOn(shown(), d, state.dialect) };
-  if (prerollTo != null && post.ready && surface.persistence > 0) {
-    for (let tp = Math.max(0, prerollTo - 0.5); tp < prerollTo; tp += 1 / 60) {
+  if (prerollTo != null && post.ready) {
+    // a seek or an edit while paused: rebuild the phosphor trail from just
+    // before this moment (or clear it, when the dialect has none)
+    post.resetTrail();
+    if (surface.persistence > 0) for (let tp = Math.max(0, prerollTo - 0.5); tp < prerollTo; tp += 1 / 60) {
       const r = renderScene(srcG, project, tp, sceneOpts(d, tp, forExport));
       post.render(src, surface, tp, { alpha: state.transparent, mask: r && r.screens });
     }
@@ -697,9 +700,30 @@ overlay.addEventListener("pointermove", (ev) => {
   showGuides(gx, gy);
   dirty = true; positionSel(); syncGeom();
 });
+// After a move, each element sits wholly inside the screen (or pane) its
+// center landed in: nothing is left on the housing or the backdrop.
+function settleInScreens(els, orig) {
+  const scr = screensNow();
+  const q = state.dialect === "cathode" ? (v) => Math.round(v / 12) * 12 : Math.round;
+  for (const e of els) {
+    const s = ownerOf(scr, e); if (!s) continue;
+    // moved into another screen that is too small for it: it shrinks to fit
+    const o = orig && orig.find((z) => z.e === e);
+    const from = o && ownerOf(scr, { x: o.x, y: o.y, w: o.w, h: o.h });
+    const r = s.clear ? s : innerOf(state.dialect, s);
+    if (from && from !== s && (e.w > r.w || e.h > r.h)) {
+      const k = Math.min(r.w / e.w, r.h / e.h);
+      e.w = q(e.w * k); e.h = q(e.h * k);
+      if (typeof e.props.size === "number") e.props.size = Math.max(8, Math.round(e.props.size * k));
+      e.x = r.x + (r.w - e.w) / 2;
+    }
+    const lim = (v, lo, len, size) => (size >= len ? lo : Math.max(lo, Math.min(lo + len - size, v)));
+    e.x = q(lim(e.x, s.x, s.w, e.w)); e.y = q(lim(e.y, s.y, s.h, e.h));
+  }
+}
 const endDrag = () => {
   if (drag && drag.marquee) { $("#marquee").hidden = true; selectMany(state.sel); }
-  else if (drag && drag.moved) changed();
+  else if (drag && drag.moved) { if (!drag.handle) settleInScreens(drag.orig.map((o) => o.e), drag.orig); positionSel(); buildInspector(); changed(); }
   drag = null; overlay.classList.remove("drag"); showGuides([], []);
 };
 overlay.addEventListener("pointerup", endDrag);
