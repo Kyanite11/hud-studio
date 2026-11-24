@@ -18,7 +18,7 @@ Done 2026-11-24: in flowed layouts, pictures, maps and plots stay within 1.2× o
 - **Callout leader lines cross under their label.** The line sometimes leaves from the label's left edge and runs to a point to the right of it, so it crosses under the text. It should attach to the label's side nearest the target: the right edge when the target is to the right, the left edge when it's to the left, and the top or bottom when the target is mostly above or below. The line should never pass behind the label.
 - **Callout anchors** (the line from a point on the station or globe to its label) sometimes land on an empty or hidden part of the model. Pick anchors that are visible from the current view, and hide a callout while its anchor is behind the model.
 - Layout switching: fixed. It now re-flows from the template's own design, and merged screens become columns. Elements you placed by hand are reset when you change layout (Ctrl+Z undoes it). Later: keep hand-placed boxes.
-- **The Simple panel handle** can make the artboard quite small at its maximum. Consider keeping the artboard at least 360 px tall.
+- (Done 2026-11-24: the artboard area keeps at least 380 px.) **The Simple panel handle** could make the artboard quite small at its maximum. Consider keeping the artboard at least 360 px tall.
 
 ## UI polish
 

@@ -1785,7 +1785,7 @@ window.__hud = { newLayout, startCoach, reorder, resetSelected, editInline, ente
   const studio = document.querySelector(".studio"), bar = document.querySelector(".playbar");
   const h = el("div", { class: "deck-grip simple-only", role: "separator", "aria-orientation": "horizontal", "aria-label": "Resize the bottom panel", tabindex: "0", "data-tip": "Drag to resize the panel", "data-kbd": "Double-click resets" });
   bar.append(h);
-  const clamp = (v) => Math.max(200, Math.min(innerHeight - 420, v));
+  const clamp = (v) => Math.max(200, Math.min(innerHeight - 52 - 60 - 380, v));
   const setH = (v) => { studio.style.setProperty("--deck-h", v == null ? "" : Math.round(clamp(v)) + "px"); };
   const saved = store.get("hud-studio-deck-h"); if (saved) setH(saved);
   const cur = () => parseFloat(getComputedStyle(studio).getPropertyValue("--deck-h")) || 330;
