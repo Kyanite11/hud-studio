@@ -52,3 +52,12 @@ Done 2026-11-24: in flowed layouts, pictures, maps and plots stay within 1.2× o
 - **Shared rules that are already systemic:** the stretch cap (devices.js), readable glass (readableFace), and the controls-only-where-they-apply list. Keep new fixes in this form, not per template.
 - **A first-run walkthrough of the hard parts:** templates vs elements, screens vs backdrop, layouts.
 - **Keep hand-placed boxes on layout switch** (today the template's design wins; Ctrl+Z undoes it).
+
+## Timeline rethink (user feedback 2026-11-24, do early next session)
+
+The user's point, which is right: these screens power on, build in about 1–3 s, and then stay live. Nobody needs to edit a multi-track timeline, and looping power on/off makes no sense for wallpapers, stream screens or ambient use.
+- **Hold live is the default for every template.** After the build, the screen stays on and keeps animating forever.
+- **"Play once" (power on, hold, power off) is an export option only,** for video clips such as an intro, an outro or a lower third that has to end. No looping power cycles in the studio.
+- **Replace the lanes with a small "Build" control:** speed (fast / normal / slow) and order (top to bottom, screen by screen, all at once). Each element gets a "Starts at" number in its inspector for the rare tweak.
+- **The play bar shrinks to:** replay the power-on, pause, and the beat strip only if the template has narrative beats.
+- If any per-element timing stays visible, it must be editable: drag a bar, or type the value.
