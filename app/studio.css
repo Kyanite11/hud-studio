@@ -315,3 +315,85 @@ html.ambient, html.ambient body { overflow: hidden; }
 /* frame option */
 .opts-row { display: flex; align-items: center; gap: 12px; }
 .seg-lbl { font: 500 12px/16px var(--font-sans); color: var(--text-lo); padding: 0 8px 0 2px; align-self: center; }
+
+/* ---------- One editing model ---------- */
+.studio { position: relative; }
+/* Simple: the inspector floats over the monitor while something is selected */
+[data-view="simple"] .inspector { position: absolute; right: var(--s-5); top: calc(var(--bar-h) + 44px); width: 300px; max-height: calc(100% - var(--bar-h) - var(--play-h) - var(--deck-h) - 60px);
+  z-index: 5; border: var(--hair) solid var(--line-strong); border-radius: var(--r-2); box-shadow: 0 12px 32px rgba(0,0,0,.35); }
+[data-view="simple"]:not([data-sel]) .inspector { display: none; }
+[data-view="simple"] .inspector .insp-title { height: 40px; }
+
+/* visual pickers */
+.chips.glass .chip { width: 26px; height: 26px; padding: 3px; }
+.chips.glass .chip i { border-radius: 3px; }
+.chip.outline i { border: 1px solid var(--text-lo); }
+.seg.fill { display: flex; width: 100%; }
+.seg.fill button { flex: 1; padding: 0 var(--s-2); }
+.choices { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.choices button { height: 26px; padding: 0 var(--s-3); border-radius: var(--r-1); border: var(--hair) solid var(--line); background: transparent; color: var(--text-mid); font: var(--type-label); font-size: 11px; }
+.choices button:hover { color: var(--text-hi); border-color: var(--line-strong); }
+.choices button[aria-pressed="true"] { color: var(--text-hi); border-color: var(--accent-line); background: var(--accent-wash); }
+
+/* sliders: thin track, a tick at the default, editable value */
+.slider { grid-template-columns: minmax(0, 1fr) 48px; }
+.track { position: relative; height: 20px; cursor: ew-resize; touch-action: none; outline-offset: 4px; }
+.track b { position: absolute; left: 0; right: 0; top: 9px; height: 2px; border-radius: 1px; background: var(--line-strong); }
+.track .fill { position: absolute; left: 0; top: 9px; height: 2px; border-radius: 1px; background: var(--text-mid); }
+.track .tick { position: absolute; top: 5px; width: 1px; height: 10px; margin-left: -0.5px; background: var(--text-lo); }
+.track .knob { position: absolute; top: 4px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--text-hi); box-shadow: 0 0 0 3px var(--bg-panel); transition: transform var(--dur-quick) var(--ease-precise); }
+.track:hover .knob, .track.on .knob { transform: scale(1.15); }
+.track:focus-visible .knob { box-shadow: 0 0 0 3px var(--bg-panel), 0 0 0 5px var(--accent); }
+.slider .val { width: 100%; height: 22px; border: 0; border-radius: var(--r-1); background: transparent; color: var(--text-hi); text-align: right; padding: 0 2px; outline: 0; }
+.slider .val:hover { background: var(--bg-raised); }
+.slider .val:focus { background: var(--bg-raised); box-shadow: inset 0 0 0 1px var(--accent); }
+
+/* gallery */
+.library .panel-head .hint { font-size: 11px; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); padding: 0 var(--s-4) var(--s-2); }
+.tile { display: grid; gap: 4px; padding: 4px; border: var(--hair) solid transparent; border-radius: var(--r-2); background: transparent; color: var(--text-mid); font: var(--type-label); font-size: 11px; text-align: left; }
+.tile canvas { width: 100%; aspect-ratio: 16 / 9; height: auto; display: block; border-radius: var(--r-1); background: #000; }
+.tile span { padding: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile:hover { border-color: var(--line-strong); color: var(--text-hi); background: var(--bg-raised); }
+.newlayout .hint { margin: 0 var(--s-5) var(--s-3); font-size: 11px; }
+.layouts { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-2); padding: 0 var(--s-4) var(--s-2); }
+.lay { display: grid; gap: 4px; justify-items: center; padding: 6px 4px; border: var(--hair) solid var(--line); border-radius: var(--r-2); background: transparent; color: var(--text-mid); font: var(--type-label); font-size: 10px; }
+.lay:hover { border-color: var(--line-strong); color: var(--text-hi); background: var(--bg-raised); }
+.lay-pic { display: flex; gap: 2px; width: 44px; height: 22px; padding: 2px; border-radius: 2px; }
+.lay-pic i { flex: 1; border-radius: 2px; background: var(--text-lo); }
+.lay-pic.con { padding: 3px 7px 5px; background: var(--bg-active); outline: 1px solid var(--line-strong); }
+
+/* empty state on the canvas */
+.empty-hint { position: absolute; left: 50%; bottom: 8%; transform: translateX(-50%); display: grid; gap: 4px; justify-items: center; padding: 10px 16px; border-radius: var(--r-2);
+  background: rgba(0,0,0,.6); color: rgba(255,255,255,.8); font: var(--type-label); pointer-events: none; z-index: 1; text-align: center; }
+.empty-hint b { font-weight: 600; color: #fff; }
+
+/* inline text editing */
+.inline-edit { position: absolute; z-index: 3; min-height: 32px; padding: 4px 6px; border: 1px solid var(--accent); border-radius: 2px; background: rgba(0,0,0,.82); color: #fff; font: var(--type-num); font-size: 14px; outline: 0; resize: none; }
+
+/* context menu */
+.ctxmenu { position: fixed; z-index: 30; min-width: 220px; padding: 4px; border: var(--hair) solid var(--line-strong); border-radius: var(--r-2); background: var(--bg-raised); box-shadow: 0 12px 32px rgba(0,0,0,.4); }
+.ctxmenu .mh { padding: 6px 10px 4px; font: var(--type-legend); font-variation-settings: "wdth" 118; letter-spacing: var(--type-legend-track); text-transform: uppercase; color: var(--text-lo); }
+.ctxmenu .mlbl { padding: 6px 10px 2px; font: var(--type-label); font-size: 11px; color: var(--text-lo); }
+.ctxmenu .mrow { padding: 2px 10px 6px; }
+.ctxmenu .mi { width: 100%; height: 28px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 10px; border: 0; border-radius: var(--r-1); background: transparent; color: var(--text-hi); font: var(--type-label); text-align: left; }
+.ctxmenu .mi:hover, .ctxmenu .mi:focus-visible { background: var(--bg-active); outline: 0; }
+.ctxmenu .mi:disabled { color: var(--text-faint); cursor: default; background: transparent; }
+.ctxmenu .mi.danger:hover { color: var(--accent-text); }
+.ctxmenu .msep { height: 1px; margin: 4px 6px; background: var(--line); }
+kbd { font: var(--type-num); font-size: 10px; color: var(--text-lo); }
+
+/* tooltips */
+.tip { position: fixed; z-index: 50; max-width: 280px; display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: var(--r-1); background: var(--text-hi); color: var(--bg-panel); font: var(--type-label); font-size: 11px; pointer-events: none; }
+.tip kbd { color: var(--bg-active); padding: 1px 4px; border-radius: 2px; background: color-mix(in srgb, var(--bg-panel) 14%, transparent); }
+
+/* coach marks */
+.coach { position: fixed; inset: 0; z-index: 45; pointer-events: none; }
+.coach-ring { position: fixed; border-radius: var(--r-2); box-shadow: 0 0 0 2px var(--accent), 0 0 0 9999px rgba(0,0,0,.45); }
+.coach-card { position: fixed; width: 300px; padding: 14px 16px; border-radius: var(--r-2); border: var(--hair) solid var(--line-strong); background: var(--bg-panel); color: var(--text-hi); pointer-events: auto; box-shadow: 0 16px 40px rgba(0,0,0,.4); }
+.coach-card h3 { margin: 4px 0 6px; font: var(--type-title); }
+.coach-card p { margin: 0 0 12px; font: var(--type-label); color: var(--text-mid); line-height: 1.5; }
+.coach-step { color: var(--text-lo); }
+.coach-act { display: flex; justify-content: flex-end; gap: 8px; }
+.btn.primary { background: var(--accent-wash); border-color: var(--accent-line); }
+@media (prefers-reduced-motion: reduce) { .track .knob { transition: none; } }

@@ -48,15 +48,15 @@
     <div class="spacer"></div>
     <a class="toplink hide-narrow" href="showcase.html">Made with HUD Studio</a>
     <div class="seg" role="group" aria-label="Color mode" id="modeSeg">
-      <button data-m="light" aria-pressed="false">Light</button><button data-m="dark" aria-pressed="true">Dark</button>
+      <button data-m="light" aria-pressed="false" title="Light studio">Light</button><button data-m="dark" aria-pressed="true" title="Dark studio">Dark</button>
     </div>
     <div class="seg" role="group" aria-label="View" id="viewSeg">
-      <button data-v="simple" aria-pressed="true">Simple</button><button data-v="advanced" aria-pressed="false">Advanced</button>
+      <button data-v="simple" aria-pressed="true" title="Start from a template and edit it on the canvas">Simple</button><button data-v="advanced" aria-pressed="false" title="Build your own: blank layouts, the element gallery and timing">Advanced</button>
     </div>
   </header>
 
   <aside class="library adv-only" aria-label="Modules">
-    <div class="panel-head"><span class="legend">Add a module</span></div>
+    <div class="panel-head"><span class="legend">Gallery</span><span class="hint">Hover to preview</span></div>
     <div class="scroll" id="library"></div>
   </aside>
 
@@ -76,16 +76,17 @@
         <div class="screen" id="screen">
           <canvas class="src" id="src" width="1920" height="1080" aria-label="Rendered screen"></canvas>
         </div>
-        <div class="overlay adv-only" id="overlay" aria-hidden="true">
+        <div class="empty-hint" id="emptyHint" hidden><b>Empty screens</b><span>Add elements from the gallery on the left. Hover a tile to preview it here.</span></div>
+        <div class="overlay" id="overlay" aria-hidden="true">
           <div id="guides"></div><div id="selMulti"></div><div class="marquee" id="marquee" hidden></div>
           <div class="selection" id="sel" hidden><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i><span class="tag" id="selTag"></span></div>
         </div>
       </div>
     </div>
     <div class="mon-bar mon-foot">
-      <div class="adv-only foot-tools">
+      <div class="foot-tools">
         <button class="tbtn on" id="snapBtn" title="Smart snapping: edges, centers, margins, then a 10 px grid" aria-label="Snapping" aria-pressed="true"><svg class="icon"><use href="#i-snap"/></svg></button>
-        <span class="num" id="selInfo">Click an element to select it. Drag to move, corners to resize, Delete to remove.</span>
+        <span class="num" id="selInfo">Click anything to select it. Double-click text to type, right-click for more.</span>
       </div>
     </div>
   </main>
@@ -113,21 +114,21 @@
       <div class="style">
         <div class="dcards" id="dialects"></div>
         <div class="export-row">
-          <button class="export" id="exportVideo"><svg class="icon"><use href="#i-export"/></svg><span id="exportLbl">Export video</span></button>
-          <button class="btn lg" id="exportPng"><svg class="icon"><use href="#i-frame"/></svg>PNG frame</button>
+          <button class="export" id="exportVideo" title="Record the full loop as WebM"><svg class="icon"><use href="#i-export"/></svg><span id="exportLbl">Export video</span></button>
+          <button class="btn lg" id="exportPng" title="Save the current frame as a 1920×1080 PNG"><svg class="icon"><use href="#i-frame"/></svg>PNG frame</button>
         </div>
         <div class="opts-row">
           <div class="seg" role="group" aria-label="Frame" id="frameSeg" title="Console: set the screens into a console panel with key strips and ring keys (Mission)">
-            <span class="seg-lbl">Frame</span><button data-f="none" aria-pressed="true">None</button><button data-f="console" aria-pressed="false">Console</button>
+            <span class="seg-lbl">Frame</span><button data-f="none" aria-pressed="true" title="No frame: the screen fills the output (hover to preview)">None</button><button data-f="console" aria-pressed="false" title="Console: screens set into a console panel (hover to preview)">Console</button>
           </div>
         </div>
-        <label class="check"><button class="toggle" id="alphaBtn" aria-pressed="false" aria-label="Transparent background"></button><span>Transparent background</span></label>
+        <label class="check"><button class="toggle" id="alphaBtn" aria-pressed="false" aria-label="Transparent background" title="Transparent background: export with alpha, for overlays"></button><span>Transparent background</span></label>
         <div class="export-meta num" id="exportMeta">WebM · 1920×1080 · 60 fps</div>
       </div>
     </div>
   </section>
 
-  <aside class="inspector adv-only" aria-label="Settings">
+  <aside class="inspector" aria-label="Settings">
     <div class="insp-title"><h2 id="inspTitle">Screen</h2><span class="num" id="inspId"></span></div>
     <div class="scroll" id="inspector"></div>
   </aside>
@@ -140,7 +141,7 @@
 <dialog class="help" id="helpDlg" aria-labelledby="helpTitle">
   <div class="help-head"><h2 id="helpTitle">Use as wallpaper or stream source</h2><button class="tbtn" id="helpClose" aria-label="Close" title="Close (Esc)">✕</button></div>
   <p>Every screen has a link that plays it fullscreen, looping, with no interface. The link holds the whole screen: template, dialect, your text and layout. Nothing is uploaded. Dropped images aren't included.</p>
-  <div class="linkrow"><input id="shareUrl" readonly aria-label="Screen link"><button class="btn" id="copyLink">Copy link</button><a class="btn" id="openLink" target="_blank" rel="noopener">Open</a></div>
+  <div class="linkrow"><input id="shareUrl" readonly aria-label="Screen link"><button class="btn" id="copyLink" title="Copy the link">Copy link</button><a class="btn" id="openLink" target="_blank" rel="noopener" title="Open the link in a new tab">Open</a></div>
   <ol class="uses">
     <li><b>Fullscreen tab or screensaver.</b> Open the link, then double-click or press F. The cursor hides after 3 seconds.</li>
     <li><b>Desktop wallpaper.</b> On Windows, in Lively Wallpaper choose Add wallpaper and paste the link; in Wallpaper Engine choose Open wallpaper, then Open from URL. On a Mac, in Plash choose Add website. For ultrawide screens, add <code>?fit=cover</code> before the <code>#</code> to fill the screen.</li>

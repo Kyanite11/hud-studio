@@ -38,13 +38,17 @@ const state = {
   data: { weather: null }, surface: {}, t: 0, playing: true, loop: true,
   view: "simple", sel: [], snap: true, previewDialect: null, recording: null,
   epoch: Date.now(), weatherState: "idle", transparent: false, frame: "none",
+  rootFx: {}, rootTone: "deep", frameBox: null, previewFrame: null,
 };
+const frameNow = () => state.previewFrame || state.frame;
+const frameBoxNow = () => state.frameBox || tpl().frameBox;
 const tpl = () => templateById(state.templateId);
 const activeDialect = () => state.previewDialect || state.dialect;
 const surfaceFor = (d) => ({ ...SURFACE_DEFAULTS, ...DIALECTS[d].surface, ...(state.surface[d] || {}) });
 
 function instantiate(T) {
-  return T.elements.map((e) => ({ ...clone(e), id: nextId(e.type.slice(0, 3)) }));
+  // tplIndex: where it came from, so Reset can bring back the original
+  return T.elements.map((e, i) => ({ ...clone(e), id: nextId(e.type.slice(0, 3)), tplIndex: i }));
 }
 
 function loadTemplate(id, { keep = false } = {}) {
@@ -55,6 +59,7 @@ function loadTemplate(id, { keep = false } = {}) {
     state.elements = instantiate(T);
     state.transparent = !!T.alpha;
     state.frame = T.frame || "none";
+    state.rootFx = {}; state.rootTone = "deep"; state.frameBox = null;
   }
   state.loop = T.loop;
   state.t = 0; state.playing = true; state.sel = []; state.epoch = Date.now();
@@ -68,7 +73,7 @@ function save() {
   $("#saveState").textContent = "Saving";
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    store.set(KEY, { templateId: state.templateId, dialect: state.dialect, fields: state.fields, elements: state.elements.map(({ __err, ...e }) => e), loop: state.loop, surface: state.surface, transparent: state.transparent, frame: state.frame });
+    store.set(KEY, { templateId: state.templateId, dialect: state.dialect, fields: state.fields, elements: state.elements.filter((e) => !e.__preview).map(({ __err, ...e }) => e), loop: state.loop, surface: state.surface, transparent: state.transparent, frame: state.frame, rootFx: state.rootFx, rootTone: state.rootTone, frameBox: state.frameBox });
     $("#saveState").textContent = "Saved";
   }, 400);
 }
@@ -111,7 +116,8 @@ function sceneOpts(dialect, t, forExport) {
     dialect, fields: state.fields, data: state.data, images: state.images,
     wall: T.live && !forExport ? (Date.now() - state.epoch) / 1000 : null,
     outro: T.outro && (state.loop || !!state.ambient), duration: T.duration, title: T.name,
-    transparent: state.transparent, frame: state.frame, frameBox: T.frameBox,
+    transparent: state.transparent, frame: frameNow(), frameBox: frameBoxNow(),
+    rootFx: state.rootFx, rootTone: state.rootTone,
   };
 }
 
@@ -462,7 +468,7 @@ function toast(msg) {
 
 // ------------------------------------------------------------ advanced view
 
-function buildLibrary() {
+function buildLibraryList() { // the old text list, kept for narrow screens
   const groups = {};
   for (const type of LIBRARY_ORDER) { const m = MODULES[type]; (groups[m.group] ||= []).push(m); }
   $("#library").replaceChildren(...Object.entries(groups).map(([g, mods]) => el("div", { class: "group" },
@@ -472,7 +478,7 @@ function buildLibrary() {
 
 // ---- history: snapshots of the editable project, taken before each change
 const history = { past: [], future: [] };
-const snap = () => JSON.stringify({ frame: state.frame, templateId: state.templateId, fields: state.fields, elements: state.elements.map(({ __err, ...e }) => e) });
+const snap = () => JSON.stringify({ frame: state.frame, templateId: state.templateId, fields: state.fields, elements: state.elements.filter((e) => !e.__preview).map(({ __err, ...e }) => e), rootFx: state.rootFx, rootTone: state.rootTone, frameBox: state.frameBox });
 function checkpoint() {
   const s = snap();
   if (history.past[history.past.length - 1] === s) return;
@@ -495,6 +501,7 @@ function restore(s) {
   const tplChanged = o.templateId !== state.templateId;
   state.templateId = o.templateId; state.fields = o.fields; state.elements = o.elements;
   if (o.frame) { state.frame = o.frame; syncFrame(); }
+  state.rootFx = o.rootFx || {}; state.rootTone = o.rootTone || "deep"; state.frameBox = o.frameBox || null;
   state.sel = state.sel.filter((id) => state.elements.some((e) => e.id === id));
   coalesceUntil = 0;
   if (tplChanged) { state.loop = tpl().loop; buildAll(); } else { buildContent(); positionSel(); buildInspector(); buildLanes(); }
@@ -532,7 +539,7 @@ const bbox = (els) => {
 };
 // The overlay works in authored coordinates; a dialect's layout grammar
 // (Cathode refits everything into its terminal frame) maps them to screen.
-const lay = () => layoutOf(activeDialect(), state.frame, tpl().frameBox);
+const lay = () => layoutOf(activeDialect(), frameNow(), frameBoxNow());
 const pct = (r) => {
   const L = lay();
   const x = r.x * L.s + L.ox, y = r.y * L.s + L.oy, w = r.w * L.s, h = r.h * L.s;
@@ -542,7 +549,8 @@ const pct = (r) => {
 function positionSel() {
   const s = $("#sel"), els = selEls();
   const ghosts = $("#selMulti");
-  if (!els.length || state.view !== "advanced") {
+  document.documentElement.toggleAttribute("data-sel", els.length > 0);
+  if (!els.length || state.ambient) {
     s.hidden = true; ghosts.replaceChildren();
     $("#selInfo").textContent = "Click to select, Shift-click or drag a box for several. Drag to move, corners to resize (Shift keeps proportions).";
     return;
@@ -750,8 +758,10 @@ function syncGeom() {
   for (const k of ["x", "y", "w", "h"]) if (document.activeElement !== geomRefs[k]) geomRefs[k].value = Math.round(e[k]);
 }
 
-function fieldControl(spec, get, set) {
+function fieldControl(spec, get, set, preview) {
   const k = spec.kind || "text";
+  if (k === "select" && spec.key === "tone") return glassSwatches(spec.options.map((o) => o[0]), get, set, preview);
+  if (k === "select") return choiceButtons(spec, get, set, preview);
   if (k === "textarea") {
     return el("textarea", { class: "area", spellcheck: "false", "aria-label": spec.label, oninput: (ev) => set(ev.target.value) }, get());
   }
@@ -763,11 +773,7 @@ function fieldControl(spec, get, set) {
     const b = el("button", { class: "toggle", "aria-pressed": String(!!get()), "aria-label": spec.label, onclick: () => { const v = !get(); set(v); b.setAttribute("aria-pressed", String(v)); } });
     return b;
   }
-  if (k === "range") {
-    const out = el("span", { class: "num" }, (+get()).toFixed(2));
-    return el("div", { class: "slider" }, el("input", { type: "range", min: spec.min, max: spec.max, step: spec.step, value: get(), "aria-label": spec.label,
-      oninput: (ev) => { set(+ev.target.value); out.textContent = (+ev.target.value).toFixed(2); } }), out);
-  }
+  if (k === "range") return slider({ label: spec.label, min: spec.min, max: spec.max, step: spec.step, def: spec.def ?? 1, get, set });
   if (k === "number") {
     return el("div", { class: "field" }, el("input", { class: "num", type: "number", value: get(), min: spec.min, max: spec.max, step: spec.step, "aria-label": spec.label,
       oninput: (ev) => { const v = parseFloat(ev.target.value); if (!isNaN(v)) set(v); } }));
@@ -776,7 +782,6 @@ function fieldControl(spec, get, set) {
 }
 
 function buildInspector() {
-  if (state.view !== "advanced") return;
   const box = $("#inspector");
   const els = selEls();
   const e = selEl();
@@ -789,8 +794,7 @@ function buildInspector() {
       alignBar(true),
       el("div", { class: "sect" },
         el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Look"), el("span", { class: "aside" }, D.name + " palette")),
-        el("div", { class: "row" }, el("span", { class: "lbl" }, "Color"), el("div", { class: "chips" }, D.swatches.map((k) => el("button", { class: "chip", title: k, "aria-label": k,
-          onclick: () => { checkpoint(); for (const q of els) q.color = k; changed(); } }, el("i", { style: `background:${D.palette[k]}` })))))),
+        el("div", { class: "row" }, el("span", { class: "lbl" }, "Color"), colorChips(els))),
       el("div", { class: "sect" },
         el("p", {}, "Drag to move them together, drag a corner to resize them together. Shift-click to add or remove one."),
         el("div", { class: "actions" },
@@ -812,12 +816,10 @@ function buildInspector() {
         el("p", { style: "margin-top:10px" }, DIALECTS[d].blurb)),
       el("div", { class: "sect" },
         el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Surface"), el("button", { class: "btn", onclick: () => { delete state.surface[d]; dirty = true; save(); buildInspector(); } }, "Reset")),
-        sliders.map(([k, lbl, mn, mx]) => {
-          const out = el("span", { class: "num" }, sf[k].toFixed(2));
-          return el("div", { class: "row" }, el("span", { class: "lbl" }, lbl), el("div", { class: "slider" },
-            el("input", { type: "range", min: mn, max: mx, step: (mx - mn) / 200, value: sf[k], "aria-label": lbl,
-              oninput: (ev) => { (state.surface[d] ||= {})[k] = +ev.target.value; out.textContent = (+ev.target.value).toFixed(2); dirty = true; if (!state.playing) prerollTo = state.t; save(); } }), out));
-        })),
+        sliders.map(([k, lbl, mn, mx]) => el("div", { class: "row" }, el("span", { class: "lbl" }, lbl),
+          slider({ label: lbl, min: mn, max: mx, step: (mx - mn) / 200, def: { ...SURFACE_DEFAULTS, ...DIALECTS[d].surface }[k],
+            get: () => surfaceFor(d)[k], set: (v) => { (state.surface[d] ||= {})[k] = v; repaint(); save(); } })))),
+      rootScreenSection(),
       el("div", { class: "sect" },
         el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Template")),
         el("p", {}, `${state.elements.length} elements. Text in {braces} pulls from the content fields in the Simple view.`),
@@ -829,6 +831,7 @@ function buildInspector() {
     return;
   }
   const m = MODULES[e.type];
+  if (isScreen(e)) { buildScreenInspector(box, e); return; }
   $("#inspTitle").textContent = m.label;
   $("#inspId").textContent = e.id.toUpperCase().slice(0, 6);
   const D = DIALECTS[state.dialect];
@@ -844,12 +847,12 @@ function buildInspector() {
     el("div", { class: "sect" },
       el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Content")),
       m.fields.map((f) => el("div", { class: "row" + (f.kind === "textarea" ? " top" : "") }, el("span", { class: "lbl" }, f.label),
-        fieldControl(f, () => e.props[f.key], (v) => { checkpointSoft(); e.props[f.key] = v; dirty = true; if (!state.playing) prerollTo = state.t; save(); thumbsSoon(); }))),
+        fieldControl(f, () => e.props[f.key], (v) => { checkpointSoft(); e.props[f.key] = v; dirty = true; if (!state.playing) prerollTo = state.t; save(); thumbsSoon(); },
+          (v) => { e.props[f.key] = v; dirty = true; if (!state.playing) prerollTo = state.t; }))),
       el("p", { class: "hint", style: "margin:8px 0 0" }, "{name} style text pulls from the content fields.")),
     el("div", { class: "sect" },
       el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Look"), el("span", { class: "aside" }, D.name + " palette")),
-      el("div", { class: "row" }, el("span", { class: "lbl" }, "Color"), el("div", { class: "chips" }, D.swatches.map((k) => el("button", { class: "chip", title: k, "aria-label": k, "aria-pressed": String(e.color === k),
-        onclick: (ev) => { checkpoint(); e.color = k; ev.currentTarget.parentNode.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === ev.currentTarget))); changed(); } }, el("i", { style: `background:${D.palette[k]}` })))))),
+      el("div", { class: "row" }, el("span", { class: "lbl" }, "Color"), colorChips([e]))),
     el("div", { class: "sect" },
       el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Position")),
       el("div", { class: "quad" }, gField("x"), gField("y"), gField("w"), gField("h")),
@@ -887,7 +890,8 @@ function setView(v) {
   document.documentElement.dataset.view = v;
   document.querySelectorAll("#viewSeg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
   store.set("hud-studio-view", v);
-  if (v === "advanced") { buildInspector(); buildLanes(); }
+  if (v === "advanced") { buildInspector(); buildLanes(); buildLibrary(); }
+  else buildInspector();
   positionSel(); dirty = true;
   if (v === "simple") { buildContent(); thumbsSoon(); }
 }
@@ -903,7 +907,7 @@ addEventListener("keydown", (e) => {
   if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
   if (e.code === "Space") { e.preventDefault(); togglePlay(); }
-  if (state.view !== "advanced") return;
+  if (e.key === "?" ) { startCoach(true); return; }
   const has = state.sel.length > 0;
   if (mod && e.key.toLowerCase() === "a") { e.preventDefault(); selectMany(state.elements.map((q) => q.id)); return; }
   if ((e.key === "Delete" || e.key === "Backspace") && has) { e.preventDefault(); removeSelected(); }
@@ -914,7 +918,461 @@ addEventListener("keydown", (e) => {
     nudge(e.key === "ArrowLeft" ? -st : e.key === "ArrowRight" ? st : 0, e.key === "ArrowUp" ? -st : e.key === "ArrowDown" ? st : 0);
   }
   if (has && mod && e.key.toLowerCase() === "d") { e.preventDefault(); duplicateSelected(); }
+  if (has && !mod && (e.key === "]" || e.key === "[")) { e.preventDefault(); reorder(e.key === "]" ? 1 : -1); }
+  if (has && e.key === "Enter") { e.preventDefault(); editInline(selEl()); }
 });
+
+// ================================================= one editing model
+// Simple and Advanced share one canvas model: click anything to select it,
+// the inspector shows only that thing's controls, right-click gives the same
+// key actions everywhere. Simple keeps the template deck below; Advanced adds
+// the gallery and the timing lanes. Visual choices preview on hover and
+// commit on click.
+
+const isScreen = (e) => e && e.type === "pane" && e.props.tone !== "outline" && e.props.tone !== "bezel";
+const GLASS = ["glass", "deep", "blue", "lilac", "rose", "periwinkle", "vermilion", "jade", "magenta", "cyan", "violet", "field"];
+const GLASS_NAMES = { glass: "Teal glass", deep: "Dark glass", blue: "Blue glass", lilac: "Lilac glass", rose: "Rose glass", periwinkle: "Periwinkle glass", vermilion: "Vermilion glass", jade: "Jade glass", magenta: "Magenta glass", cyan: "Cyan glass", violet: "Violet glass", field: "Lit field", outline: "Outline only" };
+const glassColor = (tone) => {
+  const D = DIALECTS.mission, f = D.faces[tone];
+  return f ? `radial-gradient(circle at 50% 35%, ${f[0]}, ${f[1]})` : tone === "outline" ? "transparent" : "#222";
+};
+const repaint = () => { dirty = true; if (!state.playing) prerollTo = state.t; };
+
+// Hover preview: apply on enter, restore on leave unless the click committed.
+function previewable(btn, apply, restore, commit) {
+  let committed = false;
+  btn.addEventListener("pointerenter", () => { committed = false; apply(); repaint(); });
+  btn.addEventListener("pointerleave", () => { if (!committed) { restore(); repaint(); } });
+  btn.addEventListener("click", () => { committed = true; restore(); commit(); repaint(); });
+  return btn;
+}
+
+function colorChips(els) {
+  const D = DIALECTS[state.dialect];
+  const wrap = el("div", { class: "chips" });
+  const orig = () => els.map((q) => q.color);
+  let saved = orig();
+  for (const k of D.swatches) {
+    const b = el("button", { class: "chip", title: `${k[0].toUpperCase() + k.slice(1)} (hover to preview)`, "aria-label": k, "aria-pressed": String(els.every((q) => q.color === k)) }, el("i", { style: `background:${D.palette[k]}` }));
+    previewable(b, () => { saved = orig(); for (const q of els) q.color = k; }, () => els.forEach((q, i) => (q.color = saved[i])),
+      () => { checkpoint(); for (const q of els) q.color = k; saved = orig(); wrap.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === b))); changed(); });
+    wrap.append(b);
+  }
+  return wrap;
+}
+
+function glassSwatches(tones, get, set, preview) {
+  const wrap = el("div", { class: "chips glass" });
+  let saved = get();
+  for (const tone of tones) {
+    const b = el("button", { class: "chip" + (tone === "outline" ? " outline" : ""), title: GLASS_NAMES[tone] || tone, "aria-label": GLASS_NAMES[tone] || tone, "aria-pressed": String(get() === tone) }, el("i", { style: `background:${glassColor(tone)}` }));
+    previewable(b, () => { saved = get(); (preview || set)(tone); }, () => (preview || set)(saved),
+      () => { set(tone); saved = tone; wrap.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === b))); });
+    wrap.append(b);
+  }
+  return wrap;
+}
+
+function choiceButtons(spec, get, set, preview) {
+  const wrap = el("div", { class: spec.options.length <= 3 ? "seg fill" : "choices", role: "group", "aria-label": spec.label });
+  let saved = get();
+  for (const [v, l] of spec.options) {
+    const b = el("button", { "aria-pressed": String(String(get()) === v), title: `${l} (hover to preview)` }, l);
+    previewable(b, () => { saved = get(); (preview || set)(v); }, () => (preview || set)(saved),
+      () => { set(v); saved = v; wrap.querySelectorAll("button").forEach((c) => c.setAttribute("aria-pressed", String(c === b))); });
+    wrap.append(b);
+  }
+  return wrap;
+}
+
+// Sliders: thin track, a tick at the default, double-click resets, the value
+// is editable, Shift-drag moves at a tenth of the speed.
+function slider({ label, min, max, step, def, get, set, fmt = (v) => v.toFixed(2) }) {
+  const span = max - min, st = step || span / 200;
+  const pctOf = (v) => ((v - min) / span) * 100;
+  const fill = el("i", { class: "fill" }), knob = el("i", { class: "knob" }), tick = el("i", { class: "tick", style: `left:${pctOf(def)}%` });
+  const track = el("div", { class: "track", role: "slider", tabindex: "0", "aria-label": label, "aria-valuemin": min, "aria-valuemax": max, title: `${label}. Double-click resets; Shift-drag for fine control` }, el("b"), fill, tick, knob);
+  const out = el("input", { class: "val num", value: fmt(+get()), "aria-label": label + " value", spellcheck: "false" });
+  const show = (v) => { const p = pctOf(v); fill.style.width = p + "%"; knob.style.left = p + "%"; track.setAttribute("aria-valuenow", v); if (document.activeElement !== out) out.value = fmt(v); };
+  const put = (v) => { v = Math.max(min, Math.min(max, Math.round(v / st) * st)); set(v); show(v); };
+  show(+get());
+  let drag = null;
+  track.addEventListener("pointerdown", (ev) => {
+    const r = track.getBoundingClientRect();
+    drag = { x: ev.clientX, v: ev.shiftKey ? +get() : min + ((ev.clientX - r.left) / r.width) * span, w: r.width };
+    if (!ev.shiftKey) put(drag.v);
+    drag.v = +get();
+    track.setPointerCapture(ev.pointerId); track.classList.add("on");
+  });
+  track.addEventListener("pointermove", (ev) => {
+    if (!drag) return;
+    const k = ev.shiftKey ? 0.1 : 1;
+    drag.v += ((ev.clientX - drag.x) / drag.w) * span * k; drag.x = ev.clientX;
+    put(drag.v);
+  });
+  const end = () => { drag = null; track.classList.remove("on"); };
+  track.addEventListener("pointerup", end); track.addEventListener("pointercancel", end);
+  track.addEventListener("dblclick", () => put(def));
+  track.addEventListener("keydown", (ev) => {
+    const k = ev.shiftKey ? st : span / 20;
+    if (ev.key === "ArrowRight" || ev.key === "ArrowUp") { ev.preventDefault(); put(+get() + k); }
+    if (ev.key === "ArrowLeft" || ev.key === "ArrowDown") { ev.preventDefault(); put(+get() - k); }
+    if (ev.key === "Home") put(min); if (ev.key === "End") put(max);
+  });
+  out.addEventListener("change", () => { const v = parseFloat(out.value); if (!isNaN(v)) put(v); else show(+get()); });
+  out.addEventListener("keydown", (ev) => { if (ev.key === "Enter") out.blur(); });
+  return el("div", { class: "slider" }, track, out);
+}
+
+// ---- a screen's inspector: glass, surface amounts, frame
+const FX = [["glow", "Glow"], ["tube", "Scanlines and tube"], ["noise", "Grain and flicker"]];
+function fxSliders(get, set) {
+  return FX.map(([k, l]) => el("div", { class: "row" }, el("span", { class: "lbl" }, l),
+    slider({ label: l, min: 0, max: 2, step: 0.05, def: 1, get: () => get(k), set: (v) => { checkpointSoft(); set(k, v); repaint(); save(); } })));
+}
+function frameRow() {
+  return el("div", { class: "row" }, el("span", { class: "lbl" }, "Frame"),
+    choiceButtons({ label: "Frame", options: [["none", "None"], ["console", "Console"]] }, () => state.frame,
+      (v) => { if (v !== state.frame) { checkpoint(); state.frame = v; syncFrame(); positionSel(); post.resetTrail(); save(); thumbsSoon(); buildInspector(); } repaint(); },
+      (v) => { state.previewFrame = v === state.frame ? null : v; positionSel(); }));
+}
+function buildScreenInspector(box, e) {
+  $("#inspTitle").textContent = "Screen";
+  $("#inspId").textContent = GLASS_NAMES[e.props.tone] || "";
+  const kids = e.props;
+  box.replaceChildren(
+    el("div", { class: "sect" },
+      el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Glass")),
+      glassSwatches([...GLASS, "outline"], () => e.props.tone,
+        (v) => { checkpoint(); e.props.tone = v; $("#inspId").textContent = GLASS_NAMES[v] || ""; changed(); },
+        (v) => { e.props.tone = v; })),
+    el("div", { class: "sect" },
+      el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Surface on this screen"), el("span", { class: "aside" }, "1 = as the dialect")),
+      fxSliders((k) => kids[k] ?? 1, (k, v) => { kids[k] = v; })),
+    el("div", { class: "sect" },
+      el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Screen")),
+      el("div", { class: "row" }, el("span", { class: "lbl" }, "Title"), fieldControl({ key: "title", label: "Title" }, () => e.props.title, (v) => { checkpointSoft(); e.props.title = v; repaint(); save(); })),
+      frameRow()),
+    el("div", { class: "sect" },
+      el("p", {}, "Everything inside this screen is clipped to its glass. Right-click for more."),
+      el("div", { class: "actions" },
+        el("button", { class: "btn", onclick: duplicateSelected, title: "Duplicate (Ctrl+D)" }, icon("i-dup"), "Duplicate"),
+        el("button", { class: "btn", onclick: resetSelected, title: "Reset to the template's original" }, icon("i-reset"), "Reset"),
+        el("button", { class: "btn danger", onclick: removeSelected, title: "Delete (Del)" }, icon("i-trash"), "Delete"))),
+  );
+  geomRefs = null;
+}
+// The root screen (nothing selected): its glass in the console, its amounts
+function rootScreenSection() {
+  return el("div", { class: "sect" },
+    el("div", { class: "sect-head" }, el("span", { class: "legend" }, "Main screen"), el("span", { class: "aside" }, "Everything outside a glass pane")),
+    frameRow(),
+    state.frame === "console" ? el("div", { class: "row" }, el("span", { class: "lbl" }, "Glass"),
+      glassSwatches(GLASS, () => state.rootTone, (v) => { checkpoint(); state.rootTone = v; repaint(); save(); }, (v) => { state.rootTone = v; })) : null,
+    fxSliders((k) => state.rootFx[k] ?? 1, (k, v) => { state.rootFx = { ...state.rootFx, [k]: v }; }));
+}
+
+// ---- order, reset
+function reorder(dir) {
+  const els = selEls(); if (!els.length) return;
+  checkpoint();
+  const list = state.elements;
+  const ids = new Set(els.map((e) => e.id));
+  if (dir > 0) for (let i = list.length - 2; i >= 0; i--) { if (ids.has(list[i].id) && !ids.has(list[i + 1].id)) [list[i], list[i + 1]] = [list[i + 1], list[i]]; }
+  else for (let i = 1; i < list.length; i++) { if (ids.has(list[i].id) && !ids.has(list[i - 1].id)) [list[i], list[i - 1]] = [list[i - 1], list[i]]; }
+  changed(); buildInspector();
+  toast(dir > 0 ? "Brought forward" : "Sent backward");
+}
+function resetSelected() {
+  const els = selEls(); if (!els.length) return;
+  checkpoint();
+  const T = tpl();
+  for (const e of els) {
+    const o = e.tplIndex != null && T.elements[e.tplIndex] && T.elements[e.tplIndex].type === e.type ? T.elements[e.tplIndex] : null;
+    if (o) Object.assign(e, { x: o.x, y: o.y, w: o.w, h: o.h, at: o.at, color: o.color, props: clone(o.props) });
+    else e.props = clone(MODULES[e.type].props);
+    delete e.__err;
+  }
+  positionSel(); buildInspector(); changed();
+  toast("Reset. Ctrl+Z undoes it.");
+}
+
+// ---- inline text editing on the canvas (double-click or Enter)
+function textKeyOf(e) {
+  const p = e.props, k = ["text", "lines", "name", "value", "label"].find((q) => typeof p[q] === "string");
+  if (!k) return null;
+  // text that is only content fields, one per line, edits those fields
+  const lines = p[k].trim().split("\n").map((l) => /^\{(\w+)\}$/.exec(l.trim()));
+  if (lines.every((m) => m && state.fields[m[1]] != null)) return { fields: lines.map((m) => m[1]) };
+  return { prop: k };
+}
+function editInline(e) {
+  if (!e) return;
+  if (isScreen(e)) { buildInspector(); return; }
+  const key = textKeyOf(e);
+  if (!key) { const f = $("#inspector input, #inspector textarea"); if (f) f.focus(); return; }
+  const get = () => (key.fields ? key.fields.map((f) => state.fields[f]).join("\n") : e.props[key.prop]);
+  const put = (v) => { if (key.fields) { const ls = v.split("\n"); key.fields.forEach((f, i) => (state.fields[f] = i < key.fields.length - 1 ? (ls[i] ?? "") : ls.slice(i).join(" "))); } else e.props[key.prop] = v; };
+  const multi = key.fields ? key.fields.length > 1 || !!(tpl().fields.find((f) => f.key === key.fields[0]) || {}).long : key.prop === "lines" || String(get()).includes("\n");
+  const box = el(multi ? "textarea" : "input", { class: "inline-edit", spellcheck: "false", "aria-label": "Edit text" });
+  box.value = get();
+  const before = get();
+  Object.assign(box.style, pct(e));
+  const done = (keep) => {
+    if (!box.isConnected) return;
+    if (keep && box.value !== before) {
+      put(before); checkpoint();
+      put(box.value); if (key.fields) buildContent();
+      repaint(); save(); thumbsSoon(); buildInspector();
+    }
+    box.remove();
+  };
+  box.addEventListener("keydown", (ev) => {
+    ev.stopPropagation();
+    if (ev.key === "Escape") { put(before); repaint(); done(false); }
+    if (ev.key === "Enter" && (!multi || ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); done(true); }
+  });
+  box.addEventListener("input", () => { put(box.value); repaint(); });
+  box.addEventListener("blur", () => { const v = box.value; put(before); box.value = v; done(true); });
+  $("#frameWrap").append(box);
+  box.focus(); box.select();
+}
+overlay.addEventListener("dblclick", (ev) => {
+  const [x, y] = toCanvas(ev);
+  const hit = hitTest(x, y);
+  if (hit) { select(hit.id); editInline(hit); }
+});
+
+// ---- images dropped straight onto the canvas
+overlay.addEventListener("dragover", (ev) => { ev.preventDefault(); });
+overlay.addEventListener("drop", (ev) => {
+  ev.preventDefault();
+  const file = ev.dataTransfer.files[0]; if (!file) return;
+  const [x, y] = toCanvas(ev);
+  const hit = hitTest(x, y);
+  const slot = (hit && hit.props.slot) || (tpl().images || [])[0];
+  if (!slot) { toast("This screen has no image. Add an Image from the gallery in Advanced."); return; }
+  setImage(slot, file);
+});
+
+// ---- context menu: the same key actions on every element and screen
+let menu = null;
+function closeMenu() { if (menu) { menu.remove(); menu = null; } }
+function menuItem(label, kbd, fn, opts = {}) {
+  return el("button", { class: "mi" + (opts.danger ? " danger" : ""), role: "menuitem", disabled: opts.disabled, onclick: () => { closeMenu(); fn(); } },
+    el("span", {}, label), kbd ? el("kbd", {}, kbd) : null);
+}
+function openMenu(ev, items) {
+  closeMenu();
+  menu = el("div", { class: "ctxmenu", role: "menu" }, items.filter(Boolean));
+  document.body.append(menu);
+  const r = menu.getBoundingClientRect();
+  menu.style.left = Math.min(ev.clientX, innerWidth - r.width - 8) + "px";
+  menu.style.top = Math.min(ev.clientY, innerHeight - r.height - 8) + "px";
+  const first = menu.querySelector(".mi:not(:disabled)"); if (first) first.focus();
+}
+addEventListener("pointerdown", (ev) => { if (menu && !menu.contains(ev.target)) closeMenu(); }, true);
+addEventListener("keydown", (ev) => {
+  if (!menu) return;
+  const list = [...menu.querySelectorAll(".mi:not(:disabled), .chip")];
+  const i = list.indexOf(document.activeElement);
+  if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); closeMenu(); }
+  if (ev.key === "ArrowDown") { ev.preventDefault(); list[(i + 1) % list.length].focus(); }
+  if (ev.key === "ArrowUp") { ev.preventDefault(); list[(i - 1 + list.length) % list.length].focus(); }
+}, true);
+overlay.addEventListener("contextmenu", (ev) => {
+  ev.preventDefault();
+  const [x, y] = toCanvas(ev);
+  const hit = hitTest(x, y);
+  if (hit && !state.sel.includes(hit.id)) select(hit.id);
+  if (!hit) select(null);
+  const els = selEls(), e = selEl();
+  if (!els.length) {
+    openMenu(ev, [
+      el("div", { class: "mh" }, "Main screen"),
+      menuItem("Screen settings", null, () => { setView("advanced"); }),
+      menuItem(state.frame === "console" ? "Frame: none" : "Frame: console", null, () => { checkpoint(); state.frame = state.frame === "console" ? "none" : "console"; syncFrame(); positionSel(); post.resetTrail(); repaint(); save(); buildInspector(); }),
+      menuItem("Add an element", null, () => { setView("advanced"); $("#library").focus(); }),
+      menuItem("Select all", "Ctrl+A", () => selectMany(state.elements.map((q) => q.id))),
+    ]);
+    return;
+  }
+  const scr = els.length === 1 && isScreen(e);
+  const D = DIALECTS[state.dialect];
+  const swatchRow = scr
+    ? el("div", { class: "mrow" }, glassSwatches(GLASS, () => e.props.tone, (v) => { checkpoint(); e.props.tone = v; changed(); buildInspector(); closeMenu(); }, (v) => { e.props.tone = v; }))
+    : el("div", { class: "mrow" }, colorChips(els));
+  openMenu(ev, [
+    el("div", { class: "mh" }, els.length > 1 ? `${els.length} elements` : scr ? "Screen" : MODULES[e.type].label),
+    menuItem(scr ? "Edit screen" : "Edit", scr ? null : "Enter", () => (scr ? buildInspector() : editInline(e)), { disabled: els.length > 1 }),
+    el("div", { class: "mlbl" }, scr ? "Glass" : "Color"), swatchRow,
+    menuItem("Duplicate", "Ctrl+D", duplicateSelected),
+    menuItem("Bring forward", "]", () => reorder(1)),
+    menuItem("Send backward", "[", () => reorder(-1)),
+    menuItem("Reset", null, resetSelected),
+    el("div", { class: "msep" }),
+    menuItem("Delete", "Del", removeSelected, { danger: true }),
+  ]);
+});
+
+// ---- gallery: every element with a live thumbnail, grouped by type
+const galEls = {};
+function galleryElement(type) {
+  if (galEls[type]) return galEls[type];
+  const m = MODULES[type];
+  // at its own default size, so type and line weights read as they will
+  return (galEls[type] = { id: "gal" + type, type, x: 24, y: 24, w: m.w, h: m.h, at: 0, color: m.color, props: clone(m.props) });
+}
+let galDialect = null, galQueue = [], galCv = null;
+function drawGalleryThumbs(force) {
+  if (!force && galDialect === state.dialect) return;
+  galDialect = state.dialect;
+  galQueue = [...document.querySelectorAll("#library canvas")];
+  const step = (deadline) => {
+    while (galQueue.length && (!deadline || deadline.timeRemaining() > 4)) {
+      const c = galQueue.shift(), e = galleryElement(c.dataset.type);
+      // render at full size on one shared canvas, then fit the element's box into the tile
+      galCv ||= Object.assign(document.createElement("canvas"), { width: W, height: H });
+      const gg = galCv.getContext("2d");
+      try { renderScene(gg, { elements: [e] }, 5, { dialect: state.dialect, fields: state.fields, data: state.data, images: state.images, duration: 12, title: "" }); } catch {}
+      const bw = e.w + 48, bh = e.h + 48, k = Math.min(c.width / bw, c.height / bh);
+      const tg = c.getContext("2d");
+      tg.fillStyle = DIALECTS[state.dialect].palette.bg; tg.fillRect(0, 0, c.width, c.height);
+      tg.drawImage(galCv, 0, 0, bw, bh, (c.width - bw * k) / 2, (c.height - bh * k) / 2, bw * k, bh * k);
+    }
+    if (galQueue.length) (window.requestIdleCallback || setTimeout)(step);
+  };
+  (window.requestIdleCallback || setTimeout)(step);
+}
+function buildLibrary() {
+  const groups = {};
+  for (const type of LIBRARY_ORDER) { const m = MODULES[type]; if (m) (groups[m.group] ||= []).push(m); }
+  const blank = el("div", { class: "group newlayout" },
+    el("div", { class: "group-head legend" }, "New layout"),
+    el("p", { class: "hint" }, "Start blank: pick screens, then add elements below."),
+    el("div", { class: "layouts" }, [1, 2, 3].flatMap((n) => [false, true].map((con) => el("button", { class: "lay", title: `${n} screen${n > 1 ? "s" : ""}${con ? " in a console" : ""}. Replaces the current layout (Ctrl+Z undoes it)`, onclick: () => newLayout(n, con) },
+      el("span", { class: "lay-pic" + (con ? " con" : "") }, Array.from({ length: n }, () => el("i"))), el("span", {}, `${n}${con ? " + console" : ""}`))))));
+  $("#library").replaceChildren(blank, ...Object.entries(groups).map(([g, mods]) => el("div", { class: "group" },
+    el("div", { class: "group-head legend" }, g),
+    el("div", { class: "tiles" }, mods.map((m) => {
+      const b = el("button", { class: "tile", title: `${m.label}. Hover to preview on the screen, click to add` }, el("canvas", { width: 160, height: 90, "data-type": m.type }), el("span", {}, m.label));
+      let ghost = null;
+      b.addEventListener("pointerenter", () => {
+        const g = galleryElement(m.type);
+        ghost = { ...clone(g), id: "preview", __preview: true, x: Math.round((W - m.w) / 2), y: Math.round((H - m.h) / 2), w: m.w, h: m.h, at: -2 };
+        state.elements.push(ghost); repaint();
+      });
+      const drop = () => { if (ghost) { state.elements = state.elements.filter((q) => q !== ghost); ghost = null; repaint(); } };
+      b.addEventListener("pointerleave", drop);
+      b.addEventListener("click", () => { drop(); addElement(m.type); });
+      return b;
+    })))));
+  galDialect = null;
+  drawGalleryThumbs();
+}
+
+// ---- blank layouts: 1, 2 or 3 screens, with or without the console
+const LAYOUTS = {
+  console: { box: [0, 190, 1920, 660], 1: [[20, 210, 1880, 620]], 2: [[20, 210, 920, 620], [980, 210, 920, 620]], 3: [[20, 210, 600, 620], [660, 210, 600, 620], [1300, 210, 600, 620]] },
+  none: { 1: [[100, 100, 1720, 880]], 2: [[100, 160, 840, 760], [980, 160, 840, 760]], 3: [[100, 200, 540, 680], [690, 200, 540, 680], [1280, 200, 540, 680]] },
+};
+function newLayout(n, con) {
+  checkpoint();
+  const L = LAYOUTS[con ? "console" : "none"];
+  const tones = ["glass", "deep", "blue"];
+  state.templateId = "blank";
+  state.fields = { title: "My console" };
+  state.elements = L[n].map(([x, y, w, h], i) => ({ id: nextId("pan"), type: "pane", x, y, w, h, at: 0.1 + i * 0.15, color: "dim", props: { ...clone(MODULES.pane.props), tone: tones[i % 3] } }));
+  state.frame = con ? "console" : "none"; state.frameBox = con ? L.box : null;
+  state.rootFx = {}; state.transparent = false;
+  state.t = 0; state.playing = true; state.sel = []; state.loop = true;
+  startData(); buildAll(); save();
+  toast(`${n} screen${n > 1 ? "s" : ""}${con ? " in a console" : ""}. Add elements from the gallery.`);
+}
+function updateEmpty() {
+  const empty = !state.elements.some((e) => !isScreen(e) && !e.__preview);
+  $("#emptyHint").hidden = !empty || !!state.ambient;
+}
+
+// ---- first run: three coach marks
+const COACH = [
+  ["#templates", "Pick a screen", "Each template is a finished screen. Hover the dialect cards to try another look.", "top"],
+  ["#frameWrap", "Click anything to edit it", "Click text, a screen or a gauge: its controls appear beside it. Double-click text to type, right-click for more.", "left"],
+  ["#exportVideo", "Export, or go Ambient", "Export a video or PNG, or play it fullscreen with Ambient, as a wallpaper or stream source.", "top"],
+];
+let coachAt = -1;
+function startCoach(force) {
+  if (!force && store.get("hud-studio-coached")) return;
+  if (state.view !== "simple") setView("simple");
+  coachAt = 0; showCoach();
+}
+function endCoach() { coachAt = -1; const c = $(".coach"); if (c) c.remove(); store.set("hud-studio-coached", true); }
+function showCoach() {
+  const old = $(".coach"); if (old) old.remove();
+  if (coachAt < 0 || coachAt >= COACH.length) { endCoach(); return; }
+  const [sel, title, body] = COACH[coachAt];
+  const target = $(sel); if (!target) { endCoach(); return; }
+  const r = target.getBoundingClientRect();
+  const last = coachAt === COACH.length - 1;
+  const card = el("div", { class: "coach", role: "dialog", "aria-label": title },
+    el("div", { class: "coach-ring" }),
+    el("div", { class: "coach-card" },
+      el("div", { class: "coach-step num" }, `${coachAt + 1} of ${COACH.length}`),
+      el("h3", {}, title), el("p", {}, body),
+      el("div", { class: "coach-act" },
+        el("button", { class: "btn", onclick: endCoach, title: "Skip the tour (Esc). Press ? to see it again" }, "Skip"),
+        el("button", { class: "btn primary", onclick: () => { coachAt++; showCoach(); } }, last ? "Done" : "Next"))));
+  document.body.append(card);
+  const ring = card.querySelector(".coach-ring"), cc = card.querySelector(".coach-card");
+  Object.assign(ring.style, { left: r.left - 6 + "px", top: r.top - 6 + "px", width: r.width + 12 + "px", height: r.height + 12 + "px" });
+  const cw = 300, ch = cc.getBoundingClientRect().height;
+  let x = r.left + r.width / 2 - cw / 2, y = r.top - ch - 18;
+  if (y < 12) y = r.bottom + 18;
+  if (sel === "#frameWrap") { x = r.left + 24; y = r.top + 24; }
+  cc.style.left = Math.max(12, Math.min(innerWidth - cw - 12, x)) + "px";
+  cc.style.top = Math.max(12, Math.min(innerHeight - ch - 12, y)) + "px";
+  cc.querySelector(".btn.primary").focus();
+}
+addEventListener("keydown", (ev) => { if (coachAt >= 0 && ev.key === "Escape") endCoach(); }, true);
+addEventListener("resize", () => { if (coachAt >= 0) showCoach(); });
+
+// ---- tooltips on every control, with shortcuts
+const tip = el("div", { class: "tip", role: "tooltip", hidden: true });
+document.body.append(tip);
+let tipTimer = 0, tipFor = null;
+const KBD = { undoBtn: "Ctrl+Z", redoBtn: "Ctrl+Shift+Z", playBtn: "Space", snapBtn: null, exportVideo: null };
+function tipText(n) {
+  if (n.title) { n.dataset.tip = n.title; n.removeAttribute("title"); }
+  return n.dataset.tip || n.getAttribute("aria-label") || "";
+}
+document.addEventListener("pointerover", (ev) => {
+  const n = ev.target.closest("button, [role=slider], select, input, a.btn, .recipe, .dcard");
+  if (n === tipFor) return;
+  tipFor = n; clearTimeout(tipTimer); tip.hidden = true;
+  if (!n || n.closest(".ctxmenu") || state.ambient) return;
+  const text = tipText(n); if (!text) return;
+  tipTimer = setTimeout(() => {
+    const m = /\(([^)]*(Ctrl|Shift|Space|Del|Esc|Enter)[^)]*)\)\s*$/.exec(text);
+    const k = KBD[n.id] || (m ? m[1] : null);
+    tip.replaceChildren(el("span", {}, m ? text.slice(0, m.index).trim() : text), k ? el("kbd", {}, k) : null);
+    tip.hidden = false;
+    const r = n.getBoundingClientRect(), tr = tip.getBoundingClientRect();
+    let y = r.bottom + 8; if (y + tr.height > innerHeight - 8) y = r.top - tr.height - 8;
+    tip.style.left = Math.max(8, Math.min(innerWidth - tr.width - 8, r.left + r.width / 2 - tr.width / 2)) + "px";
+    tip.style.top = y + "px";
+  }, 450);
+});
+document.addEventListener("pointerdown", () => { clearTimeout(tipTimer); tip.hidden = true; }, true);
+
+// ---- frame buttons preview on hover
+document.querySelectorAll("#frameSeg button").forEach((b) => {
+  b.addEventListener("pointerenter", () => { if (b.dataset.f !== state.frame) { state.previewFrame = b.dataset.f; positionSel(); repaint(); } });
+  b.addEventListener("pointerleave", () => { if (state.previewFrame) { state.previewFrame = null; positionSel(); repaint(); } });
+  b.addEventListener("click", () => { state.previewFrame = null; });
+});
+
+setTimeout(() => startCoach(false), 900);
+setInterval(updateEmpty, 500);
 
 // -------------------------------------------------------------- startup
 
@@ -928,6 +1386,7 @@ const saved = store.get(KEY);
 setMode(store.get("hud-studio-mode") || "dark");
 const params = new URLSearchParams(location.search);
 if (saved && saved.templateId && !params.has("template")) {
+  Object.assign(state, { rootFx: saved.rootFx || {}, rootTone: saved.rootTone || "deep", frameBox: saved.frameBox || null });
   Object.assign(state, { frame: saved.frame || templateById(saved.templateId).frame || "none", transparent: !!saved.transparent, templateId: saved.templateId, dialect: saved.dialect || "mission", fields: saved.fields || {}, elements: saved.elements || [], loop: saved.loop ?? true, surface: saved.surface || {} });
   if (!state.elements.length) state.elements = instantiate(tpl());
   startData();
@@ -949,4 +1408,4 @@ function inspect(z, ox = 0.5, oy = 0.5) {
   screen.style.transform = `scale(${z})`;
   dirty = true;
 }
-window.__hud = { enterAmbient, exitAmbient, shareUrl: () => ambientUrl(project(), tpl()), inspect, state, seek, setDialect, loadTemplate, setView, get ready() { return post.ready; }, select, selectMany, undo, redo, align, distribute, drawFrame };
+window.__hud = { newLayout, startCoach, reorder, resetSelected, editInline, enterAmbient, exitAmbient, shareUrl: () => ambientUrl(project(), tpl()), inspect, state, seek, setDialect, loadTemplate, setView, get ready() { return post.ready; }, select, selectMany, undo, redo, align, distribute, drawFrame };

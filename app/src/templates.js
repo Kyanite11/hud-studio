@@ -454,4 +454,15 @@ export const TEMPLATES = [
   },
 ];
 
+// A blank layout for building your own (Advanced, New layout). Not listed
+// with the templates; its screens are generated (see app.js, newLayout).
+TEMPLATES.push({
+  id: "blank", group: "custom",
+  name: "Your screen", use: "Build your own from the gallery", blurb: "A blank layout",
+  duration: 12, loop: true, outro: false,
+  beats: [["Power on", 0], ["Build", 1], ["Hold", 4]],
+  fields: [{ key: "title", label: "Console plate", value: "My console" }],
+  elements: [],
+});
+
 export const templateById = (id) => TEMPLATES.find((t) => t.id === id) || TEMPLATES.find((t) => t.id === "console");
