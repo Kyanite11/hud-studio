@@ -1,6 +1,8 @@
 # HUD Studio (working title) — Spec
 
-A browser studio for making retrofuturist fictional interfaces (FUI): sci-fi screens, HUDs and readouts that people fill with their own content and export as video or overlays. Built for YouTubers, streamers, indie filmmakers, game devs and music-video makers who want this look without hiring a studio.
+A browser studio for designing beautiful retrofuturist fictional interfaces (FUI): sci-fi screens, HUDs and readouts that people fill with their own content, then use for real. They export them as video and images for videos, games and films, or run them live with real data. Built for YouTubers, streamers, indie filmmakers, game devs and music-video makers who want this look without hiring a studio.
+
+**Status (Nov 2026):** a working end-to-end prototype lives in `app/` (no-build ES modules, run with the `app` launch config on port 5179). It covers templates, live text editing, image drop, a live dialect switch, play/loop, Advanced editing, and WebM/PNG export. Look-dev for the original Scan screen is archived in `design/lookdev/`. Reference screenshots are in `refs/mission/`.
 
 Portfolio project by Stefan Tilke (designer and AI creative technologist). Quality bar: it should feel like a finished, art-directed product, at the level of Phosphor FX Lab.
 
@@ -35,23 +37,24 @@ Each dialect defines:
 ### V1 dialects (original designs, inspired by references, never copied)
 
 1. **Cathode**: 70s–80s monochrome CRT, heavy surface. Green or amber phosphor on black, blocky bitmap mono type, heavy scanlines and bloom, curvature, mechanical stepping motion. (Refs: Alien's Nostromo screens, Fallout terminals.)
-2. **Mission** (default): 60s mission control. Clean geometric sans, flat white/blue/black panels, precise diagrams, crisp hairlines, calm motion, generous empty space, a light surface. (Refs: 2001: A Space Odyssey screens, NASA-era consoles.)
+2. **Mission** (default): the flight-dynamics consoles of a 1960s deep-space program. Deep teal-blue CRT glass set into black bezels, cyan wireframe vector graphics, red registration marks, thin rules, tiny labels, wide extended type (Michroma) for the few big words, a mono data face (Share Tech Mono). Clear hierarchy: one hero visual per screen with small instrument clusters around it, lots of dark empty space, calm and precise. Moderate surface: glass glow, bloom and scanlines, no curvature. (Refs in `refs/mission/`: 2001: A Space Odyssey pod and HAL screens, plus modern FUI work for quality.)
 3. **Siren**: high-alert command. Black with red/orange, huge condensed type, hex patterns, stark warning blocks, fast aggressive motion. (Refs: Neon Genesis Evangelion command displays.)
 
 Later: **Tactical** (vector wireframe holo, cyan/red; refs: Star Wars targeting computers) and **Bunker** (friendly retro phosphor diagrams).
 
-## Modules (v1: ~15)
+## Modules (prototype: 17)
 
-Grouped by job:
+Grouped by job. All live in `app/src/modules.js`:
 
-- **Frames**: corner brackets, panel frame, divider rules
-- **Scanners**: lock-on brackets (target a dropped-in image), scan line sweep
-- **Readouts**: label + value readout, bar gauge, ring dial
-- **Data**: waveform, bar spectrum, line graph
-- **Navigation**: radar sweep, map grid (for Location lock)
-- **Text**: terminal text (typewriter, user text), name plate (for Lower third)
-- **Timing**: countdown (for Stream starting soon)
-- **Ambient**: background grid, data noise stream
+- **Frames**: frame (CRT glass pane, dark glass, lit field or outline), indicator keys
+- **Text**: label (with type-on), terminal text (typed lines, optional rule)
+- **Readouts**: readout (big number that counts up, with label and unit), gauge (bar or ring)
+- **Data**: data table, graph (trajectory, perspective surface mesh, hourly temperature), waveform (pulse, carrier, noise), weather card
+- **Navigation**: radar sweep, map grid (procedural contours, slow zoom, optional map image)
+- **Scanners**: target lock, wireframe object (survey pod, ring station, globe with live markers, lattice), registration marks, image (dialect-treated: teal duotone or dithered raster)
+- **Timing**: countdown (down or up; live wall clock on live screens)
+
+Still to come: name plate (Lower third), bar spectrum, data noise stream.
 
 Every module:
 
@@ -60,21 +63,25 @@ Every module:
 - has three motion states: **in**, **loop**, **out**
 - can be dragged, resized and snapped to a grid; supports a small set of in-dialect overrides (color from the dialect palette only, weight, size)
 
-## Screens (recipes named by use)
+## Screens (templates named by use)
 
-Users never start blank. A screen is a recipe: a finished-looking composition of modules plus a beat sequence, named by what the user wants to make, not by how it looks. Each recipe asks only for the fields it needs.
+Users never start blank. A screen is a template: a finished-looking composition of modules plus a beat sequence, named by what the user wants to make, not by how it looks. Each template asks only for the fields it needs; element text pulls them in with `{field}` placeholders. **No faces or 3D heads anywhere.**
 
-| Recipe | Asks for | What happens |
+Built in the prototype (`app/src/templates.js`):
+
+| Template | Asks for | What happens |
 |---|---|---|
-| **Scan a subject** | photo, name, detail line, match % | brackets lock on the photo, readouts tick, "match found" |
-| **Location lock** | place name, target name, coordinates (optional) | radar sweeps, map grid zooms, target name locks |
-| **Data readout** | number, label, unit | one big stat counts up and settles, supporting bars fill |
-| **Boot intro** | channel name, tagline (optional), logo (optional) | the name boots up like an old system; works as a video intro |
-| **Lower third** | name, title | name and title slide in as a framed plate; transparent overlay by default |
-| **Stream starting soon** | stream title, minutes until start | countdown with ambient data and a status line |
-| **Incoming message** | sender, message | signal acquires, message types out with a signal meter and static |
+| **Mission console** | console title, two equation lines, tracked object, status code | three CRT screens power on: an equation readout, a rotating wireframe pod inside red registration marks, a trajectory mesh and graph over a data table |
+| **Boot intro** | channel name, tagline, logo (optional) | a boot log types out, load bar fills, the name boots letter by letter on a lit field |
+| **Data readout** | number, label, unit | one big stat counts up and settles; gauges, ring dial, waveform and trend fill in |
+| **Location lock** | place, target, coordinates, map image (optional) | radar sweeps, contour map zooms, brackets search and lock; the target name and coordinates settle |
+| **Live weather** | three places, event name, minutes until it | real conditions from Open-Meteo (no key; sample data offline): current temperature, 24 h curve, globe with markers, three place cards, a live countdown |
 
-The old working names map as: Scan → Scan a subject, Transmission → Incoming message, Boot → Boot intro, Status → Data readout.
+Planned: **Lower third**, **Stream starting soon**, **Incoming message**. The look-dev Scan screen is archived; it won't ship because it depends on faces.
+
+## Live data
+
+Live screens (Live weather now) run on the wall clock and real data rather than a fixed loop. Weather comes from Open-Meteo's free geocoding and forecast APIs, cached for 10 minutes. If the network fails, the screen shows labeled sample data. Later sources: CSV, audio level, webhooks.
 
 ## Beats (simple choreography, not keyframes)
 
@@ -123,16 +130,14 @@ The studio itself must be as art-directed as its output. Direction: **a precisio
 
 ## Export
 
-- MP4 (H.264) for general use
-- WebM with alpha (VP9) for transparent overlays in editors and OBS
-- PNG sequence (zip) as the universal fallback
-- Single PNG frame and SVG of the current frame where feasible
-- Loops are seamless by construction
+- **Prototype:** WebM (VP9, 1920×1080, 60 fps) recorded in real time from the surface canvas with MediaRecorder, and a 1920×1080 PNG of the current frame (with a persistence pre-roll so trails look like playback). Both go through the full surface pipeline.
+- **Later:** frame-exact offline encoding via WebCodecs; MP4 (H.264); WebM with alpha for overlays; a PNG sequence (zip).
+- Loops are seamless by construction: every element powers on in the build, holds, and flickers off in the last half second (Cathode blanks in stepped cuts).
 
 ## Technical direction (Claude to propose and confirm in plan mode)
 
 - Local-first static web app, no accounts, no backend. Saves to browser storage; project export/import as a file.
-- Suggested: Vite + TypeScript. Modules render to a 2D layer (Canvas 2D), then a WebGL2 post-processing pass applies the dialect's surface. A working version of that pass exists in `design/lookdev/post.js` and is the starting point for slice 1.
+- The prototype is plain ES modules with no build step and no dependencies. Modules render to a 1920×1080 Canvas 2D layer; then the WebGL2 surface pass (`app/src/post.js`, grown from look-dev) applies the dialect's surface. Moving to Vite + TypeScript remains an option once the prototype settles.
 - Dialects are plain data files (JSON/TS) so new ones can be added without touching module code.
 - Deterministic animation driven by a single clock (time → frame), so playback and export always match.
 - Export via WebCodecs where supported, with fallbacks.
@@ -140,10 +145,12 @@ The studio itself must be as art-directed as its output. Direction: **a precisio
 
 ## Build slices (one at a time, commit after each)
 
+The prototype in `app/` covers rough versions of slices 1 to 4 and part of 6. The remaining work is to harden and polish each slice in order, rather than start from zero.
+
 1. **Foundation**: simple-view console shell (monitor, play bar, deck), canvas at 16:9, dialect system, 3 modules (corner brackets, readout, waveform), 2 dialects (Mission default, Cathode), live dialect switch, post-processing pass. Prove the switch looks great before anything else.
 2. **Beats**: clock, in/loop/out states, play bar with beat names, seamless loop.
 3. **Editing**: Advanced view toggle; select, drag, resize, snap; module settings panel; in-dialect overrides; per-module beat lanes.
-4. **Content and screens**: the recipe system (each recipe declares its fields), photo drop, the 7 v1 recipes.
+4. **Content and screens**: the recipe system (each recipe declares its fields), image drop, the v1 templates, live data sources.
 5. **More modules**: fill out the v1 set of ~15; add Siren dialect.
 6. **Export**: MP4, WebM alpha, PNG sequence.
 7. **Polish**: fork dialect, audio-reactive data source, onboarding, performance.
@@ -151,7 +158,7 @@ The studio itself must be as art-directed as its output. Direction: **a precisio
 
 ## Definition of done for v1
 
-- 3 dialects, ~15 modules, 7 screen recipes, beats, simple and Advanced views, all exports working in current Chrome
+- 3 dialects, ~20 modules, 8 templates (5 built), beats, simple and Advanced views, all exports working in current Chrome
 - Switching dialect on any screen looks intentional and finished, never broken
 - A first-time user makes and exports a clip in under 2 minutes
 - Runs smoothly at 60fps at 1080p on a recent laptop

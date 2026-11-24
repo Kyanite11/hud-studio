@@ -1,0 +1,1047 @@
+// HUD Studio modules. Each module draws one element into a 2D context, in
+// the element's own box (0,0)-(w,h), reading every style value from the
+// active dialect. Modules never hard-code color, face, weight or motion.
+//
+// c = { g, D, P, el, w, h, lt, t, wall, a, col, txt(), data, images, seed }
+
+import { clamp, lerp, easeOut, easeInOut, hash1, vnoise, vnoise2, hexA, hexMix, rrect, cover, fmtNum, hms, line } from "./util.js";
+
+export const MODULES = {};
+const def = (type, spec) => (MODULES[type] = { type, ...spec });
+
+// ---------------------------------------------------------------- type --
+
+export function setFont(c, role, size) {
+  const { g, D } = c;
+  const scale = role === "display" ? D.type.displayScale : D.type.dataScale;
+  const px = size * scale;
+  const tr = (role === "display" ? D.type.displayTrack : D.type.dataTrack) * px;
+  g.font = `400 ${px}px "${D.fonts[role]}"`;
+  g.letterSpacing = `${tr}px`;
+  return { px, tr };
+}
+
+// Draw text; returns its width (trailing tracking removed).
+export function say(c, s, x, y, o = {}) {
+  const { g } = c;
+  const { tr } = setFont(c, o.role || "data", o.size || 16);
+  g.textAlign = o.align || "left";
+  g.textBaseline = o.baseline || "alphabetic";
+  g.fillStyle = o.color || c.col;
+  const dx = o.align === "right" ? tr : o.align === "center" ? tr / 2 : 0;
+  const a = g.globalAlpha;
+  if (o.alpha != null) g.globalAlpha = a * o.alpha;
+  g.fillText(s, x + dx, y);
+  g.globalAlpha = a;
+  return g.measureText(s).width - tr;
+}
+export function measure(c, s, role, size) {
+  const { tr } = setFont(c, role, size);
+  return c.g.measureText(s).width - tr;
+}
+// Shrink a size so the string fits a width.
+export function fit(c, s, role, size, maxW) {
+  const w = measure(c, s, role, size);
+  return w > maxW && w > 0 ? size * maxW / w : size;
+}
+// Fixed-advance digits so ticking numbers never jitter.
+export function sayNum(c, s, x, y, o = {}) {
+  const { g } = c;
+  const role = o.role || "display";
+  const { tr } = setFont(c, role, o.size || 40);
+  g.letterSpacing = "0px";
+  const adv = g.measureText("0").width + tr * 0.6;
+  const narrow = (ch) => ch === ":" || ch === "." || ch === "," || ch === "°" || ch === " ";
+  let w = 0;
+  for (const ch of s) w += narrow(ch) ? adv * 0.5 : adv;
+  let x0 = o.align === "right" ? x - w : o.align === "center" ? x - w / 2 : x;
+  g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillStyle = o.color || c.col;
+  const px = parseFloat(g.font.split("px")[0].split(" ").pop());
+  for (const ch of s) {
+    const a = narrow(ch) ? adv * 0.5 : adv;
+    if (ch === "°") {
+      // drawn, not typed: display faces often lack a proper degree sign
+      g.save(); g.strokeStyle = g.fillStyle; g.lineWidth = Math.max(1.5, px * 0.05);
+      g.beginPath(); g.arc(x0 + a * 0.45, y - px * 0.62, px * 0.09, 0, Math.PI * 2); g.stroke(); g.restore();
+    } else g.fillText(ch, x0 + a / 2, y);
+    x0 += a;
+  }
+  return w;
+}
+
+const stepT = (c, t) => (c.D.motion.step ? Math.floor(t / c.D.motion.step) * c.D.motion.step : t);
+const typed = (c, s, t, cps) => s.slice(0, Math.max(0, Math.floor(stepT(c, t) * (cps || c.D.motion.cps))));
+
+function cursor(c, x, y, size) {
+  if (c.D.shape.cursor !== "block") return;
+  if (Math.floor(c.lt * 1.9) % 2) return;
+  const { px } = setFont(c, "data", size);
+  c.g.fillStyle = c.col;
+  c.g.fillRect(x + 4, y - px * 0.62, px * 0.42, px * 0.72);
+}
+
+// ------------------------------------------------------------ surfaces --
+
+// The glass of one screen. Mission: a rounded CRT face with a center glow.
+// Cathode: the black tube with a ruled box.
+function glass(c, x, y, w, h, tone) {
+  const { g, P, D } = c;
+  if (tone === "outline") {
+    if (D.shape.pane === "glass") {
+      const gr = g.createLinearGradient(0, y, 0, y + h);
+      gr.addColorStop(0, "rgba(255,255,255,0.028)"); gr.addColorStop(1, "rgba(255,255,255,0.008)");
+      rrect(g, x, y, w, h, Math.min(w, h) * 0.04); g.fillStyle = gr; g.fill();
+    }
+    g.strokeStyle = hexA(P.dim, D.shape.pane === "glass" ? 0.28 : 0.5);
+    g.lineWidth = D.line.hair;
+    rrect(g, x, y, w, h, D.shape.pane === "glass" ? Math.min(w, h) * 0.04 : 0); g.stroke();
+    return;
+  }
+  if (D.shape.pane === "glass") {
+    const [hi, lo] = tone === "field" ? [P.fieldHi, P.fieldLo] : tone === "deep" ? [P.deepHi, P.deepLo] : [P.glassHi, P.glassLo];
+    const r = D.shape.radius * Math.min(w, h);
+    const gr = g.createRadialGradient(x + w * 0.47, y + h * 0.42, 0, x + w * 0.5, y + h * 0.5, Math.hypot(w, h) * 0.6);
+    gr.addColorStop(0, hi); gr.addColorStop(0.55, hexMix(hi, lo, 0.55)); gr.addColorStop(1, lo);
+    rrect(g, x, y, w, h, r); g.fillStyle = gr; g.fill();
+    g.strokeStyle = hexA(P.signal, tone === "field" ? 0.16 : 0.08); g.lineWidth = 2; g.stroke();
+  } else {
+    g.fillStyle = tone === "field" ? P.fieldLo : P.bg;
+    g.fillRect(x, y, w, h);
+    g.strokeStyle = P.dim; g.lineWidth = D.line.hair;
+    g.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    if (tone === "field") { g.strokeRect(x + 8, y + 8, w - 16, h - 16); }
+  }
+}
+
+// Label plate: Mission small type, Cathode an inverse block.
+function tag(c, s, x, y, size = 14) {
+  const { g, P, D } = c;
+  if (D.shape.pane === "box") {
+    const { px } = setFont(c, "data", size);
+    const w = measure(c, s, "data", size);
+    g.fillStyle = P.signal; g.fillRect(x - 6, y - px * 0.78, w + 12, px * 0.92);
+    say(c, s, x, y, { size, color: P.bg });
+    return w + 12;
+  }
+  return say(c, s, x, y, { size, color: P.dim });
+}
+
+// Corner ticks around a box.
+function ticks(c, x, y, w, h, len = 14) {
+  const { g } = c;
+  g.beginPath();
+  g.moveTo(x, y + len); g.lineTo(x, y); g.lineTo(x + len, y);
+  g.moveTo(x + w - len, y); g.lineTo(x + w, y); g.lineTo(x + w, y + len);
+  g.moveTo(x + w, y + h - len); g.lineTo(x + w, y + h); g.lineTo(x + w - len, y + h);
+  g.moveTo(x + len, y + h); g.lineTo(x, y + h); g.lineTo(x, y + h - len);
+  g.stroke();
+}
+
+function cross(g, x, y, s, kind) {
+  if (kind === "x") { g.moveTo(x - s, y - s); g.lineTo(x + s, y + s); g.moveTo(x + s, y - s); g.lineTo(x - s, y + s); }
+  else { g.moveTo(x - s, y); g.lineTo(x + s, y); g.moveTo(x, y - s); g.lineTo(x, y + s); }
+}
+
+// ================================================================ modules
+
+def("pane", {
+  label: "Frame", group: "Frames", w: 520, h: 600, color: "dim",
+  props: { tone: "glass", title: "" },
+  fields: [
+    { key: "title", label: "Title" },
+    { key: "tone", label: "Glass", kind: "select", options: [["glass", "Bright glass"], ["deep", "Dark glass"], ["field", "Lit field"], ["outline", "Outline only"]] },
+  ],
+  draw(c) {
+    const { g, w, h, el, D, lt } = c;
+    const p = el.props;
+    // CRT power-on: the raster opens from a line (Mission); a hard cut (Cathode)
+    let k = 1;
+    if (D.motion.on === "flicker" && p.tone !== "outline") k = easeOut(lt / 0.32);
+    g.save();
+    if (k < 1) { const hh = Math.max(3, h * k); g.beginPath(); g.rect(-4, (h - hh) / 2, w + 8, hh); g.clip(); }
+    glass(c, 0, 0, w, h, p.tone);
+    if (k < 1) { g.fillStyle = hexA(c.P.signal, 0.5 * (1 - k)); g.fillRect(0, h / 2 - 2, w, 4); }
+    g.restore();
+    const title = c.txt(p.title);
+    if (title && lt > 0.2) tag(c, title, D.shape.pane === "glass" ? Math.max(22, w * 0.045) : 20, D.shape.pane === "glass" ? 34 : 30, 14);
+  },
+});
+
+def("text", {
+  label: "Label", group: "Text", w: 600, h: 60, color: "signal",
+  props: { text: "LABEL", size: 22, role: "data", align: "left", typing: false, fit: true },
+  fields: [
+    { key: "text", label: "Text" },
+    { key: "size", label: "Size", kind: "number", min: 8, max: 240, step: 1 },
+    { key: "role", label: "Face", kind: "select", options: [["data", "Data"], ["display", "Display"]] },
+    { key: "align", label: "Align", kind: "select", options: [["left", "Left"], ["center", "Center"], ["right", "Right"]] },
+    { key: "typing", label: "Type on", kind: "toggle" },
+  ],
+  draw(c) {
+    const { w, h, el } = c, p = el.props;
+    let s = c.txt(p.text);
+    let size = +p.size || 22;
+    if (p.fit) size = fit(c, s, p.role, size, w);
+    const shown = p.typing ? typed(c, s, c.lt, p.role === "display" ? c.D.motion.cps * 0.5 : 0) : s;
+    const { px } = setFont(c, p.role, size);
+    const x = p.align === "center" ? w / 2 : p.align === "right" ? w : 0;
+    const y = h / 2 + px * 0.36;
+    const tw = say(c, shown, x, y, { role: p.role, size, align: p.align });
+    if (p.typing && shown.length < s.length) cursor(c, x + (p.align === "center" ? tw / 2 : p.align === "right" ? 0 : tw), y, size);
+  },
+});
+
+def("terminal", {
+  label: "Terminal text", group: "Text", w: 640, h: 260, color: "signal",
+  props: { lines: "READY.", size: 22, rule: -1, cps: 0, gap: 1.5 },
+  fields: [
+    { key: "lines", label: "Lines", kind: "textarea" },
+    { key: "size", label: "Size", kind: "number", min: 8, max: 120, step: 1 },
+    { key: "rule", label: "Rule under", kind: "number", min: -1, max: 20, step: 1 },
+  ],
+  draw(c) {
+    const { g, el, w, D } = c, p = el.props;
+    const lines = c.txt(p.lines).split("\n");
+    const size = +p.size || 22;
+    const { px } = setFont(c, "data", size);
+    const lh = px * (+p.gap || 1.5);
+    let budget = Math.floor(stepT(c, c.lt) * (+p.cps || D.motion.cps * 1.6));
+    let y = px;
+    for (let i = 0; i < lines.length; i++) {
+      const full = lines[i];
+      const s = full.slice(0, Math.max(0, budget));
+      budget -= full.length + 4; // a short pause at each line end
+      const tw = say(c, s, 0, y, { size });
+      if (i === +p.rule && s.length) {
+        g.strokeStyle = c.col; g.lineWidth = D.line.stroke;
+        const lw = measure(c, full, "data", size) * (s.length / full.length);
+        line(g, 0, y + px * 0.32, Math.min(w, lw), y + px * 0.32);
+      }
+      if (budget < 0) { cursor(c, tw, y, size); break; }
+      y += lh;
+    }
+    if (budget >= 0) cursor(c, measure(c, lines[lines.length - 1], "data", size), y - lh, size);
+  },
+});
+
+def("readout", {
+  label: "Readout", group: "Readouts", w: 900, h: 260, color: "signal",
+  props: { label: "VALUE", value: "1200", unit: "", decimals: 0, size: 150, count: 2.2 },
+  fields: [
+    { key: "label", label: "Label" },
+    { key: "value", label: "Value" },
+    { key: "unit", label: "Unit" },
+    { key: "decimals", label: "Decimals", kind: "number", min: 0, max: 4, step: 1 },
+    { key: "size", label: "Size", kind: "number", min: 20, max: 360, step: 2 },
+  ],
+  draw(c) {
+    const { g, el, w, h, P, D } = c, p = el.props;
+    const label = c.txt(p.label);
+    const raw = c.txt(String(p.value));
+    const num = parseFloat(raw.replace(/[^0-9.\-]/g, ""));
+    const dec = +p.decimals || 0;
+    say(c, label, 0, 22, { size: 17, color: P.dim });
+    g.strokeStyle = hexA(P.dim, 0.6); g.lineWidth = D.line.hair;
+    line(g, 0, 38, w * clamp(c.lt / 0.6), 38);
+    let s;
+    if (isNaN(num)) s = typed(c, raw, c.lt - 0.2, 0);
+    else {
+      const k = easeOut(stepT(c, c.lt - 0.2) / (+p.count || 2));
+      s = fmtNum(num * k, dec);
+    }
+    const unit = c.txt(p.unit || "");
+    const unitSize = Math.max(16, (+p.size || 150) * 0.2);
+    const uw = unit ? measure(c, unit, "data", unitSize) + 18 : 0;
+    // size from the final string so the number never rescales while counting
+    const finalS = isNaN(num) ? raw : fmtNum(num, dec);
+    let size = fit(c, finalS, "display", +p.size || 150, (w - uw) * 0.94);
+    const { px } = setFont(c, "display", size);
+    const base = Math.min(h - 6, 52 + px * 0.86);
+    const vw = sayNum(c, s, 0, base, { size, role: "display" });
+    if (unit) say(c, unit, vw + 18, base, { size: unitSize, color: P.dim });
+  },
+});
+
+def("gauge", {
+  label: "Gauge", group: "Readouts", w: 520, h: 54, color: "signal",
+  props: { label: "LEVEL", value: 72, kind: "bar" },
+  fields: [
+    { key: "label", label: "Label" },
+    { key: "value", label: "Value %", kind: "number", min: 0, max: 100, step: 1 },
+    { key: "kind", label: "Kind", kind: "select", options: [["bar", "Bar"], ["ring", "Ring"]] },
+  ],
+  draw(c) {
+    const { g, el, w, h, P, D, lt } = c, p = el.props;
+    const target = clamp((+c.txt(String(p.value)) || 0) / 100);
+    const settle = easeOut(stepT(c, lt - 0.15) / 1.4);
+    const live = settle >= 1 ? vnoise(lt * 0.7, c.seed) * 0.012 : 0;
+    const v = clamp(target * settle + live);
+    const label = c.txt(p.label);
+    if (p.kind === "ring") {
+      const r = Math.min(w, h) / 2 - 18, cx = w / 2, cy = h / 2 + r * 0.08;
+      const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;
+      g.lineWidth = D.line.hair;
+      g.strokeStyle = hexA(P.dim, 0.7);
+      g.beginPath();
+      for (let i = 0; i <= 40; i++) {
+        const a = lerp(a0, a1, i / 40), l = i % 5 ? 8 : 16;
+        g.moveTo(cx + Math.cos(a) * (r + 6), cy + Math.sin(a) * (r + 6));
+        g.lineTo(cx + Math.cos(a) * (r + 6 + l), cy + Math.sin(a) * (r + 6 + l));
+      }
+      g.stroke();
+      g.strokeStyle = hexA(P.dim, 0.35); g.lineWidth = D.shape.gauge === "blocks" ? 14 : 4;
+      g.beginPath(); g.arc(cx, cy, r - 8, a0, a1); g.stroke();
+      g.strokeStyle = c.col; g.lineWidth = D.shape.gauge === "blocks" ? 14 : 6;
+      if (D.shape.gauge === "blocks") g.setLineDash([10, 5]);
+      g.beginPath(); g.arc(cx, cy, r - 8, a0, lerp(a0, a1, v)); g.stroke();
+      g.setLineDash([]);
+      const vs = fmtNum(v * 100, 0);
+      const size = r * 0.42;
+      sayNum(c, vs, cx, cy + size * 0.32, { size, align: "center" });
+      say(c, label, cx, cy + r * 0.62, { size: 15, align: "center", color: P.dim });
+      return;
+    }
+    say(c, label, 0, 16, { size: 15, color: P.dim });
+    sayNum(c, fmtNum(v * 100, 0) + "%", w, 16, { size: 15, role: "data", align: "right" });
+    const y = h - 16, th = Math.min(12, h * 0.22);
+    if (D.shape.gauge === "blocks") {
+      const n = 24, bw = w / n;
+      const lit = Math.round(v * n);
+      g.fillStyle = c.col;
+      for (let i = 0; i < lit; i++) g.fillRect(i * bw + 1, y - th, bw - 4, th);
+      g.fillStyle = P.faint;
+      for (let i = lit; i < n; i++) g.fillRect(i * bw + 1, y - th, bw - 4, th);
+      return;
+    }
+    g.strokeStyle = hexA(P.dim, 0.55); g.lineWidth = D.line.hair;
+    g.beginPath(); g.moveTo(0, y); g.lineTo(w, y);
+    for (let i = 0; i <= 20; i++) { const x = Math.round(w * i / 20); g.moveTo(x, y); g.lineTo(x, y + (i % 5 ? 4 : 8)); }
+    g.stroke();
+    g.fillStyle = c.col;
+    g.fillRect(0, y - th, w * v, th - 3);
+    g.fillRect(w * v - 1, y - th - 6, 2, th + 12);
+  },
+});
+
+def("radar", {
+  label: "Radar", group: "Navigation", w: 420, h: 420, color: "vector",
+  props: { label: "SEARCH", range: "40 KM", blips: 7 },
+  fields: [
+    { key: "label", label: "Label" },
+    { key: "range", label: "Range" },
+    { key: "blips", label: "Contacts", kind: "number", min: 0, max: 20, step: 1 },
+  ],
+  draw(c) {
+    const { g, el, w, h, P, D, lt } = c, p = el.props;
+    const cx = w / 2, cy = h / 2, r = Math.min(w, h) / 2 - 26;
+    const build = easeOut(lt / 0.8);
+    g.lineWidth = D.line.hair;
+    g.strokeStyle = hexA(c.col, 0.35);
+    g.beginPath();
+    for (let i = 1; i <= 4; i++) { g.moveTo(cx + r * i / 4 * build, cy); g.arc(cx, cy, r * i / 4 * build, 0, Math.PI * 2); }
+    g.moveTo(cx - r, cy); g.lineTo(cx + r, cy); g.moveTo(cx, cy - r); g.lineTo(cx, cy + r);
+    g.stroke();
+    g.strokeStyle = hexA(c.col, 0.7);
+    g.beginPath();
+    for (let i = 0; i < 72; i++) {
+      const a = i / 72 * Math.PI * 2, l = i % 9 ? 6 : 14;
+      g.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+      g.lineTo(cx + Math.cos(a) * (r + l), cy + Math.sin(a) * (r + l));
+    }
+    g.stroke();
+    if (lt < 0.3) return;
+    const per = D.motion.sweep;
+    const a = (stepT(c, lt) / per) * Math.PI * 2 - Math.PI / 2;
+    const tail = 1.1;
+    const cg = g.createConicGradient(a - tail, cx, cy);
+    cg.addColorStop(0, hexA(c.col, 0));
+    cg.addColorStop(tail / (Math.PI * 2), hexA(c.col, D.shape.pane === "glass" ? 0.3 : 0.4));
+    cg.addColorStop(tail / (Math.PI * 2) + 0.001, hexA(c.col, 0));
+    cg.addColorStop(1, hexA(c.col, 0));
+    g.fillStyle = cg;
+    g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = c.col; g.lineWidth = D.line.stroke;
+    line(g, cx, cy, cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+    // contacts brighten as the sweep passes and fade over a revolution
+    const n = +p.blips || 0;
+    for (let i = 0; i < n; i++) {
+      const th = hash1(c.seed + i * 3.1) * Math.PI * 2 - Math.PI / 2;
+      const rr = (0.2 + 0.75 * hash1(c.seed + i * 7.7)) * r;
+      let age = ((a - th) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      const k = Math.exp(-age * 0.9);
+      const bx = cx + Math.cos(th) * rr, by = cy + Math.sin(th) * rr;
+      g.globalAlpha = c.a * (0.15 + 0.85 * k);
+      g.fillStyle = i === 0 ? P.mark : c.col;
+      const s = i === 0 ? 9 : 6;
+      g.fillRect(bx - s / 2, by - s / 2, s, s);
+      if (i === 0) { g.strokeStyle = P.mark; g.lineWidth = D.line.hair; g.strokeRect(bx - 14, by - 14, 28, 28); }
+    }
+    g.globalAlpha = c.a;
+    say(c, c.txt(p.label), 0, 14, { size: 14, color: P.dim });
+    say(c, c.txt(p.range), w, h - 2, { size: 14, color: P.dim, align: "right" });
+    say(c, "BRG " + fmtNum(((a + Math.PI / 2) * 180 / Math.PI + 360) % 360, 0).padStart(3, "0"), 0, h - 2, { size: 14, color: P.dim });
+  },
+});
+
+def("waveform", {
+  label: "Waveform", group: "Data", w: 520, h: 160, color: "vector",
+  props: { label: "SIGNAL", kind: "pulse", amp: 0.7 },
+  fields: [
+    { key: "label", label: "Label" },
+    { key: "kind", label: "Kind", kind: "select", options: [["pulse", "Pulse"], ["sine", "Carrier"], ["noise", "Noise"]] },
+    { key: "amp", label: "Amplitude", kind: "number", min: 0, max: 1, step: 0.05 },
+  ],
+  draw(c) {
+    const { g, el, w, h, P, D, lt } = c, p = el.props;
+    const top = 26, H = h - top - 4, mid = top + H / 2;
+    g.strokeStyle = hexA(P.dim, 0.35); g.lineWidth = D.line.hair;
+    g.beginPath();
+    for (let i = 0; i <= 10; i++) { const x = w * i / 10; g.moveTo(x, top); g.lineTo(x, top + H); }
+    g.moveTo(0, mid); g.lineTo(w, mid);
+    g.stroke();
+    say(c, c.txt(p.label), 0, 16, { size: 14, color: P.dim });
+    const t = stepT(c, lt);
+    const amp = (+p.amp || 0.7) * H / 2 * easeOut(lt / 0.6);
+    const N = Math.round(w / 3);
+    const reveal = clamp(lt / 0.9);
+    g.strokeStyle = c.col; g.lineWidth = D.line.stroke;
+    g.beginPath();
+    for (let i = 0; i <= N * reveal; i++) {
+      const x = i / N, X = x * w;
+      let y;
+      if (p.kind === "sine") y = Math.sin(x * 18 - t * 4) * (0.7 + 0.3 * Math.sin(x * 3 + t));
+      else if (p.kind === "noise") y = vnoise(x * 40 + t * 9, c.seed) * 0.8 + vnoise(x * 130 - t * 20, c.seed + 2) * 0.2;
+      else {
+        const ph = (x * 3.2 - t * 0.8) % 1, q = ph < 0 ? ph + 1 : ph;
+        y = Math.exp(-Math.pow((q - 0.3) * 30, 2)) * 1.0 - Math.exp(-Math.pow((q - 0.36) * 40, 2)) * 0.45 + Math.exp(-Math.pow((q - 0.6) * 12, 2)) * 0.18 + vnoise(x * 60 + t * 5, c.seed) * 0.03;
+      }
+      i ? g.lineTo(X, mid - y * amp) : g.moveTo(X, mid - y * amp);
+    }
+    g.stroke();
+  },
+});
+
+// ------------------------------------------------------------- graphs --
+
+function weatherFor(c, slot) {
+  const ws = c.data && c.data.weather;
+  return ws && ws[slot | 0];
+}
+
+def("graph", {
+  label: "Graph", group: "Data", w: 460, h: 200, color: "signal",
+  props: { label: "TRAJECTORY", kind: "line", slot: 0 },
+  fields: [
+    { key: "label", label: "Label" },
+    { key: "kind", label: "Kind", kind: "select", options: [["line", "Trajectory"], ["surface", "Surface mesh"], ["hourly", "Hourly temperature"]] },
+    { key: "slot", label: "Weather slot", kind: "number", min: 0, max: 2, step: 1 },
+  ],
+  draw(c) {
+    const { g, el, w, h, P, D, lt } = c, p = el.props;
+    const t = stepT(c, lt);
+    say(c, c.txt(p.label), 0, 14, { size: 13, color: P.dim });
+    const top = 26, H = h - top;
+    if (p.kind === "surface") {
+      // perspective mesh, rows build in from the back
+      const rows = 9, cols = 22;
+      const P3 = (u, v) => {
+        const z = (Math.sin(u * 7 + t * 0.5) * 0.5 + Math.sin(u * 13 - v * 4 + 1.3) * 0.25 + vnoise2(u * 4, v * 3, c.seed) * 0.6) * (0.4 + v * 0.6);
+        const depth = lerp(0.42, 1, v);
+        const x = w / 2 + (u - 0.5) * w * depth;
+        const y = top + H * (0.1 + v * 0.8) - z * H * 0.22 * depth;
+        return [x, y];
+      };
+      const built = clamp(lt / 1.4) * rows;
+      g.lineWidth = D.line.hair;
+      g.strokeStyle = hexA(c.col, 0.75);
+      g.beginPath();
+      for (let r = 0; r < Math.min(rows, Math.ceil(built)); r++) {
+        const v = r / (rows - 1);
+        for (let i = 0; i <= cols; i++) { const [x, y] = P3(i / cols, v); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+      }
+      g.stroke();
+      g.strokeStyle = hexA(c.col, 0.35);
+      g.beginPath();
+      const rmax = Math.min(rows - 1, Math.floor(built));
+      for (let i = 0; i <= cols; i += 2) {
+        for (let r = 0; r <= rmax; r++) { const [x, y] = P3(i / cols, r / (rows - 1)); r ? g.lineTo(x, y) : g.moveTo(x, y); }
+      }
+      g.stroke();
+      return;
+    }
+    // axes
+    const L = 34, B = h - 18, R = w;
+    g.strokeStyle = hexA(P.dim, 0.5); g.lineWidth = D.line.hair;
+    g.beginPath();
+    for (let i = 0; i <= 4; i++) { const y = lerp(B, top + 6, i / 4); g.moveTo(L, y); g.lineTo(R, y); }
+    for (let i = 0; i <= 8; i++) { const x = lerp(L, R, i / 8); g.moveTo(x, B); g.lineTo(x, B + 5); }
+    g.stroke();
+    let ys, lo, hi, labels;
+    if (p.kind === "hourly") {
+      const wd = weatherFor(c, p.slot);
+      ys = wd && wd.hourly && wd.hourly.length ? wd.hourly.slice(0, 25) : Array.from({ length: 25 }, (_, i) => 12 + 6 * Math.sin((i - 9) / 24 * Math.PI * 2));
+      lo = Math.floor(Math.min(...ys) - 1); hi = Math.ceil(Math.max(...ys) + 1);
+      labels = [hi + "°", lo + "°"];
+      for (let i = 0; i <= 8; i++) say(c, String(i * 3).padStart(2, "0"), lerp(L, R, i / 8), h, { size: 11, color: P.dim, align: i === 8 ? "right" : i ? "center" : "left" });
+    } else {
+      ys = Array.from({ length: 60 }, (_, i) => { const x = i / 59; return 0.15 + 0.7 * x * x * (1.2 - 0.4 * x) + vnoise(x * 9, c.seed) * 0.05; });
+      lo = 0; hi = 1; labels = ["1.0", "0"];
+      g.setLineDash([6, 6]); g.strokeStyle = hexA(P.mark, 0.8);
+      line(g, L, lerp(B, top + 6, 0.8), R, lerp(B, top + 6, 0.8));
+      g.setLineDash([]);
+    }
+    say(c, labels[0], L - 6, top + 12, { size: 11, color: P.dim, align: "right" });
+    say(c, labels[1], L - 6, B, { size: 11, color: P.dim, align: "right" });
+    const n = ys.length, reveal = easeInOut(t / 1.8);
+    const X = (i) => lerp(L, R, i / (n - 1)), Y = (v) => lerp(B, top + 6, (v - lo) / (hi - lo || 1));
+    g.strokeStyle = c.col; g.lineWidth = D.line.stroke;
+    g.beginPath();
+    const last = (n - 1) * reveal;
+    for (let i = 0; i <= Math.floor(last); i++) i ? g.lineTo(X(i), Y(ys[i])) : g.moveTo(X(i), Y(ys[i]));
+    const fi = Math.floor(last), ff = last - fi;
+    if (fi < n - 1) g.lineTo(lerp(X(fi), X(fi + 1), ff), lerp(Y(ys[fi]), Y(ys[fi + 1]), ff));
+    g.stroke();
+    // a marker rides the curve once drawn
+    if (reveal >= 1) {
+      const m = p.kind === "hourly" ? 0 : ((t - 1.8) * 0.12) % 1;
+      const mi = m * (n - 1), i0 = Math.floor(mi), k = mi - i0;
+      const mx = lerp(X(i0), X(Math.min(n - 1, i0 + 1)), k), my = lerp(Y(ys[i0]), Y(ys[Math.min(n - 1, i0 + 1)]), k);
+      g.strokeStyle = P.mark; g.lineWidth = D.line.hair;
+      g.beginPath(); cross(g, mx, my, 9, "x"); g.stroke();
+    }
+  },
+});
+
+def("table", {
+  label: "Data table", group: "Data", w: 440, h: 170, color: "signal",
+  props: { header: "TABLE", rows: "A  1\nB  2", highlight: -1 },
+  fields: [
+    { key: "header", label: "Header" },
+    { key: "rows", label: "Rows", kind: "textarea", hint: "Columns: two spaces" },
+    { key: "highlight", label: "Highlight row", kind: "number", min: -1, max: 30, step: 1 },
+  ],
+  draw(c) {
+    const { g, el, w, P, D, lt } = c, p = el.props;
+    const rows = c.txt(p.rows).split("\n").map((r) => r.trim().split(/\s{2,}|\s*\|\s*/));
+    const size = 17;
+    const { px } = setFont(c, "data", size);
+    const lh = px * 1.45;
+    const header = c.txt(p.header);
+    let y = 0;
+    if (header) {
+      say(c, header, 0, px * 0.8, { size: 15, color: P.dim });
+      g.strokeStyle = hexA(P.dim, 0.5); g.lineWidth = D.line.hair;
+      line(g, 0, px * 1.25, w * clamp(lt / 0.4), px * 1.25);
+      y = px * 1.25 + lh * 0.95;
+    } else y = px;
+    const ncol = Math.max(...rows.map((r) => r.length));
+    const widths = Array(ncol).fill(0);
+    for (const r of rows) r.forEach((s, i) => (widths[i] = Math.max(widths[i], measure(c, s, "data", size))));
+    const total = widths.reduce((a, b) => a + b, 0);
+    const gap = ncol > 1 ? Math.max(16, (w - total) / (ncol - 1)) : 0;
+    const isNum = (s) => /^[-+]?[\d.,:]+%?$/.test(s);
+    rows.forEach((r, ri) => {
+      if (stepT(c, lt) < 0.25 + ri * 0.14) return;
+      const hl = ri === +p.highlight;
+      if (hl) { g.fillStyle = hexA(c.col, D.shape.pane === "box" ? 1 : 0.18); g.fillRect(-6, y - px * 0.85, w + 12, px * 1.15); }
+      let x = 0;
+      r.forEach((s, i) => {
+        const right = isNum(s) && i > 0;
+        say(c, s, right ? x + widths[i] : x, y, { size, align: right ? "right" : "left", color: hl && D.shape.pane === "box" ? P.bg : i === 0 ? c.col : hexMix(c.col, P.dim, 0.25) });
+        x += widths[i] + gap;
+      });
+      y += lh;
+    });
+  },
+});
+
+// ---------------------------------------------------------- wireframe --
+
+const SHAPES = {};
+function shape(kind) {
+  if (SHAPES[kind]) return SHAPES[kind];
+  const L = [];
+  const ring = (n, f) => { const a = []; for (let i = 0; i <= n; i++) a.push(f(i / n * Math.PI * 2, i / n)); return a; };
+  if (kind === "pod") {
+    // an elongated survey pod: a rounded-box hull drawn as stacked outlines
+    const prof = (s, inset = 0) => {
+      const a = 0.34 - inset, b = 0.92 - inset, r = 0.2;
+      const pts = [];
+      const corners = [[a - r, b - r, 0], [-(a - r), b - r, Math.PI / 2], [-(a - r), -(b - r), Math.PI], [a - r, -(b - r), Math.PI * 1.5]];
+      for (const [cx, cy, a0] of corners) for (let i = 0; i <= 6; i++) { const t = a0 + i / 6 * Math.PI / 2; pts.push([cx + Math.cos(t) * r, cy + Math.sin(t) * r]); }
+      pts.push(pts[0]);
+      return pts.map(([x, y]) => [x * s, y * s]);
+    };
+    for (let k = 0; k < 7; k++) { const z = lerp(-0.3, 0.3, k / 6); L.push(prof(1 - Math.abs(z) * 0.35).map(([x, y]) => [x, y, z])); }
+    const front = prof(0.86, 0.02);
+    for (const i of [0, 7, 14, 21]) L.push([[front[i][0] / 0.86 * 0.9, front[i][1] / 0.86 * 0.9, -0.3], [front[i][0] / 0.86 * 0.9, front[i][1] / 0.86 * 0.9, 0.3]]);
+    for (const y of [-0.62, -0.36, -0.1, 0.16, 0.42, 0.66]) L.push([[-0.2, y, 0.32], [0.2, y, 0.32]]);
+    for (const x of [-0.12, 0, 0.12]) L.push([[x, -0.7, 0.32], [x, 0.7, 0.32]]);
+    L.push(ring(16, (a) => [Math.cos(a) * 0.09, 0.78 + Math.sin(a) * 0.05, 0.32]));
+  } else if (kind === "globe") {
+    for (let lat = -60; lat <= 60; lat += 30) { const r = Math.cos(lat * Math.PI / 180), y = Math.sin(lat * Math.PI / 180); L.push(ring(40, (a) => [Math.cos(a) * r, -y, Math.sin(a) * r])); }
+    for (let lon = 0; lon < 180; lon += 20) { const o = lon * Math.PI / 180; L.push(ring(40, (a) => [Math.cos(a) * Math.cos(o), -Math.sin(a), Math.cos(a) * Math.sin(o)])); }
+  } else if (kind === "station") {
+    for (let i = 0; i < 24; i++) { const o = i / 24 * Math.PI * 2; L.push(ring(10, (a) => { const R = 0.85 + Math.cos(a) * 0.11; return [Math.cos(o) * R, Math.sin(a) * 0.11, Math.sin(o) * R]; })); }
+    for (const k of [0, 0.25, 0.5, 0.75]) L.push(ring(48, (o) => { const a = k * Math.PI * 2; const R = 0.85 + Math.cos(a) * 0.11; return [Math.cos(o) * R, Math.sin(a) * 0.11, Math.sin(o) * R]; }));
+    for (let i = 0; i < 4; i++) { const o = i / 4 * Math.PI * 2 + 0.4; L.push([[Math.cos(o) * 0.12, 0, Math.sin(o) * 0.12], [Math.cos(o) * 0.74, 0, Math.sin(o) * 0.74]]); }
+    L.push(ring(16, (a) => [Math.cos(a) * 0.12, Math.sin(a) * 0.12, 0]), ring(16, (a) => [Math.cos(a) * 0.12, 0, Math.sin(a) * 0.12]));
+    L.push([[0, -0.5, 0], [0, 0.5, 0]]);
+  } else {
+    // lattice: a 3x3x3 cube frame
+    const n = 3;
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) {
+      const a = i / n * 1.2 - 0.6, b = j / n * 1.2 - 0.6;
+      L.push([[a, b, -0.6], [a, b, 0.6]], [[a, -0.6, b], [a, 0.6, b]], [[-0.6, a, b], [0.6, a, b]]);
+    }
+  }
+  return (SHAPES[kind] = L);
+}
+
+def("wireframe", {
+  label: "Wireframe object", group: "Scanners", w: 420, h: 460, color: "vector",
+  props: { shape: "pod", label: "", tilt: -0.55, markers: false },
+  fields: [
+    { key: "shape", label: "Object", kind: "select", options: [["pod", "Survey pod"], ["station", "Ring station"], ["globe", "Globe"], ["lattice", "Lattice"]] },
+    { key: "label", label: "Label" },
+    { key: "tilt", label: "Tilt", kind: "number", min: -1.6, max: 1.6, step: 0.05 },
+  ],
+  draw(c) {
+    const { g, el, w, h, P, D, lt } = c, p = el.props;
+    const L = shape(p.shape);
+    const t = stepT(c, lt);
+    const ry = p.shape === "pod" ? 0.5 + Math.sin(t * D.motion.rot * 1.6) * 0.55 : t * D.motion.rot + 0.6, rx = p.shape === "globe" ? 0.32 : 0.42, rz = p.shape === "globe" ? 0 : +p.tilt || 0;
+    const cyy = Math.cos(ry), syy = Math.sin(ry), cxx = Math.cos(rx), sxx = Math.sin(rx), czz = Math.cos(rz), szz = Math.sin(rz);
+    const S = Math.min(w, h) * (p.shape === "pod" ? 0.5 : 0.42), cx = w / 2, cy = h / 2;
+    const proj = ([x, y, z]) => {
+      let X = x * cyy + z * syy, Z = -x * syy + z * cyy, Y = y;
+      const Y2 = Y * cxx - Z * sxx, Z2 = Y * sxx + Z * cxx;
+      const X3 = X * czz - Y2 * szz, Y3 = X * szz + Y2 * czz;
+      const k = 3.2 / (3.2 - Z2);
+      return [cx + X3 * S * k, cy + Y3 * S * k, Z2];
+    };
+    const build = clamp(t / 1.3);
+    const count = Math.ceil(L.length * build);
+    const near = new Path2D(), far = new Path2D();
+    for (let i = 0; i < count; i++) {
+      const pl = L[i];
+      let prev = proj(pl[0]);
+      for (let j = 1; j < pl.length; j++) {
+        const q = proj(pl[j]);
+        const path = prev[2] + q[2] > -0.05 ? near : far;
+        path.moveTo(prev[0], prev[1]); path.lineTo(q[0], q[1]);
+        prev = q;
+      }
+    }
+    g.lineWidth = D.line.wire;
+    g.strokeStyle = hexA(c.col, D.shape.pane === "glass" ? 0.28 : 0.35); g.stroke(far);
+    g.strokeStyle = c.col; g.stroke(near);
+    // markers (globe): places from live data, front side only
+    if (p.shape === "globe" && c.data && c.data.weather) {
+      c.data.weather.forEach((wd, i) => {
+        if (!wd || wd.lat == null) return;
+        const la = wd.lat * Math.PI / 180, lo = wd.lon * Math.PI / 180;
+        const q = proj([Math.cos(la) * Math.cos(lo), -Math.sin(la), Math.cos(la) * Math.sin(lo)]);
+        if (q[2] < 0 || t < 1.4) return;
+        g.strokeStyle = P.mark; g.lineWidth = D.line.mark;
+        g.beginPath(); cross(g, q[0], q[1], 10, "x"); g.stroke();
+        say(c, (wd.name || "").toUpperCase(), q[0] + 16, q[1] - 10, { size: 13, color: P.mark });
+      });
+    }
+    if (p.label) say(c, c.txt(p.label), w / 2, h - 4, { size: 14, align: "center", color: P.dim });
+  },
+});
+
+def("marks", {
+  label: "Registration marks", group: "Scanners", w: 480, h: 560, color: "mark",
+  props: { diagonal: true },
+  fields: [{ key: "diagonal", label: "Diagonal", kind: "toggle" }],
+  draw(c) {
+    const { g, el, w, h, D, lt } = c;
+    const cx = w / 2, cy = h / 2;
+    const k = 1 + (1 - easeOut(stepT(c, lt) / 0.8)) * 0.6;
+    const s = Math.min(w, h) * 0.07;
+    g.strokeStyle = c.col; g.lineWidth = D.line.mark; g.lineCap = "butt";
+    g.beginPath();
+    for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) cross(g, cx + dx * w * 0.37 * k, cy + dy * h * 0.37 * k, s, "x");
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) cross(g, cx + dx * w * 0.46 * k, cy + dy * h * 0.46 * k, s * 0.5, "+");
+    g.stroke();
+    if (el.props.diagonal && lt > 0.8) {
+      g.setLineDash([3, 9]); g.lineWidth = D.line.hair;
+      g.globalAlpha = c.a * 0.7;
+      line(g, cx - w * 0.3, cy - h * 0.3, cx + w * 0.3, cy + h * 0.3);
+      g.setLineDash([]); g.globalAlpha = c.a;
+      g.beginPath(); cross(g, cx, cy, s * 0.3, "x"); g.stroke();
+    }
+  },
+});
+
+// ---------------------------------------------------------------- map --
+
+const mapCache = new Map();
+function contourMap(w, h, seed) {
+  const key = `${Math.round(w / 40)}|${Math.round(h / 40)}|${seed}`;
+  if (mapCache.has(key)) return mapCache.get(key);
+  const N = 110, M = Math.round(N * h / w);
+  const f = (x, y) => vnoise2(x * 3.2, y * 3.2, seed) * 0.62 + vnoise2(x * 8, y * 8, seed + 3) * 0.28 + vnoise2(x * 20, y * 20, seed + 7) * 0.1;
+  const F = []; for (let j = 0; j <= M; j++) { F[j] = []; for (let i = 0; i <= N; i++) F[j][i] = f(i / N, j / N); }
+  const levels = [0.38, 0.44, 0.5, 0.56, 0.62, 0.68];
+  const out = levels.map((lv) => {
+    const segs = [];
+    for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) {
+      const a = F[j][i], b = F[j][i + 1], cc = F[j + 1][i + 1], d = F[j + 1][i];
+      const pts = [];
+      const e = (v0, v1, x0, y0, x1, y1) => { if ((v0 < lv) !== (v1 < lv)) { const t = (lv - v0) / (v1 - v0); pts.push([lerp(x0, x1, t) / N, lerp(y0, y1, t) / M]); } };
+      e(a, b, i, j, i + 1, j); e(b, cc, i + 1, j, i + 1, j + 1); e(d, cc, i, j + 1, i + 1, j + 1); e(a, d, i, j, i, j + 1);
+      if (pts.length >= 2) segs.push(pts[0], pts[1]);
+      if (pts.length === 4) segs.push(pts[2], pts[3]);
+    }
+    return { lv, segs };
+  });
+  const res = { levels: out, land: F, N, M };
+  mapCache.set(key, res);
+  return res;
+}
+
+def("map", {
+  label: "Map grid", group: "Navigation", w: 1000, h: 640, color: "vector",
+  props: { place: "SECTOR 7", tx: 0.62, ty: 0.45, zoom: 0.6 },
+  fields: [
+    { key: "place", label: "Place" },
+    { key: "tx", label: "Target X", kind: "number", min: 0, max: 1, step: 0.01 },
+    { key: "ty", label: "Target Y", kind: "number", min: 0, max: 1, step: 0.01 },
+    { key: "zoom", label: "Zoom", kind: "number", min: 0, max: 2, step: 0.05 },
+  ],
+  draw(c) {
+    const { g, el, w, h, P, D, lt } = c, p = el.props;
+    const t = stepT(c, lt);
+    const tx = (+p.tx || 0.5) * w, ty = (+p.ty || 0.5) * h;
+    const z = 1 + (+p.zoom || 0) * easeInOut(t / 7);
+    g.save();
+    g.beginPath(); g.rect(0, 0, w, h); g.clip();
+    const img = c.image("map");
+    g.translate(tx, ty); g.scale(z, z); g.translate(-tx, -ty);
+    if (img) { g.globalAlpha = c.a * 0.55; g.drawImage(treated(c, img, w, h), 0, 0, w, h); g.globalAlpha = c.a; }
+    const map = contourMap(w, h, c.seed % 97);
+    const build = clamp(t / 1.2);
+    map.levels.forEach((L, li) => {
+      const coast = L.lv === 0.5;
+      g.strokeStyle = coast ? c.col : hexA(c.col, 0.22 + li * 0.05);
+      g.lineWidth = (coast ? D.line.stroke : D.line.hair) / z;
+      g.beginPath();
+      const n = Math.floor(L.segs.length / 2 * build) * 2;
+      for (let i = 0; i < n; i += 2) { g.moveTo(L.segs[i][0] * w, L.segs[i][1] * h); g.lineTo(L.segs[i + 1][0] * w, L.segs[i + 1][1] * h); }
+      g.stroke();
+    });
+    // graticule
+    g.strokeStyle = hexA(P.dim, 0.4); g.lineWidth = D.line.hair / z;
+    g.beginPath();
+    for (let i = 1; i < 10; i++) { g.moveTo(w * i / 10, 0); g.lineTo(w * i / 10, h); }
+    for (let j = 1; j < 7; j++) { g.moveTo(0, h * j / 7); g.lineTo(w, h * j / 7); }
+    g.stroke();
+    g.restore();
+    for (let i = 1; i < 10; i++) say(c, `${(12 + i * 0.25).toFixed(2)}E`, w * i / 10 + 4, 16, { size: 11, color: P.dim });
+    for (let j = 1; j < 7; j++) say(c, `${(48 - j * 0.25).toFixed(2)}N`, 4, h * j / 7 - 4, { size: 11, color: P.dim });
+    g.strokeStyle = hexA(P.dim, 0.7); g.lineWidth = D.line.hair; g.strokeRect(0.5, 0.5, w - 1, h - 1);
+    say(c, c.txt(p.place), 12, h - 12, { size: 16, color: c.col });
+    say(c, "SCALE 1:" + fmtNum(250000 / z, 0), w - 12, h - 12, { size: 13, color: P.dim, align: "right" });
+  },
+});
+
+def("lock", {
+  label: "Target lock", group: "Scanners", w: 1000, h: 640, color: "mark",
+  props: { name: "TARGET", sub: "52.37N 4.89E", tx: 0.62, ty: 0.45, lockAt: 4 },
+  fields: [
+    { key: "name", label: "Target" },
+    { key: "sub", label: "Detail" },
+    { key: "tx", label: "Target X", kind: "number", min: 0, max: 1, step: 0.01 },
+    { key: "ty", label: "Target Y", kind: "number", min: 0, max: 1, step: 0.01 },
+    { key: "lockAt", label: "Lock at (s)", kind: "number", min: 0, max: 20, step: 0.1 },
+  ],
+  draw(c) {
+    const { g, el, w, h, P, D, lt } = c, p = el.props;
+    const t = stepT(c, lt);
+    const lockAt = +p.lockAt || 4;
+    const TX = (+p.tx || 0.5) * w, TY = (+p.ty || 0.5) * h;
+    const k = easeInOut(clamp(t / lockAt));
+    const locked = t >= lockAt;
+    const wander = (1 - k) * 0.9;
+    const x = TX + vnoise(t * 0.6, c.seed) * w * 0.25 * wander;
+    const y = TY + vnoise(t * 0.5, c.seed + 4) * h * 0.25 * wander;
+    const half = lerp(Math.min(w, h) * 0.3, 46, k);
+    g.strokeStyle = locked ? c.col : hexA(c.col, 0.85); g.lineWidth = D.line.mark;
+    ticks(c, x - half, y - half, half * 2, half * 2, Math.max(14, half * 0.35));
+    g.beginPath(); cross(g, x, y, locked ? 12 : 7, "+"); g.stroke();
+    // search crosshair lines across the box
+    g.strokeStyle = hexA(P.dim, 0.5); g.lineWidth = D.line.hair;
+    g.setLineDash([4, 8]);
+    line(g, 0, y, x - half - 10, y); line(g, x + half + 10, y, w, y);
+    line(g, x, 0, x, y - half - 10); line(g, x, y + half + 10, x, h);
+    g.setLineDash([]);
+    const sub = c.txt(p.sub);
+    if (!locked) {
+      if (Math.floor(t * 3) % 2 === 0) say(c, "SEARCHING", x + half + 12, y - half + 14, { size: 14, color: c.col });
+      // digits tick until the lock
+      const scr = sub.replace(/\d/g, (d, i) => String(Math.floor(hash1(Math.floor(t * 12) + i * 7.3) * 10)));
+      say(c, scr, x + half + 12, y - half + 36, { size: 14, color: P.dim });
+      return;
+    }
+    // locked: a leader to the name plate
+    const lk = easeOut((t - lockAt) / 0.35);
+    const px = Math.min(w - 380, x + 110), py = Math.max(70, y - 130);
+    g.strokeStyle = c.col; g.lineWidth = D.line.hair;
+    g.beginPath(); g.moveTo(x + half * 0.7, y - half * 0.7); g.lineTo(lerp(x + half * 0.7, px, lk), lerp(y - half * 0.7, py, lk)); g.lineTo(lerp(x + half * 0.7, px + 300, lk), lerp(y - half * 0.7, py, lk)); g.stroke();
+    if (lk < 1) return;
+    const name = c.txt(p.name);
+    const ns = fit(c, name, "display", 34, 360);
+    say(c, name, px, py - 14, { role: "display", size: ns, color: P.signal });
+    say(c, sub, px, py + 28, { size: 16, color: P.dim });
+    const blink = t - lockAt < 1.2 ? Math.floor((t - lockAt) * 6) % 2 : 0;
+    if (!blink) {
+      const lw = measure(c, "LOCKED", "data", 15) + 16;
+      g.fillStyle = c.col; g.fillRect(px, py + 40, lw, 26);
+      say(c, "LOCKED", px + 8, py + 59, { size: 15, color: D.shape.pane === "box" ? P.bg : P.fieldInk });
+    }
+  },
+});
+
+// ---------------------------------------------------------- countdown --
+
+def("countdown", {
+  label: "Countdown", group: "Timing", w: 560, h: 140, color: "signal",
+  props: { label: "COUNTDOWN", minutes: "45", mode: "down", align: "right", size: 96 },
+  fields: [
+    { key: "label", label: "Label" },
+    { key: "minutes", label: "Minutes" },
+    { key: "mode", label: "Mode", kind: "select", options: [["down", "Count down"], ["up", "Count up"]] },
+    { key: "align", label: "Align", kind: "select", options: [["left", "Left"], ["right", "Right"]] },
+    { key: "size", label: "Size", kind: "number", min: 20, max: 240, step: 2 },
+  ],
+  draw(c) {
+    const { g, el, w, h, P, D } = c, p = el.props;
+    const mins = parseFloat(c.txt(String(p.minutes))) || 0;
+    const clock = c.wall != null ? c.wall : c.lt;
+    const sec = p.mode === "up" ? mins * 60 + clock : mins * 60 - clock;
+    const s = hms(sec);
+    const right = p.align === "right";
+    const X = right ? w : 0;
+    say(c, c.txt(p.label), X, 18, { size: 15, color: P.dim, align: right ? "right" : "left" });
+    const size = fit(c, "00:00:00", "display", +p.size || 96, w);
+    const { px } = setFont(c, "display", size);
+    const base = Math.min(h - 14, 34 + px * 0.86);
+    sayNum(c, s, X, base, { size, align: right ? "right" : "left" });
+    if (p.ticker === false) return;
+    // seconds ticker
+    g.strokeStyle = hexA(P.dim, 0.6); g.lineWidth = D.line.hair;
+    const frac = ((sec % 60) + 60) % 60 / 60;
+    const tw = Math.min(w, 300), x0 = right ? w - tw : 0;
+    line(g, x0, h - 4, x0 + tw, h - 4);
+    g.fillStyle = c.col; g.fillRect(x0 + tw * (p.mode === "up" ? frac : 1 - frac) - 1, h - 10, 3, 12);
+  },
+});
+
+// -------------------------------------------------------------- image --
+
+const treatCache = new Map();
+// Dialect treatment of a picture: Mission a teal duotone; Cathode a dithered raster.
+export function treated(c, img, w, h) {
+  const key = `${img.__id}|${c.D.name}|${Math.round(w)}x${Math.round(h)}`;
+  if (treatCache.has(key)) return treatCache.get(key);
+  if (treatCache.size > 24) treatCache.clear();
+  const P = c.P;
+  const dither = c.D.shape.image === "dither";
+  const sw = Math.max(8, Math.round(w / (dither ? 5 : 2))), sh = Math.max(8, Math.round(h / (dither ? 5 : 2)));
+  const cv = document.createElement("canvas"); cv.width = sw; cv.height = sh;
+  const x = cv.getContext("2d", { willReadFrequently: true });
+  cover(x, img, 0, 0, sw, sh);
+  const d = x.getImageData(0, 0, sw, sh), a = d.data;
+  const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+  const lo = rgb(dither ? P.bg : P.deepLo), hi = rgb(dither ? P.signal : P.vector), mid = rgb(dither ? P.dim : P.glassHi);
+  const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  for (let i = 0; i < a.length; i += 4) {
+    let l = (a[i] * 0.3 + a[i + 1] * 0.59 + a[i + 2] * 0.11) / 255;
+    const px = (i / 4) % sw, py = Math.floor(i / 4 / sw);
+    if (dither) {
+      l = clamp((l - 0.08) * 1.25);
+      const lv = Math.floor(l * 4 + bayer[(py % 4) * 4 + (px % 4)] / 16);
+      const q = clamp(lv / 4);
+      for (let k = 0; k < 3; k++) a[i + k] = q < 0.5 ? lerp(lo[k], mid[k], q * 2) : lerp(mid[k], hi[k], (q - 0.5) * 2);
+    } else {
+      l = Math.pow(clamp(l * 1.1), 1.2);
+      const scan = py % 2 ? 0.86 : 1;
+      for (let k = 0; k < 3; k++) a[i + k] = (l < 0.5 ? lerp(lo[k], mid[k], l * 2) : lerp(mid[k], hi[k], (l - 0.5) * 2)) * scan;
+    }
+  }
+  x.putImageData(d, 0, 0);
+  const out = document.createElement("canvas"); out.width = Math.round(w); out.height = Math.round(h);
+  const o = out.getContext("2d");
+  o.imageSmoothingEnabled = !dither;
+  o.drawImage(cv, 0, 0, out.width, out.height);
+  treatCache.set(key, out);
+  return out;
+}
+
+def("image", {
+  label: "Image", group: "Scanners", w: 360, h: 360, color: "signal",
+  props: { slot: "image", label: "", emblem: false },
+  fields: [
+    { key: "label", label: "Label" },
+    { key: "slot", label: "Image slot", kind: "select", options: [["image", "Image"], ["logo", "Logo"], ["map", "Map"]] },
+  ],
+  draw(c) {
+    const { g, el, w, h, P, D, lt } = c, p = el.props;
+    const img = c.image(p.slot);
+    const t = stepT(c, lt);
+    if (!img) {
+      g.strokeStyle = c.col; g.lineWidth = D.line.stroke;
+      if (p.emblem) {
+        // a default station emblem so the template reads finished without a logo
+        const r = Math.min(w, h) / 2 - 6, cx = w / 2, cy = h / 2, k = easeOut(t / 0.9);
+        g.beginPath(); g.arc(cx, cy, r * k, 0, Math.PI * 2); g.moveTo(cx + r * 0.62 * k, cy); g.arc(cx, cy, r * 0.62 * k, 0, Math.PI * 2); g.stroke();
+        g.lineWidth = D.line.hair; g.beginPath();
+        for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2; g.moveTo(cx + Math.cos(a) * r * 0.66 * k, cy + Math.sin(a) * r * 0.66 * k); g.lineTo(cx + Math.cos(a) * r * (i % 4 ? 0.74 : 0.82) * k, cy + Math.sin(a) * r * (i % 4 ? 0.74 : 0.82) * k); }
+        g.stroke();
+        g.lineWidth = D.line.stroke; g.beginPath(); cross(g, cx, cy, r * 0.3 * k, "+"); g.stroke();
+        return;
+      }
+      g.strokeStyle = hexA(c.col, 0.5); g.lineWidth = D.line.hair;
+      ticks(c, 0, 0, w, h, 18);
+      g.beginPath(); cross(g, w / 2, h / 2, 14, "+"); g.stroke();
+      say(c, "NO SIGNAL", w / 2, h / 2 + 40, { size: 14, color: P.dim, align: "center" });
+      return;
+    }
+    const pic = treated(c, img, w, h);
+    const k = D.motion.on === "flicker" ? easeOut(t / 0.9) : clamp(Math.floor(t * 12) / 10);
+    const rh = Math.round(h * k);
+    g.drawImage(pic, 0, 0, w, rh, 0, 0, w, rh);
+    if (k < 1) { g.fillStyle = c.col; g.fillRect(0, rh - 2, w, 3); }
+    g.strokeStyle = hexA(c.col, 0.8); g.lineWidth = D.line.hair;
+    ticks(c, -8, -8, w + 16, h + 16, 18);
+    if (p.label) say(c, c.txt(p.label), 0, h + 30, { size: 14, color: P.dim });
+  },
+});
+
+// ------------------------------------------------------------ weather --
+
+export const WMO = (code) => {
+  if (code == null) return ["clear", "NO DATA"];
+  if (code === 0) return ["clear", "Clear sky"];
+  if (code <= 2) return ["partly", "Partly cloudy"];
+  if (code === 3) return ["cloud", "Overcast"];
+  if (code <= 48) return ["fog", "Fog"];
+  if (code <= 57) return ["rain", "Drizzle"];
+  if (code <= 67) return ["rain", "Rain"];
+  if (code <= 77) return ["snow", "Snow"];
+  if (code <= 82) return ["rain", "Rain showers"];
+  if (code <= 86) return ["snow", "Snow showers"];
+  return ["storm", "Thunderstorm"];
+};
+
+function weatherGlyph(c, kind, x, y, s) {
+  const { g, D } = c;
+  g.lineWidth = D.line.stroke; g.strokeStyle = c.col; g.lineCap = "round";
+  const cloud = (ox, oy, k) => {
+    g.beginPath();
+    g.moveTo(ox - s * 0.42 * k, oy + s * 0.18 * k);
+    g.arc(ox - s * 0.24 * k, oy + s * 0.02 * k, s * 0.17 * k, Math.PI * 0.6, Math.PI * 1.55);
+    g.arc(ox + s * 0.02 * k, oy - s * 0.08 * k, s * 0.24 * k, Math.PI * 1.15, Math.PI * 1.95);
+    g.arc(ox + s * 0.28 * k, oy + s * 0.04 * k, s * 0.15 * k, Math.PI * 1.5, Math.PI * 0.5);
+    g.lineTo(ox - s * 0.42 * k, oy + s * 0.19 * k);
+    g.stroke();
+  };
+  const sun = (ox, oy, r) => {
+    g.beginPath(); g.arc(ox, oy, r, 0, Math.PI * 2);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; g.moveTo(ox + Math.cos(a) * r * 1.5, oy + Math.sin(a) * r * 1.5); g.lineTo(ox + Math.cos(a) * r * 2.05, oy + Math.sin(a) * r * 2.05); }
+    g.stroke();
+  };
+  if (kind === "clear") sun(x, y, s * 0.2);
+  else if (kind === "partly") { sun(x - s * 0.16, y - s * 0.12, s * 0.13); cloud(x + s * 0.06, y + s * 0.06, 0.85); }
+  else if (kind === "fog") { g.beginPath(); for (let i = 0; i < 4; i++) { g.moveTo(x - s * 0.4 + (i % 2) * 8, y - s * 0.2 + i * s * 0.14); g.lineTo(x + s * 0.4 - (i % 2) * 8, y - s * 0.2 + i * s * 0.14); } g.stroke(); }
+  else {
+    cloud(x, y - s * 0.08, 1);
+    g.beginPath();
+    if (kind === "rain") for (let i = 0; i < 3; i++) { const ox = x - s * 0.2 + i * s * 0.2; g.moveTo(ox, y + s * 0.22); g.lineTo(ox - 5, y + s * 0.38); }
+    if (kind === "snow") for (let i = 0; i < 3; i++) { const ox = x - s * 0.2 + i * s * 0.2; g.moveTo(ox + 2, y + s * 0.3); g.arc(ox, y + s * 0.3, 2, 0, Math.PI * 2); }
+    if (kind === "storm") { g.moveTo(x + 4, y + s * 0.16); g.lineTo(x - 6, y + s * 0.32); g.lineTo(x + 4, y + s * 0.32); g.lineTo(x - 6, y + s * 0.48); }
+    g.stroke();
+  }
+  g.lineCap = "butt";
+}
+
+def("weather", {
+  label: "Weather card", group: "Data", w: 540, h: 150, color: "signal",
+  props: { slot: 0, caption: "ORIGIN", highlight: false },
+  fields: [
+    { key: "caption", label: "Caption" },
+    { key: "slot", label: "Location slot", kind: "number", min: 0, max: 2, step: 1 },
+    { key: "highlight", label: "Highlight", kind: "toggle" },
+  ],
+  draw(c) {
+    const { g, el, w, h, P, D, lt } = c, p = el.props;
+    const wd = weatherFor(c, p.slot) || {};
+    const t = stepT(c, lt);
+    const hl = !!p.highlight;
+    const box = D.shape.pane === "box";
+    say(c, c.txt(p.caption), 0, -12, { size: 14, color: hl ? c.col : P.dim });
+    const ink = hl && !box ? P.fieldInk : c.col;
+    const left = Math.min(220, w * 0.38);
+    if (hl && !box) { g.fillStyle = P.fieldHi; rrect(g, 0, 0, left, h, 6); g.fill(); }
+    g.strokeStyle = hl ? c.col : hexA(c.col, 0.45); g.lineWidth = hl && box ? D.line.rule : D.line.hair;
+    if (box) { g.strokeRect(1, 1, w - 2, h - 2); if (hl) g.strokeRect(6, 6, w - 12, h - 12); line(g, left, 0, left, h); }
+    else { rrect(g, 0.5, 0.5, w - 1, h - 1, 6); g.stroke(); line(g, left, 0, left, h); }
+    const name = (wd.name || "—").toUpperCase();
+    const ns = fit(c, name, "display", 22, left - 36);
+    const cc = { ...c, col: ink };
+    say(cc, typed(c, name, t, 0), 18, h * 0.44, { role: "display", size: ns });
+    say(cc, (wd.country || "").toUpperCase(), 18, h * 0.44 + 32, { size: 15, alpha: 0.75 });
+    if (wd.live === false) say(cc, "SAMPLE DATA", 18, h - 14, { size: 11, alpha: 0.6 });
+    if (t < 0.3) return;
+    const [kind, desc] = WMO(wd.code);
+    weatherGlyph(c, kind, left + h * 0.42, h * 0.46, h * 0.5);
+    const k = easeOut((t - 0.3) / 1.2);
+    const tx = left + h * 0.84;
+    const hi = wd.hi != null ? Math.round(wd.hi * k) + "°" : "--";
+    const lo = wd.lo != null ? Math.round(wd.lo * k) + "°" : "--";
+    const big = fit(c, "-00°", "display", 42, (w - tx) * 0.5);
+    const hw = sayNum(c, hi, tx, h * 0.64, { size: big });
+    const sx = tx + Math.max(hw, measure(c, "00°", "display", big)) + 10;
+    say(c, "/", sx, h * 0.64, { size: big * 0.6, color: P.dim, role: "display" });
+    const lx = sx + measure(c, "/", "display", big * 0.6) + 10;
+    sayNum(c, lo, lx, h * 0.64, { size: big * 0.6, color: P.dim });
+    say(c, "DAY", tx, h * 0.26, { size: 11, color: P.dim });
+    say(c, "NIGHT", lx, h * 0.26, { size: 11, color: P.dim });
+    say(c, c.txt(desc), tx, h * 0.86, { size: 14, color: P.dim });
+  },
+});
+
+// -------------------------------------------------------------- lamps --
+
+def("lamps", {
+  label: "Indicator keys", group: "Frames", w: 520, h: 36, color: "signal",
+  props: { count: 8 },
+  fields: [{ key: "count", label: "Keys", kind: "number", min: 1, max: 32, step: 1 }],
+  draw(c) {
+    const { g, el, w, h, P, D, lt } = c;
+    const n = +el.props.count || 8;
+    const s = Math.min(h, (w / n) * 0.62);
+    const gap = (w - n * s) / Math.max(1, n - 1);
+    const t = stepT(c, lt);
+    const on = [], off = [];
+    for (let i = 0; i < n; i++) {
+      if (t < i * 0.05) continue;
+      const lit = hash1(c.seed + i * 4.7 + Math.floor((t + i * 0.37) / 2.3) * 13.1) > 0.55;
+      (lit ? on : off).push(i * (s + gap));
+    }
+    const y = (h - s) / 2;
+    if (D.shape.pane === "glass") {
+      g.fillStyle = hexA(P.faint, 0.9); for (const x of off) { rrect(g, x, y, s, s, 3); g.fill(); }
+      g.fillStyle = P.lamp; for (const x of on) { rrect(g, x, y, s, s, 3); g.fill(); }
+      g.fillStyle = hexA(P.signal, 0.6); for (const x of on) g.fillRect(x + s * 0.3, y + s * 0.3, s * 0.4, s * 0.4);
+    } else {
+      g.fillStyle = c.col; for (const x of on) g.fillRect(x, y, s, s);
+      g.strokeStyle = P.dim; g.lineWidth = D.line.hair; for (const x of off) g.strokeRect(x + 1, y + 1, s - 2, s - 2);
+    }
+  },
+});
+
+export const LIBRARY_ORDER = ["pane", "text", "terminal", "readout", "gauge", "table", "graph", "waveform", "radar", "map", "lock", "wireframe", "marks", "image", "countdown", "weather", "lamps"];

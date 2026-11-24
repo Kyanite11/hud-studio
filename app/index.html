@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en" data-mode="dark" data-view="simple">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HUD Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&family=Michroma&family=Share+Tech+Mono&family=VT323&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="studio.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-play" viewBox="0 0 16 16"><path d="M5 3.5v9l7-4.5z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 16 16"><path d="M5.5 3.5v9M10.5 3.5v9" stroke-width="2"/></symbol>
+    <symbol id="i-loop" viewBox="0 0 16 16"><path d="M3 9.5V6.5h9M10 4.5l2 2-2 2M13 6.5v3H4M6 11.5l-2-2 2-2"/></symbol>
+    <symbol id="i-snap" viewBox="0 0 16 16"><path d="M2.5 2.5v11M2.5 13.5h11M5.5 5.5h5v5h-5z"/></symbol>
+    <symbol id="i-export" viewBox="0 0 16 16"><path d="M8 10.5V2.5M5 5.5l3-3 3 3M3 9.5v4h10v-4" stroke-width="1.5"/></symbol>
+    <symbol id="i-frame" viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11z"/><circle cx="6" cy="7" r="1.2"/><path d="M3 12l3.5-3 2 2 2-1.5 2.5 2.5"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9"/></symbol>
+    <symbol id="i-dup" viewBox="0 0 16 16"><path d="M5.5 5.5h8v8h-8z"/><path d="M10.5 5.5v-3h-8v8h3"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 16 16"><path d="M3 8a5 5 0 1 0 1.5-3.5M3 2.5v3h3"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+  </defs>
+</svg>
+
+<div class="studio">
+  <header class="topbar">
+    <div class="brand"><div class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div><span class="brand-name">HUD Studio</span></div>
+    <div class="vsep hide-narrow"></div>
+    <div class="project hide-narrow"><span class="name" id="projName">Mission console</span><span class="num" id="saveState">Saved</span></div>
+    <div class="spacer"></div>
+    <div class="seg" role="group" aria-label="Color mode" id="modeSeg">
+      <button data-m="light" aria-pressed="false">Light</button><button data-m="dark" aria-pressed="true">Dark</button>
+    </div>
+    <div class="seg" role="group" aria-label="View" id="viewSeg">
+      <button data-v="simple" aria-pressed="true">Simple</button><button data-v="advanced" aria-pressed="false">Advanced</button>
+    </div>
+  </header>
+
+  <aside class="library adv-only" aria-label="Modules">
+    <div class="panel-head"><span class="legend">Add a module</span></div>
+    <div class="scroll" id="library"></div>
+  </aside>
+
+  <main class="monitor" aria-label="Monitor">
+    <div class="mon-bar">
+      <span class="legend">Monitor</span>
+      <span class="num" id="monName">Mission console</span>
+      <div class="spacer"></div>
+      <span class="num hide-narrow">1920×1080</span>
+      <span class="num hide-narrow" id="monDialect">Mission</span>
+      <span class="led" id="monLed"></span><span class="num" id="monState">Live</span>
+    </div>
+    <div class="mon-body">
+      <div class="frame-wrap" id="frameWrap">
+        <div class="screen" id="screen">
+          <canvas class="src" id="src" width="1920" height="1080" aria-label="Rendered screen"></canvas>
+        </div>
+        <div class="overlay adv-only" id="overlay" aria-hidden="true">
+          <div class="selection" id="sel" hidden><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i><span class="tag" id="selTag"></span></div>
+        </div>
+      </div>
+    </div>
+    <div class="mon-bar mon-foot">
+      <div class="adv-only foot-tools">
+        <button class="tbtn on" id="snapBtn" title="Snap to a 10 px grid" aria-label="Snap to grid" aria-pressed="true"><svg class="icon"><use href="#i-snap"/></svg></button>
+        <span class="num" id="selInfo">Click an element to select it. Drag to move, corners to resize, Delete to remove.</span>
+      </div>
+    </div>
+  </main>
+
+  <section class="playbar" aria-label="Playback">
+    <div class="transport">
+      <button class="play" id="playBtn" aria-label="Pause" title="Play / pause (Space)"><svg class="icon"><use href="#i-pause"/></svg></button>
+      <div class="tc"><span class="now" id="tcNow">00:00</span><span class="num" id="tcDur">/ 00:12</span></div>
+    </div>
+    <div class="beatline" id="beatline"></div>
+    <div class="loopctl"><button class="tbtn on" id="loopBtn" aria-pressed="true" title="Loop" aria-label="Loop"><svg class="icon"><use href="#i-loop"/></svg></button><span id="loopLbl">Loop</span></div>
+  </section>
+
+  <section class="deck simple-only" aria-label="Controls">
+    <div class="step">
+      <div class="step-head"><span class="step-no">1</span><h2>Pick a screen</h2></div>
+      <div class="recipes" id="templates"></div>
+    </div>
+    <div class="step">
+      <div class="step-head"><span class="step-no">2</span><h2>Your content</h2><span class="hint" id="contentHint"></span></div>
+      <div class="content scroll" id="content"></div>
+    </div>
+    <div class="step">
+      <div class="step-head"><span class="step-no">3</span><h2>Dialect and export</h2></div>
+      <div class="style">
+        <div class="dcards" id="dialects"></div>
+        <div class="export-row">
+          <button class="export" id="exportVideo"><svg class="icon"><use href="#i-export"/></svg><span id="exportLbl">Export video</span></button>
+          <button class="btn lg" id="exportPng"><svg class="icon"><use href="#i-frame"/></svg>PNG frame</button>
+        </div>
+        <div class="export-meta num" id="exportMeta">WebM · 1920×1080 · 60 fps</div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="inspector adv-only" aria-label="Settings">
+    <div class="insp-title"><h2 id="inspTitle">Screen</h2><span class="num" id="inspId"></span></div>
+    <div class="scroll" id="inspector"></div>
+  </aside>
+
+  <section class="lanes-panel adv-only" aria-label="Element timing">
+    <div class="scroll lanes-scroll"><div class="lanes" id="lanes"></div></div>
+  </section>
+</div>
+
+<input type="file" id="filePick" accept="image/*" hidden>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
