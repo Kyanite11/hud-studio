@@ -1,0 +1,29 @@
+# To do and wish list
+
+The running list of known problems and ideas. Newest at the top of each list. Move items to NIGHT-LOG.md once they're done.
+
+## Bugs
+
+- **Switching Cathode layouts breaks the arrangement.** Example: Be right back opens on Two panes. Switch to Sidebar + main and it looks fine. Switch back to another layout and the elements end up in the wrong places. Picking Full terminal straight away stacks everything on top of each other. Going to another template and back fixes it, because that rebuilds the layout from the template.
+  - Likely cause: `relayout()` in `project.js` remaps each element's box from the old screens to the new ones. It doesn't re-run the template's designed flow (`flowScreens` with `layouts.js`). Remapping compounds over several switches, and when panes merge into one, everything is put in the same spot.
+  - Fix: re-flow from the template's layout when the user hasn't moved anything by hand on this device. Only remap elements the user placed themselves. When there is no designed layout for the target, flow the elements in reading order into the new panes.
+- **Callout leader lines (the line from a point on the station or globe to its label) sometimes point at an odd spot.** The anchor is a fixed point on the model, so in some views or rotations it lands on an empty or hidden part. Pick anchors that are visible from the current view, and hide a callout while its anchor is behind the model.
+- **The Simple panel handle** can make the artboard quite small at its maximum. Consider keeping the artboard at least 360 px tall.
+
+## UI polish
+
+- Run a pass over every element's inspector for labels that don't fit. Long option names now switch to a stacked list, but labels and values elsewhere haven't been checked.
+- Advanced: more space in the left panel (template list, gallery tiles) to match the inspector.
+- The backdrop: offer a tighter housing margin so the screens fill more of the artboard.
+
+## Wish list
+
+- Resize and split screens on the artboard, within the device's rules.
+- A hand pass on each template's device layouts, especially Cathode's sparse panes.
+- Cold-cache incognito check from GRAPHICS-PERFORMANCE-STANDARDS.md.
+- Update `sheet.html`, SPEC.md and DESIGN-SYSTEM.md for this round's changes: 16/32 grid, borderless screens, resizable Simple panel.
+
+## Names
+
+- **Templates:** finished screens (Launch watch, Docking console).
+- **Elements:** the individual items in the Gallery that you add to a screen (Docking alignment, Ring gauge, Scan). Each one has its own settings in the inspector.

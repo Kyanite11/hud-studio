@@ -1306,7 +1306,11 @@ function glassSwatches(tones, get, set, preview) {
 }
 
 function choiceButtons(spec, get, set, preview) {
-  const wrap = el("div", { class: spec.options.length <= 3 ? "seg fill" : "choices", role: "group", "aria-label": spec.label });
+  // a segmented control only when every label fits its share; long labels
+  // get a stacked list so nothing is cut off
+  const n = spec.options.length, longest = Math.max(...spec.options.map((o) => String(o[1]).length));
+  const cls = n <= 3 && longest * n <= 30 ? "seg fill" : longest > 16 ? "choices stack" : "choices";
+  const wrap = el("div", { class: cls, role: "group", "aria-label": spec.label });
   let saved = get();
   for (const [v, l] of spec.options) {
     const b = el("button", { "aria-pressed": String(String(get()) === v) }, l);
@@ -1774,3 +1778,24 @@ function inspect(z, ox = 0.5, oy = 0.5) {
   dirty = true;
 }
 window.__hud = { newLayout, startCoach, reorder, resetSelected, editInline, enterAmbient, exitAmbient, shareUrl: () => ambientUrl(project(), tpl()), inspect, state, seek, setDialect, loadTemplate, setView, get ready() { return post.ready; }, select, selectMany, undo, redo, align, distribute, drawFrame };
+
+// ---- Simple view: drag the handle above the play bar to make the bottom
+// panel (play bar and deck) taller or shorter. Remembered per browser.
+{
+  const studio = document.querySelector(".studio"), bar = document.querySelector(".playbar");
+  const h = el("div", { class: "deck-grip simple-only", role: "separator", "aria-orientation": "horizontal", "aria-label": "Resize the bottom panel", tabindex: "0", "data-tip": "Drag to resize the panel", "data-kbd": "Double-click resets" });
+  bar.append(h);
+  const clamp = (v) => Math.max(200, Math.min(innerHeight - 420, v));
+  const setH = (v) => { studio.style.setProperty("--deck-h", v == null ? "" : Math.round(clamp(v)) + "px"); };
+  const saved = store.get("hud-studio-deck-h"); if (saved) setH(saved);
+  const cur = () => parseFloat(getComputedStyle(studio).getPropertyValue("--deck-h")) || 330;
+  h.addEventListener("pointerdown", (ev) => {
+    ev.preventDefault(); h.setPointerCapture(ev.pointerId);
+    const y0 = ev.clientY, d0 = cur(); h.classList.add("on");
+    const move = (e) => setH(d0 + (y0 - e.clientY));
+    const up = () => { h.classList.remove("on"); h.removeEventListener("pointermove", move); store.set("hud-studio-deck-h", cur()); dispatchEvent(new Event("resize")); };
+    h.addEventListener("pointermove", move); h.addEventListener("pointerup", up, { once: true });
+  });
+  h.addEventListener("dblclick", () => { setH(null); store.set("hud-studio-deck-h", null); });
+  h.addEventListener("keydown", (e) => { const s = e.key === "ArrowUp" ? 24 : e.key === "ArrowDown" ? -24 : 0; if (s) { e.preventDefault(); setH(cur() + s); store.set("hud-studio-deck-h", cur()); } });
+}

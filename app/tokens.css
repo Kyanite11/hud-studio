@@ -34,7 +34,7 @@
   /* Fixed chrome dimensions */
   --bar-h: 52px;        /* top bar */
   --play-h: 60px;       /* play bar */
-  --deck-h: 280px;      /* simple-view control deck */
+  --deck-h: 330px;      /* simple-view control deck */
   --row-h: 32px;        /* one control row (advanced) */
   --ctl-h: 26px;        /* compact control (advanced) */
   --ctl-h-lg: 40px;     /* large control (simple view) */
