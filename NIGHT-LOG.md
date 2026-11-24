@@ -1,6 +1,53 @@
 # Night log
 
-## Summary
+## Summary, run 2
+
+**Done.** Five phases. Each was checked in the browser with screenshots, committed and pushed to `main`, one commit per phase.
+1. **Rough spots fixed.**
+   - Cathode type scales with its boxes and always fits (wrap, shrink, then cut).
+   - A multi-selection resizes as a group.
+   - Undo and redo buttons in the top bar.
+   - Transparent background toggle: WebM (and PNG) with alpha, with glow kept as light. Tested end to end by decoding the exported file: empty pixels are alpha 0.
+2. **Ambient mode.**
+   - The Ambient button takes the monitor fullscreen with no UI, looping, at a 30 fps cap.
+   - Every screen has a shareable link (`ambient.html#…`) that carries the whole screen, for fullscreen tabs, Lively Wallpaper, Wallpaper Engine, Plash and OBS.
+   - A "Wallpaper and OBS" help dialog explains the three uses.
+3. **Five live templates**, all on free keyless feeds with offline samples, in both dialects:
+   - Station tracker (wheretheiss.at)
+   - Launch watch (Launch Library 2)
+   - Sun and moon (computed locally)
+   - Seismic monitor (USGS)
+   - Mission clock
+   New Live modules: ground-track map, earth globe, moon, sun path, world clocks, date clock.
+4. **Console frame, redone from your notes.**
+   - Frame: none or console.
+   - The console is now its interior only: little-TV glass faces with no stroke, a thin pale outline round the screen bank, outlined key strips with lit keys, and ring keys placed as in ref 03 (top of the screens and just above their middle).
+   - CRT effects only on the glass, never the metal.
+   - Eleven glass colors from the 2001 consoles and HAL's screen wall; several templates now carry one colored screen.
+   - Three rounds against `refs/mission/03` and `04`.
+5. **Showcase**: the station tracker as a desktop wallpaper, and the Seismic monitor on an always-on second monitor beside a work screen.
+
+Also: Live weather now defaults to Los Angeles, New York and Tokyo.
+
+**Verified at the end**
+- 17 templates × 2 dialects, with Frame: console forced on: no module errors, at most 5 ms CPU per frame.
+- All five new live feeds returned real data in the browser.
+
+**Rough**
+- The coastline is hand-traced and coarse (no Baltic, Black Sea or Caspian).
+- Bright glass colors (periwinkle, cyan) bloom a lot, and pale text on them has less contrast.
+- With Frame: console on non-console templates, small labels get small.
+- Ambient links point at the local studio until the app is hosted, and browsers need a click for true fullscreen.
+- The second-monitor desk in the showcase is flat-on, so it reads as a mock-up.
+- The cold-cache incognito check from the graphics standards still needs a manual run.
+
+**Recommended next**
+1. Look at the console interior and say what's still off. It now follows ref 03 closely (outline, strips, ring placement, glass faces), but it's your eye that matters here.
+2. Host the app (any static host), so wallpaper and OBS links work without the local server. Then add a "Copy OBS link" preset with transparency on.
+3. A HAL-wall template: a grid of eight square colored screens with big wide letters (COM, DMG, NUC style) and line drawings. The new glass colors make it nearly free.
+4. Frame-exact WebCodecs export, and a demo-mode clip of the dialect switch for the case study.
+
+## Summary, run 1
 
 **Done.** All six phases are built, checked in the browser with screenshots, committed and pushed to `main`, one commit per phase.
 1. **Templates by use.** The picker is grouped into For videos, For streams, For games and film, and Live, with a one-line "use it for" on each card. There are 12 templates. New ones: Scan (any photo), Incoming message, Lower third, Starting soon, Be right back, Stream ending, Docking console.
