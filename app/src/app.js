@@ -35,7 +35,7 @@ const state = {
   templateId: "console", dialect: "mission", fields: {}, elements: [], images: {},
   data: { weather: null }, surface: {}, t: 0, playing: true, loop: true,
   view: "simple", sel: [], snap: true, previewDialect: null, recording: null,
-  epoch: Date.now(), weatherState: "idle",
+  epoch: Date.now(), weatherState: "idle", transparent: false,
 };
 const tpl = () => templateById(state.templateId);
 const activeDialect = () => state.previewDialect || state.dialect;
@@ -51,6 +51,7 @@ function loadTemplate(id, { keep = false } = {}) {
   if (!keep) {
     state.fields = Object.fromEntries(T.fields.filter((f) => f.kind !== "image").map((f) => [f.key, f.value]));
     state.elements = instantiate(T);
+    state.transparent = !!T.alpha;
   }
   state.loop = T.loop;
   state.t = 0; state.playing = true; state.sel = []; state.epoch = Date.now();
@@ -64,7 +65,7 @@ function save() {
   $("#saveState").textContent = "Saving";
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    store.set(KEY, { templateId: state.templateId, dialect: state.dialect, fields: state.fields, elements: state.elements.map(({ __err, ...e }) => e), loop: state.loop, surface: state.surface });
+    store.set(KEY, { templateId: state.templateId, dialect: state.dialect, fields: state.fields, elements: state.elements.map(({ __err, ...e }) => e), loop: state.loop, surface: state.surface, transparent: state.transparent });
     $("#saveState").textContent = "Saved";
   }, 400);
 }
@@ -102,6 +103,7 @@ function sceneOpts(dialect, t, forExport) {
     dialect, fields: state.fields, data: state.data, images: state.images,
     wall: T.live && !forExport ? (Date.now() - state.epoch) / 1000 : null,
     outro: T.outro && state.loop, duration: T.duration, title: T.name,
+    transparent: state.transparent,
   };
 }
 
@@ -112,12 +114,12 @@ function drawFrame(t, forExport = false) {
   if (prerollTo != null && post.ready && surface.persistence > 0) {
     for (let tp = Math.max(0, prerollTo - 0.5); tp < prerollTo; tp += 1 / 60) {
       renderScene(srcG, project, tp, sceneOpts(d, tp, forExport));
-      post.render(src, surface, tp);
+      post.render(src, surface, tp, { alpha: state.transparent });
     }
     prerollTo = null;
   }
   renderScene(srcG, project, t, sceneOpts(d, t, forExport));
-  post.render(src, surface, t);
+  post.render(src, surface, t, { alpha: state.transparent });
 }
 
 let last = performance.now(), lastLive = 0;
@@ -328,6 +330,7 @@ $("#loopBtn").addEventListener("click", () => { state.loop = !state.loop; update
 // ----------------------------------------------------------------- export
 
 function download(blob, name) {
+  if (window.__hudCapture) { window.__hudCapture(blob, name); return; } // automated checks
   const a = el("a", { href: URL.createObjectURL(blob), download: name });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -377,6 +380,12 @@ function exportPng() {
     else toast("Couldn't capture the frame. Try again.");
   }, "image/png");
 }
+function syncAlpha() {
+  $("#alphaBtn").setAttribute("aria-pressed", String(state.transparent));
+  screen.classList.toggle("alpha", state.transparent);
+  $("#exportMeta").textContent = state.transparent ? "WebM with alpha · PNG with alpha · 1920×1080 · 60 fps" : "WebM · 1920×1080 · 60 fps";
+}
+$("#alphaBtn").addEventListener("click", () => { state.transparent = !state.transparent; syncAlpha(); post.resetTrail(); dirty = true; save(); });
 $("#exportVideo").addEventListener("click", exportVideo);
 $("#exportPng").addEventListener("click", exportPng);
 
@@ -407,7 +416,14 @@ function checkpoint() {
   history.past.push(s);
   if (history.past.length > 120) history.past.shift();
   history.future.length = 0;
+  updateHistory();
 }
+function updateHistory() {
+  $("#undoBtn").disabled = !history.past.length;
+  $("#redoBtn").disabled = !history.future.length;
+}
+$("#undoBtn").addEventListener("click", () => undo());
+$("#redoBtn").addEventListener("click", () => redo());
 let coalesceUntil = 0;
 // Typing and nudging: one undo step per burst, not per keystroke.
 function checkpointSoft() { const now = performance.now(); if (now > coalesceUntil) checkpoint(); coalesceUntil = now + 900; }
@@ -419,7 +435,7 @@ function restore(s) {
   coalesceUntil = 0;
   if (tplChanged) { state.loop = tpl().loop; buildAll(); } else { buildContent(); positionSel(); buildInspector(); buildLanes(); }
   dirty = true; if (!state.playing) prerollTo = state.t;
-  save(); thumbsSoon();
+  save(); thumbsSoon(); updateHistory();
 }
 function undo() { if (!history.past.length) { toast("Nothing to undo"); return; } history.future.push(snap()); restore(history.past.pop()); }
 function redo() { if (!history.future.length) { toast("Nothing to redo"); return; } history.past.push(snap()); restore(history.future.pop()); }
@@ -535,7 +551,7 @@ overlay.addEventListener("pointerdown", (ev) => {
   const els = selEls();
   if (!els.length) return;
   try { overlay.setPointerCapture(ev.pointerId); } catch {}
-  drag = { handle: handle && els.length === 1 ? handle : null, x0: x, y0: y, orig: els.map((e) => ({ e, x: e.x, y: e.y, w: e.w, h: e.h })), box: bbox(els), moved: false };
+  drag = { handle: handle || null, x0: x, y0: y, orig: els.map((e) => ({ e, x: e.x, y: e.y, w: e.w, h: e.h })), box: bbox(els), moved: false };
   overlay.classList.add("drag");
 });
 
@@ -569,7 +585,8 @@ overlay.addEventListener("pointermove", (ev) => {
     }
     for (const o of drag.orig) { o.e.x = Math.round(o.x + mx); o.e.y = Math.round(o.y + my); }
   } else {
-    const o = drag.orig[0], e = o.e, h = drag.handle;
+    // resize the selection's box; every element scales inside it
+    const o = drag.box, h = drag.handle;
     let L = o.x, R = o.x + o.w, Tp = o.y, B = o.y + o.h;
     if (h.includes("e")) R += dx; if (h.includes("w")) L += dx;
     if (h.includes("s")) B += dy; if (h.includes("n")) Tp += dy;
@@ -587,7 +604,11 @@ overlay.addEventListener("pointermove", (ev) => {
     }
     if (R - L < 20) { if (h.includes("w")) L = R - 20; else R = L + 20; }
     if (B - Tp < 20) { if (h.includes("n")) Tp = B - 20; else B = Tp + 20; }
-    Object.assign(e, { x: Math.round(L), y: Math.round(Tp), w: Math.round(R - L), h: Math.round(B - Tp) });
+    const sx = (R - L) / o.w, sy = (B - Tp) / o.h;
+    for (const q of drag.orig) {
+      const x0 = L + (q.x - o.x) * sx, y0 = Tp + (q.y - o.y) * sy;
+      Object.assign(q.e, { x: Math.round(x0), y: Math.round(y0), w: Math.max(8, Math.round(q.w * sx)), h: Math.max(8, Math.round(q.h * sy)) });
+    }
   }
   showGuides(gx, gy);
   dirty = true; positionSel(); syncGeom();
@@ -702,7 +723,7 @@ function buildInspector() {
         el("div", { class: "row" }, el("span", { class: "lbl" }, "Color"), el("div", { class: "chips" }, D.swatches.map((k) => el("button", { class: "chip", title: k, "aria-label": k,
           onclick: () => { checkpoint(); for (const q of els) q.color = k; changed(); } }, el("i", { style: `background:${D.palette[k]}` })))))),
       el("div", { class: "sect" },
-        el("p", {}, "Drag to move them together. Shift-click to add or remove one."),
+        el("p", {}, "Drag to move them together, drag a corner to resize them together. Shift-click to add or remove one."),
         el("div", { class: "actions" },
           el("button", { class: "btn", onclick: duplicateSelected }, icon("i-dup"), "Duplicate"),
           el("button", { class: "btn danger", onclick: removeSelected }, icon("i-trash"), "Delete"))),
@@ -829,7 +850,7 @@ addEventListener("keydown", (e) => {
 
 function buildAll() {
   buildTemplates(); buildContent(); buildDialects(); buildBeats(); buildLibrary();
-  updateMonitorLabels(); updatePlay(); positionSel(); buildInspector(); buildLanes();
+  updateMonitorLabels(); updatePlay(); positionSel(); buildInspector(); buildLanes(); syncAlpha(); updateHistory();
   dirty = true; renderThumbs();
 }
 
@@ -837,7 +858,7 @@ const saved = store.get(KEY);
 setMode(store.get("hud-studio-mode") || "dark");
 const params = new URLSearchParams(location.search);
 if (saved && saved.templateId && !params.has("template")) {
-  Object.assign(state, { templateId: saved.templateId, dialect: saved.dialect || "mission", fields: saved.fields || {}, elements: saved.elements || [], loop: saved.loop ?? true, surface: saved.surface || {} });
+  Object.assign(state, { transparent: !!saved.transparent, templateId: saved.templateId, dialect: saved.dialect || "mission", fields: saved.fields || {}, elements: saved.elements || [], loop: saved.loop ?? true, surface: saved.surface || {} });
   if (!state.elements.length) state.elements = instantiate(tpl());
   if (tpl().data) refreshWeather(true);
   buildAll();

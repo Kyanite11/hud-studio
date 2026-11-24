@@ -151,7 +151,7 @@ export const TEMPLATES = [
     ],
   },
   {
-    id: "lowerthird", group: "video",
+    id: "lowerthird", group: "video", alpha: true,
     name: "Lower third",
     use: "Put a name and title over your footage",
     blurb: "A name plate slides in and settles",
@@ -319,9 +319,9 @@ export const TEMPLATES = [
     beats: [["Connect", 0], ["Conditions", 0.8], ["Forecast", 2], ["Live", 4]],
     data: ["weather"],
     fields: [
-      { key: "city1", label: "Location 1", value: "Reykjavik", data: true },
-      { key: "city2", label: "Location 2", value: "Nairobi", data: true },
-      { key: "city3", label: "Location 3", value: "Ushuaia", data: true },
+      { key: "city1", label: "Location 1", value: "Los Angeles", data: true },
+      { key: "city2", label: "Location 2", value: "New York", data: true },
+      { key: "city3", label: "Location 3", value: "Tokyo", data: true },
       { key: "event", label: "Counting down to", value: "Launch window" },
       { key: "minutes", label: "Minutes until", value: "45" },
     ],

@@ -14,7 +14,9 @@ const def = (type, spec) => (MODULES[type] = { type, ...spec });
 export function setFont(c, role, size) {
   const { g, D } = c;
   const scale = role === "display" ? D.type.displayScale : D.type.dataScale;
-  const px = size * scale;
+  // c.ts: text scale from the layout grammar (Cathode refits boxes, so
+  // type shrinks with them and never spills out of its box)
+  const px = size * scale * (c.ts || 1);
   const tr = (role === "display" ? D.type.displayTrack : D.type.dataTrack) * px;
   g.font = `400 ${px}px "${D.fonts[role]}"`;
   g.letterSpacing = `${tr}px`;
@@ -43,6 +45,18 @@ export function measure(c, s, role, size) {
 export function fit(c, s, role, size, maxW) {
   const w = measure(c, s, role, size);
   return w > maxW && w > 0 ? size * maxW / w : size;
+}
+// Largest size whose rendered px stays within maxPx.
+export function fitPx(c, role, size, maxPx) {
+  const scale = (role === "display" ? c.D.type.displayScale : c.D.type.dataScale) * (c.ts || 1);
+  return Math.min(size, Math.max(4, maxPx) / scale);
+}
+// Cut a string to a width with an ellipsis.
+export function clip(c, s, role, size, maxW) {
+  if (measure(c, s, role, size) <= maxW) return s;
+  let lo = 0, hi = s.length;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (measure(c, s.slice(0, m) + "…", role, size) <= maxW) lo = m; else hi = m - 1; }
+  return s.slice(0, lo).trimEnd() + "…";
 }
 // Word-wrap lines to a width (measured in the given face and size).
 export function wrapLines(c, lines, role, size, maxW) {
@@ -270,11 +284,24 @@ def("terminal", {
   ],
   draw(c) {
     const { g, el, w, D } = c, p = el.props;
-    const size = +p.size || 22;
-    let lines = c.txt(p.lines).split("\n");
-    if (p.wrap) lines = wrapLines(c, lines, "data", size, w);
+    let size = +p.size || 22;
+    const src = c.txt(p.lines).split("\n");
+    const gap = +p.gap || 1.5;
+    // Fit the block to its box: wrap (or shrink to the widest line), then
+    // shrink until every line fits the height; cut what still overflows.
+    let lines;
+    for (let i = 0; i < 6; i++) {
+      if (p.wrap) lines = wrapLines(c, src, "data", size, w);
+      else { lines = src; const mw = Math.max(...lines.map((l) => measure(c, l, "data", size))); if (mw > w) size = Math.max(size * 0.7, size * w / mw); }
+      const { px } = setFont(c, "data", size);
+      if (px * (1 + gap * (lines.length - 1)) <= c.h + px * 0.3 || i === 5) break;
+      size *= 0.88;
+    }
+    lines = lines.map((l) => clip(c, l, "data", size, w));
     const { px } = setFont(c, "data", size);
-    const lh = px * (+p.gap || 1.5);
+    const lh = px * gap;
+    const maxLines = Math.max(1, Math.floor((c.h - px * 0.7) / lh) + 1);
+    if (lines.length > maxLines) lines = lines.slice(0, maxLines);
     let budget = Math.floor(stepT(c, c.lt) * (+p.cps || D.motion.cps * 1.6));
     let y = px;
     for (let i = 0; i < lines.length; i++) {
@@ -328,6 +355,7 @@ def("readout", {
     // size from the final string so the number never rescales while counting
     const finalS = isNaN(num) ? raw : fmtNum(num, dec);
     let size = fit(c, finalS, "display", +p.size || 150, (w - uw) * 0.94);
+    size = fitPx(c, "display", size, (h - 56) / 0.86);
     const { px } = setFont(c, "display", size);
     const base = Math.min(h - 6, 52 + px * 0.86);
     const vw = sayNum(c, s, 0, base, { size, role: "display" });
@@ -965,7 +993,8 @@ def("countdown", {
     const al = p.align === "right" || p.align === "center" ? p.align : "left";
     const X = al === "right" ? w : al === "center" ? w / 2 : 0;
     say(c, c.txt(p.label), X, 18, { size: 15, color: P.dim, align: al });
-    const size = fit(c, "00:00:00", "display", +p.size || 96, w);
+    let size = fit(c, "00:00:00", "display", +p.size || 96, w);
+    size = fitPx(c, "display", size, (h - (p.ticker === false ? 0 : 14) - 34) / 0.86);
     const { px } = setFont(c, "display", size);
     const base = Math.min(h - 14, 34 + px * 0.86);
     sayNum(c, s, X, base, { size, align: al });

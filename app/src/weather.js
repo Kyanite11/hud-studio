@@ -7,9 +7,9 @@ const cache = new Map(); // name -> { at, data }
 const TTL = 10 * 60 * 1000;
 
 const SAMPLES = [
-  { name: "Reykjavik", country: "Iceland", lat: 64.15, lon: -21.94, temp: 4, hi: 6, lo: 1, code: 3, wind: 22, hum: 81 },
-  { name: "Nairobi", country: "Kenya", lat: -1.29, lon: 36.82, temp: 23, hi: 26, lo: 14, code: 1, wind: 11, hum: 52 },
-  { name: "Ushuaia", country: "Argentina", lat: -54.8, lon: -68.3, temp: 7, hi: 10, lo: 3, code: 61, wind: 31, hum: 74 },
+  { name: "Los Angeles", country: "United States", lat: 34.05, lon: -118.24, temp: 19, hi: 22, lo: 12, code: 1, wind: 9, hum: 48 },
+  { name: "New York", country: "United States", lat: 40.71, lon: -74.01, temp: 6, hi: 8, lo: 2, code: 3, wind: 19, hum: 63 },
+  { name: "Tokyo", country: "Japan", lat: 35.68, lon: 139.69, temp: 11, hi: 14, lo: 7, code: 61, wind: 12, hum: 70 },
 ];
 
 function sample(name, i) {

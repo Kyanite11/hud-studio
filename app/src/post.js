@@ -32,9 +32,10 @@ uniform sampler2D uSrc;
 uniform sampler2D uPrev;
 uniform float uDecay;
 void main() {
-  vec3 s = texture(uSrc, vUv).rgb;
-  vec3 p = texture(uPrev, vUv).rgb * uDecay;
-  o = vec4(max(s, p), 1.0);
+  // premultiplied: alpha persists with the light (transparent export)
+  vec4 s = texture(uSrc, vUv);
+  vec4 p = texture(uPrev, vUv) * uDecay;
+  o = max(s, p);
 }`;
 
 // Bright pass with a soft knee, downsampled 2x with a 4-tap box.
@@ -102,6 +103,7 @@ uniform float uUneven;
 uniform float uBlackLift;
 uniform vec3 uBlackTint;
 uniform float uSplit;       // >0: left of this x shows the raw source
+uniform float uAlpha;       // 1: transparent output (alpha from content and glow)
 
 float hash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -129,6 +131,7 @@ void main() {
   col.g = texture(uImg, uv).g;
   col.b = texture(uImg, uv - ca).b;
 
+  float sa = mix(1.0, texture(uImg, uv).a, uAlpha);
   col += texture(uBloom, uv).rgb * uBloomAmt;
   col += texture(uHal, uv).rgb * uHalTint * uHalAmt;
 
@@ -153,7 +156,7 @@ void main() {
   col *= 1.0 - uHum * hum * hum;
 
   // Black lift: the glass never goes fully black
-  col += uBlackTint * uBlackLift;
+  col += uBlackTint * uBlackLift * sa;
 
   // Vignette (camera + tube)
   float r = length(c * vec2(0.92, 1.0)) / 1.3;
@@ -166,13 +169,15 @@ void main() {
   // Grain, stronger in mid-tones
   float g = hash(floor(gl_FragCoord.xy / uGrainSize) + vec2(fs * 17.0, fs * 31.0)) - 0.5;
   float luma = dot(col, vec3(0.299, 0.587, 0.114));
-  col += g * uGrain * (0.35 + 0.65 * (1.0 - abs(luma * 2.0 - 1.0)));
+  col += g * uGrain * sa * (0.35 + 0.65 * (1.0 - abs(luma * 2.0 - 1.0)));
 
   // Soft shoulder so bloomed highlights roll off instead of clipping flat
   vec3 over = max(col - 0.82, 0.0);
   col = min(col, 0.82) + 0.18 * (1.0 - exp(-over * 4.0));
 
-  o = vec4(col * edge, 1.0);
+  col = max(col, 0.0) * edge;
+  float al = mix(1.0, clamp(max(sa * edge, max(col.r, max(col.g, col.b))), 0.0, 1.0), uAlpha);
+  o = vec4(min(col, vec3(al)), al);
 }`;
 
 export const SURFACE_DEFAULTS = {
@@ -235,7 +240,7 @@ export function createPost(host, { srcW = 1920, srcH = 1080, onReady } = {}) {
   }
 
   function init() {
-    gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: "high-performance" });
+    gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: "high-performance" });
     if (!gl) return;
     ext = gl.getExtension("KHR_parallel_shader_compile");
     progs = { persist: program(PERSIST), bright: program(BRIGHT), blur: program(BLUR), comp: program(COMPOSITE) };
@@ -304,13 +309,14 @@ export function createPost(host, { srcW = 1920, srcH = 1080, onReady } = {}) {
   }
 
   // Render one frame. `s` is a full surface block (see SURFACE_DEFAULTS).
-  function render(source, s, time, { split = 0 } = {}) {
+  function render(source, s, time, { split = 0, alpha = false } = {}) {
     if (!alive || !gl || gl.isContextLost() || !pollReady()) return false;
     gl.bindVertexArray(vao);
 
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, srcTex);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
 
     // 1. persistence (decay normalised to 60 fps; a time jump clears the trail)
@@ -374,6 +380,7 @@ export function createPost(host, { srcW = 1920, srcH = 1080, onReady } = {}) {
     gl.uniform1f(U(p, "uBlackLift"), s.blackLift);
     gl.uniform3fv(U(p, "uBlackTint"), s.blackTint);
     gl.uniform1f(U(p, "uSplit"), split);
+    gl.uniform1f(U(p, "uAlpha"), alpha ? 1 : 0);
     draw(null);
     return true;
   }

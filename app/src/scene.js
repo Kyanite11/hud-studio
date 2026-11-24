@@ -110,8 +110,9 @@ export function renderScene(g, project, t, opts) {
   const scale = opts.scale || 1;
   g.setTransform(scale, 0, 0, scale, 0, 0);
   g.globalAlpha = 1;
-  g.fillStyle = P.bg;
-  g.fillRect(0, 0, W, H);
+  // transparent: only the elements are drawn (for overlays with alpha)
+  if (opts.transparent) g.clearRect(0, 0, W, H);
+  else { g.fillStyle = P.bg; g.fillRect(0, 0, W, H); }
   const txt0 = resolver(opts.fields || {}, opts.data);
   const txt = D.type.upper ? (s) => upper(txt0(s)) : txt0;
   const image = (slot) => (opts.images && opts.images[slot]) || null;
@@ -136,7 +137,7 @@ export function renderScene(g, project, t, opts) {
     g.globalAlpha = a;
     g.lineCap = "butt"; g.lineJoin = "miter";
     const c = {
-      g, D, P, el, w: b.w, h: b.h, lt, t, a, seed,
+      g, D, P, el, w: b.w, h: b.h, lt, t, a, seed, ts: lay.s,
       wall: opts.wall, data: opts.data, txt, image,
       col: P[el.color] || P[mod.color] || P.signal,
     };

@@ -181,3 +181,35 @@ Three rounds, each checked in screenshots against `refs/mission/03` (pod console
 **Rough**
 - The set is drawn in Canvas 2D. It sells the idea but isn't a 3D scene.
 - The page isn't tuned for light mode; it's a dark showcase by design.
+
+---
+
+# Run 2
+
+## Phase 1: rough spots and transparent export
+
+**Changed**
+- Cathode type now scales with the layout grammar: the module context carries a text scale (`c.ts`), so when Cathode shrinks a box, its type shrinks with it.
+  - Terminal text fits its box: it wraps (or shrinks to the widest line), then steps down until the lines fit the height, then cuts with an ellipsis.
+  - Readouts and countdowns also fit their height now.
+- Resizing several elements together: a multi-selection shows corner handles, and dragging one scales every selected element inside the group box (Shift keeps proportions, snapping still applies). One undo step.
+- Undo and redo buttons in the top bar, greyed out when there's nothing to undo or redo.
+- Transparent background toggle under the export buttons (on by default for Lower third). The monitor shows a checkerboard.
+  - The scene skips its background fill.
+  - The surface pipeline runs premultiplied with an alpha output: content alpha, plus glow as alpha, so bloom still shows over footage.
+  - Black lift and grain are masked to the content, so empty areas stay fully clear.
+  - WebM export records the alpha.
+- Live weather defaults to Los Angeles, New York and Tokyo (sample data matches).
+
+**Verified**
+- End to end, exported the Lower third with alpha from the real Export button (a test hook catches the blob instead of downloading it). The file is 1920×1080 VP9 WebM, about 17 MB for 8 s.
+- Decoded the file in a `<video>`: corner and empty pixels have alpha 0, and the name plate has alpha 178.
+- Cathode Incoming message, Live weather and Stream ending: all text stays inside its boxes.
+- Group resize, then undo: positions are restored exactly, and the button states update.
+
+**Decisions**
+- Glow counts as alpha. Over footage, bloom reads as light rather than a black box.
+- Transparency is a per-project toggle rather than a per-template rule. Any template can export with alpha; only Lower third starts with it on.
+
+**Rough**
+- A transparent export keeps each glass pane's own dark face. That's intended (the screens stay solid), but a template with a big pane will look like a panel over the footage.

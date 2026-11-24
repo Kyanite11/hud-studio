@@ -91,7 +91,7 @@ button { cursor: pointer; }
 .guide.h { left: 0; right: 0; height: 1px; margin-top: -0.5px; }
 .ghost { position: absolute; outline: 1px dashed var(--accent); outline-offset: 0; }
 .marquee { position: absolute; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); pointer-events: none; }
-.selection.multi i { display: none; }
+
 .alignbar { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
 .alignbar .vsep { width: 1px; height: 18px; background: var(--line); margin: 0 6px; }
 .keys { font: var(--type-label); color: var(--text-lo); line-height: 1.6; }
@@ -278,3 +278,12 @@ textarea.area:focus { border-color: var(--accent); }
 
 .toplink { font: var(--type-label); color: var(--text-mid); text-decoration: none; padding: 6px 8px; border-radius: var(--r-2); }
 .toplink:hover { color: var(--text-hi); background: var(--bg-raised); }
+
+/* history buttons in the top bar */
+.hist { display: flex; gap: 2px; }
+.hist .tbtn:disabled { opacity: 0.35; cursor: default; }
+/* transparent background: a checkerboard shows through the alpha */
+.screen.alpha { background: repeating-conic-gradient(#2a2d31 0 25%, #1c1e21 0 50%) 0 0 / 24px 24px; }
+.check { display: flex; align-items: center; gap: 8px; font: 500 12px/16px var(--font-sans); color: var(--text-mid, var(--text-lo)); cursor: pointer; }
+/* multi-selection can be resized as a group */
+.selection.multi i { display: block; }
