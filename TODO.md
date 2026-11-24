@@ -2,6 +2,17 @@
 
 The running list of known problems and ideas. Newest at the top of each list. Move items to NIGHT-LOG.md once they're done.
 
+## Next session, in this order
+
+1. **Ink contrast on light glass (Mission).** On rose and other light glass, light text and UI are unreadable (for example the Location lock radar), and glow makes it worse. Make it systemic: work out each glass's luminance and pick ink, and cap glow, so every element keeps at least 4.5:1 for text and 3:1 for lines on every glass.
+2. **An automatic self-check across every permutation:** template × device layout × console × glass × dialect. Extend `app/sheet.html` and `app/audit.html` to flag overlapping elements, elements stretched from their shape, text cut off, and low contrast, so nobody has to look at each combination by hand. Run it before every commit and before adding new dialects.
+3. Callout lines attach to the label side nearest the target.
+4. Cathode "Fill" backdrop.
+5. The moon as wireframe linework.
+6. Retro-futuristic craft redesign.
+
+Done 2026-11-24: in flowed layouts, pictures, maps and plots stay within 1.2× of their designed shape (`STRETCH` in `devices.js`); text, tables and similar still fill their space. The Seismic monitor map no longer goes thin.
+
 ## Bugs
 
 - **Callout leader lines cross under their label.** The line sometimes leaves from the label's left edge and runs to a point to the right of it, so it crosses under the text. It should attach to the label's side nearest the target: the right edge when the target is to the right, the left edge when it's to the left, and the top or bottom when the target is mostly above or below. The line should never pass behind the label.

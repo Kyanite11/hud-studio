@@ -129,6 +129,9 @@ function quant(dialect, b, k = 1) {
 // other, or { col: rows } for a column inside a row). The flow below turns
 // that into boxes that fill each screen.
 
+// types that read fine at any proportion (text and lists reflow)
+const FREE = new Set(["pane", "text", "terminal", "readout", "table", "marks", "datastream", "lamps", "knobs", "countdown", "plate", "graph"]);
+const STRETCH = 1.2;
 const LOCK = new Set(["radar", "earth", "moon", "schematic", "craft", "wireframe", "aurora", "skydome"]);
 const locked = (e) => LOCK.has(e.type) || (e.type === "gauge" && e.props.kind === "ring") || (e.type === "image" && e.props.emblem);
 
@@ -146,6 +149,13 @@ export function flowScreens(dialect, screens, spec, els) {
   const put = (i, x, y, w, h) => {
     const e = els[i];
     if (locked(e)) { const ar = e.w / e.h; let ww = w, hh = w / ar; if (hh > h) { hh = h; ww = h * ar; } x += (w - ww) / 2; y += (h - hh) / 2; w = ww; h = hh; }
+    else if (!FREE.has(e.type)) {
+      // pictures, maps and plots keep roughly their shape: never more than
+      // STRETCH times wider or taller than designed; the box centers instead
+      const ar = e.w / e.h, cur = w / h;
+      if (cur > ar * STRETCH) { const ww = h * ar * STRETCH; x += (w - ww) / 2; w = ww; }
+      else if (cur < ar / STRETCH) { const hh = w / (ar / STRETCH); y += (h - hh) / 2; h = hh; }
+    }
     out.set(i, quant(dialect, { x, y, w, h }));
   };
   function placeCell(cell, x, y, w, h) {
