@@ -19,10 +19,20 @@ const turn = (c, t) => (c.D.motion.step ? Math.floor(t * 6) / 6 : t);
 // Small 2D callout: a leader from an anchor to a label.
 function callout(c, x, y, tx, ty, text, o = {}) {
   const { g, P, D } = c;
+  // The label sits against the edge (tx); the leader meets it on its inner
+  // side, the side facing the anchor, so the line never runs under the text.
+  const size = o.size || 14, s = o.right ? -1 : 1;
+  const tw = measure(c, String(text), "body", size);
+  const tx0 = tx + s * 4;                  // the label's outer end
+  const inner = tx0 + s * (tw + 8);        // a gap past its inner end
   g.strokeStyle = o.color || hexA(P.dim, 0.9); g.lineWidth = D.line.hair;
-  g.beginPath(); g.moveTo(x, y); g.lineTo(tx, ty); g.lineTo(tx + (o.right ? -1 : 1) * 18, ty); g.stroke();
+  g.beginPath(); g.moveTo(x, y);
+  // anchor already beyond the label's inner side: come in from below it
+  if ((o.right && x > inner) || (!o.right && x < inner)) g.lineTo(x, ty + 9), g.lineTo(tx0, ty + 9);
+  else g.lineTo(inner, ty);
+  g.stroke();
   g.beginPath(); g.arc(x, y, 3, 0, Math.PI * 2); g.stroke();
-  say(c, text, tx + (o.right ? -24 : 24), ty + 5, { size: o.size || 14, color: o.textColor || P.signal, align: o.right ? "right" : "left" });
+  say(c, text, tx0, ty + 5, { size, color: o.textColor || P.signal, align: o.right ? "right" : "left" });
 }
 
 function def3d(type, spec) {
