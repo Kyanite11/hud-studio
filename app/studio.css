@@ -275,3 +275,6 @@ textarea.area:focus { border-color: var(--accent); }
   .inspector { max-height: none; }
 }
 @media (prefers-reduced-motion: reduce) { .led.rec { animation: none; } }
+
+.toplink { font: var(--type-label); color: var(--text-mid); text-decoration: none; padding: 6px 8px; border-radius: var(--r-2); }
+.toplink:hover { color: var(--text-hi); background: var(--bg-raised); }

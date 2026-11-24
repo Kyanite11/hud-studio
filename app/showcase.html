@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Made with HUD Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&family=Michroma&family=Share+Tech+Mono&family=Sixtyfour&family=VT323&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css">
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0d0e10; color: var(--text-hi); font: var(--type-body); }
+  a { color: inherit; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 48px 24px 96px; }
+  header.top { display: flex; align-items: center; gap: 12px; margin-bottom: 56px; }
+  .brand-mark { width: 16px; height: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+  .brand-mark i { background: var(--text-hi); border-radius: 1px; } .brand-mark i:first-child { background: var(--accent); }
+  .brand-name { font: 700 13px/1 var(--font-sans); letter-spacing: .14em; text-transform: uppercase; font-stretch: 118%; }
+  header.top .spacer { flex: 1; }
+  .btn-open { display: inline-flex; align-items: center; height: 32px; padding: 0 14px; border-radius: 6px; background: var(--accent); color: #fff; text-decoration: none; font: 600 13px/1 var(--font-sans); }
+  h1 { font: 700 clamp(34px, 5vw, 56px)/1.05 var(--font-sans); font-stretch: 112%; letter-spacing: -.01em; margin: 0 0 16px; max-width: 16ch; }
+  .lede { font: 400 18px/1.5 var(--font-sans); color: var(--text-mid); max-width: 58ch; margin: 0 0 72px; }
+  section.case { margin-bottom: 96px; }
+  .case-head { display: flex; align-items: baseline; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+  .case-head h2 { font: 600 22px/1.2 var(--font-sans); margin: 0; }
+  .case-head .meta { font: var(--type-num); color: var(--text-lo); letter-spacing: .04em; }
+  .case-head a { margin-left: auto; font: 500 13px/1 var(--font-sans); color: var(--text-mid); text-decoration: none; border-bottom: 1px solid var(--line-strong); padding-bottom: 2px; }
+  .case-head a:hover { color: var(--text-hi); border-color: var(--accent); }
+  .case p.note { color: var(--text-lo); font: 400 14px/1.5 var(--font-sans); max-width: 70ch; margin: 14px 0 0; }
+  canvas.hud { display: block; width: 100%; height: 100%; background: #000; }
+
+  /* 1. video player (generic, no brand) */
+  .player { border-radius: 12px; overflow: hidden; background: #000; }
+  .player .stage { position: relative; aspect-ratio: 16 / 9; }
+  .player .ctrl { position: absolute; left: 0; right: 0; bottom: 0; padding: 28px 16px 10px; background: linear-gradient(transparent, rgba(0,0,0,.75)); display: grid; gap: 8px; }
+  .player .bar { height: 4px; background: rgba(255,255,255,.25); border-radius: 2px; position: relative; }
+  .player .bar i { position: absolute; inset: 0 auto 0 0; width: 1%; background: #f2f2f2; border-radius: 2px; }
+  .player .row { display: flex; align-items: center; gap: 16px; font: 500 13px/1 var(--font-sans); color: #f2f2f2; }
+  .player .row .sp { flex: 1; }
+  .player svg { width: 20px; height: 20px; fill: none; stroke: #f2f2f2; stroke-width: 1.8; }
+  .vinfo { display: grid; grid-template-columns: 44px 1fr auto; gap: 14px; align-items: center; padding: 16px 4px 0; }
+  .vinfo .av { width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #2a6c84, #071a22); }
+  .vinfo .t { font: 600 17px/1.3 var(--font-sans); }
+  .vinfo .s { font: 400 13px/1.4 var(--font-sans); color: var(--text-lo); }
+  .vinfo .sub { height: 36px; padding: 0 16px; border-radius: 18px; border: 0; background: #f2f2f2; color: #111; font: 600 14px/1 var(--font-sans); }
+
+  /* 2. stream layout */
+  .stream { display: grid; grid-template-columns: minmax(0, 1fr) 300px; background: #0b0b0d; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .stream .main { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+  .stream .sbar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; font: 500 13px/1 var(--font-sans); color: var(--text-mid); border-bottom: 1px solid var(--line); }
+  .pill { padding: 4px 8px; border-radius: 4px; font: 700 11px/1 var(--font-sans); letter-spacing: .06em; }
+  .pill.off { background: #2a2c31; color: #c9c9c9; }
+  .stream .stage { aspect-ratio: 16 / 9; }
+  .stream .foot { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-top: 1px solid var(--line); font: 400 13px/1.3 var(--font-sans); color: var(--text-mid); }
+  .stream .foot b { color: var(--text-hi); font-weight: 600; }
+  .chat { border-left: 1px solid var(--line); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; }
+  .chat h3 { margin: 0; padding: 12px 14px; font: 600 12px/1 var(--font-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--text-lo); border-bottom: 1px solid var(--line); }
+  .chat ul { list-style: none; margin: 0; padding: 10px 14px; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; overflow: hidden; font: 400 13px/1.4 var(--font-sans); color: var(--text-mid); }
+  .chat li b { font-weight: 600; margin-right: 6px; }
+  .chat .say { margin: 10px 14px 14px; height: 34px; border-radius: 6px; background: #1b1c20; border: 1px solid var(--line); display: flex; align-items: center; padding: 0 10px; color: var(--text-lo); font: 400 13px/1 var(--font-sans); }
+
+  /* 3 and 4: full-bleed scenes */
+  .scene { border-radius: 12px; overflow: hidden; aspect-ratio: 16 / 9; position: relative; background: #000; }
+  .slate { display: flex; gap: 18px; margin-top: 12px; font: var(--type-num); color: var(--text-lo); letter-spacing: .06em; text-transform: uppercase; }
+
+  .desktop { position: relative; border-radius: 12px; overflow: hidden; aspect-ratio: 16 / 9; background: #000; }
+  .desktop .icons { position: absolute; right: 6%; top: 15%; display: grid; gap: 14px; }
+  .desktop .ic { width: 76px; display: grid; justify-items: center; gap: 6px; font: 500 11px/1.2 var(--font-sans); color: #f0f0f0; text-shadow: 0 1px 2px #000; }
+  .desktop .ic i { width: 40px; height: 34px; border-radius: 4px; background: linear-gradient(#c9d3da, #8b9aa4); box-shadow: 0 2px 6px rgba(0,0,0,.5); }
+  .desktop .ic i.doc { width: 30px; height: 38px; background: linear-gradient(#f4f4f4, #cfd3d6); }
+  .desktop .task { position: absolute; left: 0; right: 0; bottom: 0; height: 6.5%; min-height: 30px; background: rgba(16,18,20,.82); backdrop-filter: blur(10px); display: flex; align-items: center; gap: 8px; padding: 0 12px; }
+  .desktop .task .app { width: 26px; height: 26px; border-radius: 6px; background: #2b2f34; }
+  .desktop .task .app.on { background: #3d444b; box-shadow: inset 0 -2px 0 #9aa7b0; }
+  .desktop .task .sp { flex: 1; }
+  .desktop .task .clock { font: 500 12px/1.2 var(--font-sans); color: #eee; text-align: right; }
+
+  @media (max-width: 760px) {
+    .stream { grid-template-columns: minmax(0, 1fr); }
+    .chat { border-left: 0; border-top: 1px solid var(--line); max-height: 260px; }
+    .desktop .icons { display: none; }
+    .vinfo { grid-template-columns: 36px 1fr; } .vinfo .sub { display: none; }
+  }
+  .offscreen { position: fixed; left: -10000px; top: 0; width: 960px; height: 540px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <span class="brand-name">HUD Studio</span>
+    <span class="spacer"></span>
+    <a class="btn-open" href="index.html">Open the studio</a>
+  </header>
+
+  <h1>Made with HUD Studio</h1>
+  <p class="lede">Four screens, used for real: an intro in a video, a hold screen on a stream, a console on a set, and live weather as a wallpaper. Every frame here is rendered live, in your browser, by the same engine the studio uses.</p>
+
+  <section class="case" data-case="intro">
+    <div class="case-head"><h2>Channel intro in a video</h2><span class="meta">Channel intro · Mission</span><a href="index.html?template=boot&amp;dialect=mission">Open this template</a></div>
+    <div class="player">
+      <div class="stage"><canvas class="hud" width="1280" height="720" aria-label="Channel intro playing in a video player"></canvas>
+        <div class="ctrl" aria-hidden="true">
+          <div class="bar"><i id="vprog"></i></div>
+          <div class="row">
+            <svg viewBox="0 0 20 20"><path d="M6 4v12l10-6z" fill="#f2f2f2" stroke="none"/></svg>
+            <svg viewBox="0 0 20 20"><path d="M4 8h3l4-3v10l-4-3H4z M14 7c1.5 1.5 1.5 4.5 0 6"/></svg>
+            <span id="vtime">0:00 / 14:08</span><span class="sp"></span>
+            <svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="2.5"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"/></svg>
+            <svg viewBox="0 0 20 20"><path d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="vinfo"><span class="av"></span><div><div class="t">Night ops, episode 12: the long transfer</div><div class="s">Nightshift · 48.2K subscribers · 31K views · 2 days ago</div></div><button class="sub" type="button" tabindex="-1">Subscribe</button></div>
+    <p class="note">The first nine seconds of the video. Exported from the studio as a 1920×1080 WebM and dropped onto the editor timeline before the episode.</p>
+  </section>
+
+  <section class="case" data-case="soon">
+    <div class="case-head"><h2>Starting soon on a stream</h2><span class="meta">Starting soon · Cathode</span><a href="index.html?template=soon&amp;dialect=cathode">Open this template</a></div>
+    <div class="stream">
+      <div class="main">
+        <div class="sbar"><span class="pill off">OFFLINE</span><span>Night ops, episode 12</span><span style="margin-left:auto">Starting in a few minutes</span></div>
+        <div class="stage"><canvas class="hud" width="1280" height="720" aria-label="Starting soon screen on a stream"></canvas></div>
+        <div class="foot"><b>Nightshift</b><span>Science fiction · Building a ship computer, live</span></div>
+      </div>
+      <aside class="chat" aria-label="Mock stream chat">
+        <h3>Stream chat</h3>
+        <ul id="chat"></ul>
+        <div class="say">Send a message</div>
+      </aside>
+    </div>
+    <p class="note">Added as a browser source. The countdown runs on the real clock, so it can sit on air for as long as it needs to.</p>
+  </section>
+
+  <section class="case" data-case="set">
+    <div class="case-head"><h2>A console on a set</h2><span class="meta">Mission console · Mission</span><a href="index.html?template=console&amp;dialect=mission">Open this template</a></div>
+    <div class="scene"><canvas class="hud" width="1600" height="900" aria-label="Mission console on a monitor in a dark engineering bay"></canvas></div>
+    <div class="slate"><span>Sc. 41</span><span>Int. engineering bay, night</span><span>Playback monitor 2</span></div>
+    <p class="note">Played back on a practical monitor, or composited onto a screen in a game. The scene is a mock-up drawn for this page.</p>
+  </section>
+
+  <section class="case" data-case="desk">
+    <div class="case-head"><h2>Live weather as a wallpaper</h2><span class="meta">Live weather · Cathode · live data</span><a href="index.html?template=weather&amp;dialect=cathode">Open this template</a></div>
+    <div class="desktop">
+      <canvas class="hud" width="1600" height="900" aria-label="Live weather screen as a desktop wallpaper"></canvas>
+      <div class="icons" aria-hidden="true"><span class="ic"><i></i>Projects</span><span class="ic"><i></i>Renders</span><span class="ic"><i class="doc"></i>notes.txt</span></div>
+      <div class="task" aria-hidden="true"><span class="app on"></span><span class="app"></span><span class="app"></span><span class="app"></span><span class="sp"></span><span class="clock" id="clock"></span></div>
+    </div>
+    <p class="note">Real conditions from Open-Meteo, refreshed every ten minutes, with a countdown to whatever matters today. Sample data stands in when offline.</p>
+  </section>
+</div>
+<div class="offscreen" id="postHost" aria-hidden="true"></div>
+<script type="module" src="src/showcase.js"></script>
+</body>
+</html>

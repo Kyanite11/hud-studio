@@ -128,3 +128,22 @@ Three rounds, each checked in screenshots against `refs/mission/03` (pod console
 **Rough**
 - Refitting scales boxes but not type, so dense Mission layouts get tighter in Cathode. The tables handle this; long text elements can still crowd.
 - There are no per-template Cathode overrides yet, though the hook (layout rules in data) is there.
+
+## Phase 6: Made with HUD Studio
+
+**Changed**
+- New page `app/showcase.html`, linked from the studio's top bar. It shows four exports in context, all rendered live by the studio engine:
+  1. **Channel intro in a video**: a generic video player (no brand marks) with progress bar, time, channel row and a Subscribe button. Mission.
+  2. **Starting soon on a stream**: a stream layout with an OFFLINE pill, title bar and a mock chat with original handles. The countdown runs on the real clock. Cathode.
+  3. **A console on a set**: a drawn engineering bay. The Mission console is built into the wall, its light spills onto the wall and desk, with a mug, an out-of-focus chair back, film grain, a 2.39:1 letterbox and a slate line.
+  4. **Live weather as a wallpaper**: a desktop with generic icons and a taskbar with a live clock, over real Open-Meteo data. Cathode.
+- All four scenes share one 2D source canvas and one surface pipeline (one WebGL context). Only scenes in view are drawn (IntersectionObserver), and each restarts its loop when it scrolls into view.
+
+**Decisions**
+- Phosphor persistence is off on the showcase, because the trail buffer would bleed between the four scenes that share one pipeline. Everything else in the surface is on.
+- Scenes render at 960×540 for the page, not 1920×1080.
+- No real logos, platforms, people or brands. The player, stream chrome, desktop and set are original mock-ups.
+
+**Rough**
+- The set is drawn in Canvas 2D. It sells the idea but isn't a 3D scene.
+- The page isn't tuned for light mode; it's a dark showcase by design.
