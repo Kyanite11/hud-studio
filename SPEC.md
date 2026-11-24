@@ -3,9 +3,11 @@
 A browser studio for designing beautiful retrofuturist fictional interfaces (FUI): sci-fi screens, HUDs and readouts that people fill with their own content, then use for real. They export them as video and images for videos, games and films, or run them live with real data. Built for YouTubers, streamers, indie filmmakers, game devs and music-video makers who want this look without hiring a studio.
 
 **Status (Nov 2026):** a working end-to-end prototype lives in `app/`. It is plain ES modules with three.js vendored, and runs with the `app` launch config on port 5179 (`tools/serve.py`, no-cache).
-- **Templates:** 17, grouped by use, six of them live (weather, the space station, launches, sun and moon, earthquakes, a mission clock).
-- **Editing:** live text, image drop, a live dialect switch that changes structure as well as color, play/loop, and Advanced editing: undo and redo (buttons and keys), smart snapping, multi-select, group resize, align/distribute.
-- **3D:** a vector wireframe system.
+- **Templates:** 21, grouped by use, ten of them live (weather, the space station, launches, sun and moon, earthquakes, a mission clock, the Deep Space Network, an orrery, space weather, satellite passes), plus blank layouts to build from.
+- **Screens:** every screen is a window of glass; content is clipped to its screen and nothing draws on the housing. Each screen has its own glass color and surface amounts.
+- **Editing:** one model in both views: click anything on the canvas to edit it in a contextual inspector, right-click for the same actions everywhere, double-click text to type in place, drop images on the canvas, hover any visual choice to preview it. Advanced adds blank layouts, a gallery of elements with live thumbnails, and timing lanes. Undo and redo, smart snapping, multi-select, group resize, align/distribute. First-run coach marks and tooltips with shortcuts.
+- **3D:** a vector wireframe system with original hardware (wheel station, shuttle, lunar lander, interplanetary ship, capsule, probe).
+- **Scan:** a dropped photo is analysed on the device: face landmarks, measurements and an ID-match sequence for faces; contour, dominant colors and size for anything else.
 - **Frame:** none, or console (Mission): the screens set into a console interior.
 - **Export:** WebM and PNG, both optionally with a transparent background.
 - **Ambient:** any screen fullscreen with no UI, looping, from the studio or a shareable link (`app/ambient.html`) for wallpapers and OBS.
@@ -49,7 +51,7 @@ Two dialects ship in v1. They differ in structure, not only color: each has its 
 
 1. **Mission** (default): the flight-dynamics consoles of a 1960s deep-space program, after 2001: A Space Odyssey.
    - **Layout grammar:** glass screens composed as authored. One hero visual per screen, small instrument clusters, lots of dark space. With Frame: console, the screens sit in a console interior (see below).
-   - **Frames:** each screen is a little TV. The rounded CRT face runs edge to edge with a soft hot spot above center falling to darker edges, and no stroke or mask ring. Faces come in the colors of the 2001 consoles and the screen wall around HAL: teal, dark, navy blue, lilac, rose, periwinkle, vermilion, jade, magenta, cyan, violet. Most screens are teal or dark; a template gets at most one or two colored faces.
+   - **Frames:** each screen is a little TV with one corner radius, 30 px at 1080p (`radiusPx`), on every screen in every template. The rounded CRT face runs edge to edge with a soft hot spot above center falling to darker edges, and no stroke or mask ring. Faces come in the colors of the 2001 consoles and the screen wall around HAL: teal, dark, navy blue, lilac, rose, periwinkle, vermilion, jade, magenta, cyan, violet. Most screens are teal or dark; a template gets at most one or two colored faces.
    - **Console interior (Frame: console):** a dark brushed-metal panel with:
      - a thin pale outline round the screen bank
      - an embossed maker's plate above it, showing the screen's title
@@ -58,8 +60,8 @@ Two dialects ship in v1. They differ in structure, not only color: each has its 
      Only the interior is drawn, not the console housing. CRT effects (scanlines, mask, aberration, flicker, hum, uneven phosphor) apply to the glass only; the metal stays physical.
    - **Modules:** thin hairline rules and ticks; round radar with a soft sweep; smooth traces; arc gauges; 3D vector wireframes with depth fade and a soft phosphor glow; red X and + registration marks.
    - **Type:** Michroma (wide, extended) for the few big words, Share Tech Mono for data. Tiny dim labels.
-   - **Motion:** flicker-on, CRT power-on (a raster opening from a line), smooth easing, slow rotation, staggered builds as authored.
-   - **Surface:** soft glass glow, bloom on vectors and lit keys, light scanlines, no curvature.
+   - **Motion:** screens and elements fade up cleanly (0.3 s) and fade out on the outro, smooth easing, slow rotation, staggered builds as authored.
+   - **Surface:** crisp, like the film: no grain, noise, flicker, scanlines, RGB mask, aberration or persistence. Only a soft glass glow and a slight bloom on vector lines.
 2. **Cathode**: the mainframe of a working deep-space tug, built cheap and run for decades. Cold industrial, after the Nostromo's screens in Alien.
    - **Layout grammar:** one terminal frame for the whole screen, with a header line (system name, screen title, stepping clock) and a prompt line. Content is refitted inside it on a 12 px character grid. Ornaments (indicator keys, ring keys, registration marks, data streams, bezels) are dropped, so it is very sparse.
    - **Frames:** thick ruled boxes with dotted inner rules, inverse title blocks.
@@ -77,7 +79,7 @@ Two dialects ship in v1. They differ in structure, not only color: each has its 
 
 None of these is built yet. Each starts with its own reference set in `refs/<name>/`, then look-dev, then data in `dialects.js`.
 
-## Modules (prototype: 33)
+## Modules (prototype: 38)
 
 Grouped by job.
 - 2D modules live in `app/src/modules.js`.
@@ -92,27 +94,33 @@ Grouped by job.
 - **Navigation**: radar sweep, map grid (procedural contours, slow zoom, optional map image)
 - **Scanners**:
   - target lock
-  - scanner: any photo gets a dialect treatment, a sweep, focus brackets, dimension lines and a verdict
+  - scanner: any photo gets a dialect treatment, a sweep, focus brackets, dimension lines and a verdict. A dropped photo is analysed on the device (`vision.js`): a face gets 478 landmarks, traced features, measurements and an ID-match sequence; anything else gets its subject box, edge contour, five dominant colors and size. The crop follows the subject.
   - wireframe object: survey pod, ring station, globe with live markers, lattice
   - registration marks
   - image (teal duotone or dithered raster)
 - **Timing**: countdown (down or up; live wall clock on live screens)
 - **Space** (3D vector):
-  - spacecraft (capsule or deep-space probe, with callouts)
+  - spacecraft (wheel station, shuttle, lunar lander, interplanetary ship, capsule or deep-space probe, with callouts)
   - planet and orbits (hidden-line sphere, parking orbit, transfer ellipse, approach arc)
   - terrain mesh (flying height field with a landing site)
-  - docking alignment (station face, standoff target, corridor gates, boresight, range and error)
+  - docking alignment, two views: from the ship (station face, standoff target, corridor gates, boresight) or outside (a shuttle closing on a port along alignment gates), both with range, drift and ALIGNED
   - schematic object (engine or reactor core, with lettered callouts)
   - star field and trajectory (magnitude classes, Hohmann transfer that draws on)
 - **Live**:
   - ground-track map (equirectangular, night side, the station's past and next orbits with footprint, quakes, launch sites)
   - earth globe (coastlines, hidden-line, follows its subject)
-  - moon phase (real phase, terminator, seas)
+  - moon (NASA's LRO color map projected and lit for the real phase; crisp in Mission, dithered in Cathode)
   - sun path (today's elevation curve, rise, set, twilight, now)
   - world clocks (analog faces in any time zone)
   - date clock (days:hours:min:sec since or until a date)
+- **Space live**:
+  - Deep Space Network (three complexes, each dish tipped to its elevation, spacecraft, band, rate, light time, packets on live links)
+  - orrery (today's planet positions on a log distance scale, distances from Earth)
+  - aurora oval (north-polar, noon up, NOAA's forecast over coastlines)
+  - Kp index (7 days of bars with the storm line)
+  - satellite sky (polar az/el plot, next pass tracks, satellites above the horizon now)
 
-Each module has a variant per dialect where the structure differs (see Dialects). Type scales with the layout grammar, so text always fits when Cathode or the console frame shrinks a box (wrap, shrink, then cut with an ellipsis). Still to come: bar spectrum, more Space objects (lander, station modules).
+Each module has a variant per dialect where the structure differs (see Dialects). Type scales with the layout grammar, so text always fits when Cathode or the console frame shrinks a box (wrap, shrink, then cut with an ellipsis). Still to come: bar spectrum.
 
 Every module:
 
@@ -146,6 +154,10 @@ Built in the prototype (`app/src/templates.js`), grouped in the picker by use, e
 | Live | **Sun and moon** | place | tonight's moon at its real phase, today's sun elevation curve, sunrise, sunset, day length, twilight, next full and new moon, in the place's own time zone |
 | Live | **Seismic monitor** | title | past-day earthquakes M2.5+ on a globe and a world map, the largest, the count, the latest four |
 | Live | **Mission clock** | title, a date, world clock cities | days, hours, minutes and seconds since the date, plus analog world clocks |
+| Live | **Deep Space Network** | title | which dishes at Goldstone, Madrid and Canberra are talking to which spacecraft, with rates and light times; spacecraft in contact; the farthest one |
+| Live | **Orrery** | title | the planets at today's positions, Mars's distance and light time, a table of distances from Earth |
+| Live | **Space weather** | title | the aurora oval, 7 days of Kp, Kp now, solar wind speed and Bz, NOAA scales, how far south aurora may reach |
+| Live | **Satellite passes** | title, your place | visible passes of bright satellites in the next 24 h on a sky plot, the next one with a countdown, a table of six |
 
 Every template works in both dialects. Stream screens and live screens run on the wall clock and hold rather than loop. Mission console and Docking console default to Frame: console; everything else to none.
 
@@ -157,6 +169,10 @@ Live screens run on the wall clock and real data rather than a fixed loop. `app/
 - **Launches:** Launch Library 2 free tier, cached 25 min across tabs for its 15-calls-an-hour limit. The sample manifest is fictional.
 - **Earthquakes:** USGS GeoJSON, M2.5+ past day, every 5 min.
 - **Sun, moon and clocks:** computed locally (`astro.js`), places from a built-in list or Open-Meteo geocoding, times in the place's own zone.
+- **Deep Space Network:** NASA DSN Now XML, every 10 s; spacecraft names from its config file.
+- **Planets:** computed locally from JPL's approximate Keplerian elements (`space.js`).
+- **Space weather:** NOAA SWPC JSON: Kp index, solar wind speed and magnetic field summaries, NOAA scales, every 5 min; the OVATION aurora forecast (about 1 MB) at most every 30 min.
+- **Satellite passes:** CelesTrak's visual group (cached 6 h), propagated locally (Kepler plus J2 drift; good to well under a minute per pass over a day) and searched for passes above 10° while sunlit in a dark sky.
 
 Text reads any source with placeholders: `{iss.alt}`, `{l0.tminus}`, `{q1.place}`, `{sky.sunrise}`, `{c2.time}`, `{w0.temp}`. Later sources: CSV, audio level, webhooks.
 
@@ -178,24 +194,32 @@ Each screen has 3–6 named beats (e.g. boot → search → lock on → match �
 
 Two views of the same project. The default is simple and result-first; the full editor is one toggle away. Goal: a first exported clip in under 2 minutes.
 
-### Simple view (default): a console
+### One editing model, two depths
 
-- **Monitor** on top: large, the canvas at output size, playing live. Nothing else competes with it.
+Both views share one canvas model:
+- **Click anything** on the canvas to select it. A contextual inspector shows only that thing's controls: for a screen, its glass color, surface amounts (glow, scanlines and tube, grain and flicker), title and frame; for an element, its text, color, size and data. In Simple it floats over the monitor while something is selected; in Advanced it is the right column. With nothing selected, Advanced shows the dialect, the surface and the main screen.
+- **Right-click** any element, screen or the empty canvas for the same actions everywhere: edit, color or glass, duplicate, bring forward, send backward, reset, delete.
+- **On the canvas:** double-click (or Enter) to type text in place; text made only of content fields edits those fields. Drop an image on an image element or the screen.
+- **Hover to preview** every visual choice (color, glass, frame, dialect, gallery elements, choices that used to be dropdowns); a click commits it.
+- **First run:** three coach marks (pick a screen, click anything to edit, export or go Ambient), skippable and replayable with `?`. Every control has a tooltip, with its shortcut where it has one.
+
+### Simple view (default): templates
+
+- **Monitor** on top: large, the canvas at output size, playing live and editable.
 - **Play bar** under the monitor: play, timecode, beat names as a strip, loop.
-- **Control deck** below, spacious, three numbered sections read left to right:
-  1. **Pick a screen**: the recipe list with small previews.
-  2. **Your content**: a photo drop (where the recipe uses one) plus that recipe's own text fields. Nothing else.
-  3. **Dialect and export**: the dialect cards (hover previews on the monitor), Frame (none or console), Transparent background, and one Export button.
-- Fewer, larger controls. It must not read as a generic three-panel editor.
+- **Control deck** below, three numbered sections read left to right:
+  1. **Pick a screen**: the template list with small previews.
+  2. **Your content**: a photo drop (where the template uses one) plus that template's own text and data fields.
+  3. **Dialect and export**: the dialect cards (hover previews on the monitor), Frame (none or console, hover previews), Transparent background, and one Export button.
 
-### Advanced view (toggle)
+### Advanced view: build your own
 
-- Left: module library (grouped by job)
-- Center: the monitor, with selection, multi-select (Shift/Ctrl-click, drag box, Ctrl+A), smart snapping to edges, centers, other elements and console margins with visible guides, Shift to keep proportions or lock an axis, arrow-key nudging
-- Undo and redo for every edit (top-bar buttons, Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z), group resize from the selection's corners, align and distribute for a selection, align to screen for one element
-- The editor follows the active dialect's layout grammar (Cathode refits content into its terminal frame)
-- Right: settings for the selected module (content, data source, in-dialect look, motion, position), then dialect surface settings and "fork dialect"
-- Bottom: the play bar plus per-module beat lanes
+- Left: **New layout** (1, 2 or 3 screens, with or without the console) and a **gallery** of every element with a live thumbnail, grouped by type. Hovering a tile previews it on the canvas; clicking adds it.
+- Center: the monitor, with selection, multi-select (Shift/Ctrl-click, drag box, Ctrl+A), smart snapping with visible guides, Shift to keep proportions or lock an axis, arrow-key nudging, `]` and `[` for order.
+- Undo and redo for every edit (top-bar buttons, Ctrl/Cmd+Z, Shift+Ctrl/Cmd+Z), group resize, align and distribute, align to screen.
+- The editor follows the active dialect's layout grammar (Cathode refits content into its terminal frame).
+- Right: the contextual inspector; with nothing selected, the dialect surface and the main screen.
+- Bottom: the play bar plus per-element timing lanes.
 
 Every change shows live in both views. Hovering a dialect previews it on the canvas.
 
@@ -227,7 +251,9 @@ The studio itself must be as art-directed as its output. Direction: **a precisio
 - The prototype is plain ES modules with no build step. Its one dependency is three.js r160 (approved), vendored in `app/vendor/` under MIT. Modules render to a 1920×1080 Canvas 2D layer; then the WebGL2 surface pass (`app/src/post.js`, grown from look-dev) applies the dialect's surface. Moving to Vite + TypeScript remains an option once the prototype settles.
 - 3D: three.js supplies geometry, transforms and cameras only. `vector.js` projects line scenes and strokes them into the 2D layer, batched by role and depth band, with sphere occlusion and near-plane clipping. There is no second WebGL context, so 3D goes through the dialect surface and the context cap holds.
 - Layout grammar: `scene.js` applies a dialect's layout rules at render time (refit, character grid, hidden ornaments, print order). The console frame is a layout rule too: content is refitted to a template's `frameBox` inside the console. The editor maps pointer input through the same transform, and a module context carries the text scale.
-- Screen mask: the scene reports where the glass is, and the surface pass limits tube effects to it (a 480×270 mask, re-uploaded only when it changes).
+- Screens: `screensOf()` in `scene.js` turns glass panes into screen regions and gives every element to the smallest screen that holds its center (the rest belong to the main screen: the whole frame, or one glass screen round the layout in the console). Each element is clipped to its screen.
+- Screen mask: the scene reports every screen with its surface amounts; the surface pass reads them from a 480×270 mask (red: tube effects, green: grain and flicker, blue: glow; re-uploaded only when it changes). Glow is masked at the bloom source, so it only comes from glass. The housing is zero on all three.
+- On-device vision: MediaPipe Face Landmarker (approved), loaded lazily from a pinned CDN build only when a photo is dropped into Scan; the image never leaves the page.
 - Dialects are plain data files (JSON/TS) so new ones can be added without touching module code.
 - Deterministic animation driven by a single clock (time → frame), so playback and export always match.
 - Export via WebCodecs where supported, with fallbacks.
@@ -248,7 +274,7 @@ The prototype in `app/` covers rough versions of slices 1 to 5 and part of 6. Th
 
 ## Definition of done for v1
 
-- 2 dialects that differ in structure (Mission, Cathode), ~30 modules, 17 templates grouped by use (six live), beats, simple and Advanced views with undo, all exports working in current Chrome, including alpha
+- 2 dialects that differ in structure (Mission, Cathode), ~38 modules, 21 templates grouped by use (ten live) plus blank layouts, beats, simple and Advanced views with undo, all exports working in current Chrome, including alpha
 - Any screen usable as an ambient display, wallpaper or OBS source from a link
 - A "Made with HUD Studio" page showing exports in use
 - Switching dialect on any screen looks intentional and finished, never broken

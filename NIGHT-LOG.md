@@ -1,5 +1,37 @@
 # Night log
 
+## Summary, run 3
+
+**Done.** Six phases, each checked in the browser with screenshots, committed and pushed to `main` (one commit per phase, then this one).
+1. **Screens and the console.** Every glass pane is a screen; every element belongs to one screen and is clipped to it, so nothing draws on the housing. The surface pass gets per-screen glow, tube and noise amounts, and glow only comes from glass. Mission is now crisp (no grain, flicker, scanlines or mask; a soft glow and slight bloom only) and fades up instead of flickering. One 30 px corner radius on every Mission screen.
+2. **Hardware and the Moon.** Four original craft (wheel station, shuttle, lunar lander, interplanetary ship) used across Mission console, Docking console, Be right back and Incoming message; Docking gained an outside view of the shuttle closing on a port along alignment gates. The Moon is NASA's LRO map, lit for the real phase (crisp in Mission, dithered in Cathode).
+3. **One editing model.** Click anything in either view for a contextual inspector (floating in Simple); screens have their own (glass, surface amounts, frame). Right-click menu everywhere, double-click text to type in place, drop images on the canvas, hover to preview every visual choice. Advanced: blank layouts (1–3 screens, with or without console) and a gallery with live thumbnails. Three coach marks on first run, tooltips with shortcuts everywhere.
+4. **Control polish.** Minimal sliders (default tick, double-click reset, editable value, Shift for fine). A soft accent for every active state and fill; full vermilion only on Export. Spacing audited onto the 4 px grid.
+5. **Scan understands photos**, on the device: MediaPipe face landmarks, traced features, measurements and an ID-match sequence for faces; contour, dominant colors and size for anything else. The crop follows the subject. The mineral specimen stays the default.
+6. **Four more live screens:** Deep Space Network (NASA DSN Now), Orrery (computed locally), Space weather (NOAA SWPC, aurora oval, Kp, solar wind), Satellite passes (CelesTrak, computed locally). All live in the browser, sample data offline, both dialects.
+
+Also fixed: the ambient page had been failing to load since run 2's console commit (a duplicate `frame` name). It works again.
+
+**Verified at the end**
+- 22 templates (21 listed plus the blank layout) × 2 dialects × 2 frames: no module errors. Steady frames at most 10 ms (most under 5 ms); one-time costs (moon map, first 3D build) up to 35 ms.
+- All four new feeds returned real data in the browser; face and object analysis ran on real and generated images.
+
+**Rough**
+- **Satellite passes** use a simplified propagator (Kepler plus J2 drift), not full SGP4. Fine to under a minute per pass over a day, but not for precise work. The list is chronological, so rocket bodies can come before the space station.
+- **Face model** loads from a CDN on first use (about 14 MB of model code, never the photo). Offline, Scan falls back to the object analysis. Face measurements assume a 63 mm pupil distance.
+- **Gallery thumbnails** of small text elements (Label) read as nearly empty at tile size.
+- **Share links** don't carry the new per-screen root settings (main-screen glass and amounts) or a blank layout's frame box yet.
+- **The floating inspector** in Simple covers the right edge of the monitor while open (by design, to avoid layout shift), which can hide a right-hand screen.
+- **Light mode** pressed segments looked heavier than intended in one check; not investigated.
+- Still not run: the cold-cache incognito check from the graphics standards.
+
+**Recommended next**
+1. Look at Mission's crisp surface and the 30 px radius on the console and a few templates; say if any glow should come back.
+2. Try the new editing model on a template you know: click, right-click, double-click text, hover the glass swatches. Then build a 3-screen console from blank with the gallery.
+3. Prefer the space station in Satellite passes (and offer a filter), and add a "use my location" button.
+4. Carry root-screen settings and blank layouts in share links; host the app so ambient links work without the local server.
+5. Swap the pass propagator for full SGP4 if precision matters (a small dependency, needs your OK).
+
 ## Summary, run 2
 
 **Done.** Five phases. Each was checked in the browser with screenshots, committed and pushed to `main`, one commit per phase.

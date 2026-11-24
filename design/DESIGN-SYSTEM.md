@@ -39,7 +39,9 @@ The studio is a precision instrument with a monitor in it. The monitor is the on
 
 The monitor recess stays dark in every theme, so the output always reads true. In the light themes the console looks like lab equipment with a screen set into it. Recipe thumbnails are drawn in the active dialect's colors, so step 1 previews step 3.
 
-**Advanced view**: the module library (left), the monitor with rulers, selection and snapping (center), module settings with dialect surface and Fork (right), and per-module beat lanes (bottom). The lanes line up with the play bar's beat strip.
+In Simple, the canvas is editable too: selecting anything opens a floating inspector over the right side of the monitor (300 px, raised panel, 4 px radius). It appears only while something is selected, so nothing shifts.
+
+**Advanced view**: New layout and the element gallery (left; tiles are live thumbnails in a two-column grid), the monitor with selection and snapping (center), the contextual inspector (right), and per-element timing lanes (bottom). The lanes line up with the play bar's beat strip.
 
 ## Color modes (decided)
 
@@ -50,10 +52,16 @@ One system, two modes. Direction B is dropped.
 | **Dark** (default) | graphite `#1a1b1f` panel, `#141518` seams | vermilion `#ff4527` | `#120a08` |
 | **Light** | cool instrument gray `#e1e4e7` panel, `#c8ccd1` seams | signal orange `#ff5b1a` | `#16171a` |
 
-The accent is used only where something is active or primary: Export, the selected recipe and dialect, the current beat and its progress, the active segment underline, LEDs, selection and focus. Errors use amber, so they never read as the accent. On light surfaces, accent text and lines are pulled darker automatically so they stay legible:
+The accent is used only where something is active or primary: Export, the selected template and dialect, the current beat and its progress, the active segment underline, LEDs, selection and focus. Errors use amber, so they never read as the accent.
+
+**Two strengths.** Full-strength `--accent` is reserved for the one primary action, Export. Everything active, selected or focused, and every large fill or wash, uses `--accent-soft`: the same hue, lighter and at about half the chroma, so a selection or a pressed segment never shouts.
 
 ```css
---accent-text: oklch(from var(--accent) clamp(var(--acc-l-min), l, var(--acc-l-max)) c h);
+[data-mode="dark"]  { --accent-soft: oklch(from var(--accent) 0.72 calc(c * 0.52) h); }
+[data-mode="light"] { --accent-soft: oklch(from var(--accent) 0.58 calc(c * 0.62) h); }
+--accent-text: oklch(from var(--accent-soft) clamp(var(--acc-l-min), l, var(--acc-l-max)) c h);
+--accent-wash: oklch(from var(--accent-soft) l c h / 0.13);
+--accent-line: oklch(from var(--accent-soft) l c h / 0.55);
 ```
 
 ## Surface tokens
@@ -85,10 +93,19 @@ The accent is used only where something is active or primary: Export, the select
 
 ## Spacing, size, radius, motion
 
-- Spacing: a 4px grid (`2 4 8 12 16 24 32 48 64`). Deck sections are padded 32px on the sides.
+- Spacing: a 4px grid (`2 4 8 12 16 24 32 48 64`). Deck sections are padded 32px on the sides. Every padding, gap and margin in the studio sits on this scale (audited in run 3).
 - Fixed sizes: top bar 52, play bar 60, deck 280, large control 40, compact control 26 (Advanced).
 - Radius: `2` compact controls, `4` buttons, inputs, cards and thumbnails, `8` the drop zone; round only for knobs and LEDs.
 - Motion: 60ms state flips, 120ms hover and press, 180ms dialect swap on the canvas, 220ms at most. Easing `cubic-bezier(.2,0,0,1)`, with no overshoot. Reduced motion turns these off.
+
+## Controls
+
+- **Sliders**: no box. A 2 px track in `--line-strong` with a `--text-mid` fill, a 12 px round knob, and a 1 px tick at the default value. Double-click resets to the default; Shift-drag moves at a tenth of the speed; arrows step (Shift for fine), Home and End jump. The value beside it is an editable number in the mono face, boxed only on hover or focus.
+- **Visual choices are pickers, not dropdowns.** Colors are chips from the dialect palette; glass is a row of small glass swatches (each a radial gradient of its face); two or three options are a segmented control filling the row; more are a wrap of small choice buttons. All of them preview on hover and commit on click.
+- **Context menu**: 220 px minimum, raised panel, a legend-style header, 28 px rows with the shortcut right-aligned in a key cap, swatches inline, a divider before Delete.
+- **Tooltips**: dark on light (inverted from the surface), 11 px label type, after 450 ms, with the shortcut as a key cap. Every control has one; controls without a title use their accessible name.
+- **Coach marks**: a soft-accent ring around the target with the rest dimmed, a 300 px card with a step count, a title and one sentence, Skip and Next.
+- **Empty states**: say what is empty and the one next step, on the canvas itself (for example, empty screens point at the gallery).
 
 ## Open questions
 
@@ -139,7 +156,11 @@ Imperfection is seasoning. A viewer should feel it without being able to point a
 
 ## 6. The image is captured, not exported
 
-Each dialect's surface (bloom, persistence, mask, aberration, halation, grain, vignette, flicker) is the screen and the camera. Even the cleanest dialect gets a little of it, because a real screen is never perfectly flat, black or still. That treatment is part of the dialect's data, never hard-coded in a module.
+Each dialect's surface (bloom, persistence, mask, aberration, halation, grain, vignette, flicker) is the screen and the camera. That treatment is part of the dialect's data, never hard-coded in a module.
+
+Two rules since run 3:
+- **The surface lives on the glass.** Every screen is a region of glass; the housing around it (metal, outlines, keys, the maker's plate) is physical and never scans, flickers or grains. Each screen carries its own amounts of glow, tube effects (scanlines, RGB mask, aberration, hum, uneven phosphor) and noise (grain, flicker).
+- **Mission is crisp, like the film.** No grain, noise, flicker, scanlines or mask: only a soft glass glow and a slight bloom on vector lines. Its imperfection lives in the content (section 5), not in the image. Cathode keeps its heavy CRT look.
 
 ---
 
@@ -151,20 +172,22 @@ Pass order: **persistence** (full res, ping-pong) → **bloom** (threshold with 
 
 | Parameter | What it is | Mission | Cathode |
 |---|---|---|---|
-| `persistence` | phosphor decay per 60 fps frame; trails on moving light | 0.35 | 0.86 |
-| `blackLift`, `blackTint` | the glass never reaches true black | 0.018, cool | 0.035, green |
-| `bloomThreshold` / `Knee` | where highlights start to glow | 0.72 / 0.12 | 0.32 / 0.18 |
-| `bloomStrength` / `Radius` | tight glow around bright marks | 0.32 / 1.0 | 1.05 / 1.4 |
-| `halationStrength` / `Radius` / `Tint` | wide, soft scatter around bright areas | 0.18 / 1.0 / cool | 0.75 / 1.8 / green |
-| `aberration` | lateral RGB split at the corners, source px | 0.9 | 1.6 |
-| `maskType` / `Strength` / `Scale` | 0 none, 1 aperture grille, 2 slot mask | grille 0.16 | slot 0.38 |
-| `scanStrength` / `scanLines` | raster lines and their count | 0.05 / 540 | 0.42 / 300 |
-| `curvature` / `corner` | tube bulge and corner rounding | 0 / 0 | 0.07 / 0.05 |
-| `vignette` | lens and tube falloff | 0.32 | 0.62 |
-| `grain` / `grainSize` | camera grain, strongest in mid-tones | 0.045 / 1.2 | 0.07 / 1.6 |
-| `flicker` | 24 fps stepped brightness wobble | 0.012 | 0.05 |
-| `hum` | slow rolling bar (mains interference) | 0.012 | 0.06 |
-| `uneven` | low-frequency phosphor non-uniformity | 0.07 | 0.16 |
+| `persistence` | phosphor decay per 60 fps frame; trails on moving light | 0 | 0.86 |
+| `blackLift`, `blackTint` | the glass never reaches true black | 0.01, cool | 0.035, green |
+| `bloomThreshold` / `Knee` | where highlights start to glow | 0.6 / 0.2 | 0.32 / 0.18 |
+| `bloomStrength` / `Radius` | tight glow around bright marks | 0.5 / 1.3 | 1.05 / 1.4 |
+| `halationStrength` / `Radius` / `Tint` | wide, soft scatter around bright areas | 0.2 / 1.8 / cool | 0.75 / 1.8 / green |
+| `aberration` | lateral RGB split at the corners, source px | 0 | 1.4 |
+| `maskType` / `Strength` / `Scale` | 0 none, 1 aperture grille, 2 slot mask | none | slot 0.3 |
+| `scanStrength` / `scanLines` | raster lines and their count | 0 | 0.32 / 360 |
+| `curvature` / `corner` | tube bulge and corner rounding | 0 / 0 | 0.03 / 0.03 |
+| `vignette` | lens and tube falloff | 0.3 | 0.62 |
+| `grain` / `grainSize` | camera grain, strongest in mid-tones | 0 | 0.07 / 1.6 |
+| `flicker` | 24 fps stepped brightness wobble | 0 | 0.05 |
+| `hum` | slow rolling bar (mains interference) | 0 | 0.06 |
+| `uneven` | low-frequency phosphor non-uniformity | 0 | 0.16 |
+
+Per screen, three multipliers (0 to 2, 1 = as the dialect) scale these on that screen only: glow (bloom and halation, applied at the bloom source), tube (scanlines, mask, aberration, hum, uneven, black lift) and noise (grain, flicker). The housing is 0 on all three.
 
 The pipeline follows [GRAPHICS-PERFORMANCE-STANDARDS.md](../../GRAPHICS-PERFORMANCE-STANDARDS.md):
 
