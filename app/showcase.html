@@ -81,6 +81,16 @@
     .desktop .icons { display: none; }
     .vinfo { grid-template-columns: 36px 1fr; } .vinfo .sub { display: none; }
   }
+  .window { position: absolute; left: 7%; top: 12%; width: 38%; height: 52%; border-radius: 8px; background: rgba(24,26,30,.9); box-shadow: 0 18px 50px rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.08); display: grid; grid-template-rows: 28px 1fr; overflow: hidden; }
+  .window .bar { display: flex; align-items: center; gap: 6px; padding: 0 10px; background: rgba(255,255,255,.04); font: 500 11px/1 var(--font-sans); color: #aab; }
+  .window .bar i { width: 9px; height: 9px; border-radius: 50%; background: #3a3d44; }
+  .window .bar span { margin-left: 8px; }
+  .window .body { padding: 14px 16px; display: grid; gap: 9px; align-content: start; }
+  .window .body b { display: block; height: 7px; border-radius: 3px; background: rgba(255,255,255,.12); }
+  .window .body b.h { height: 11px; width: 55%; background: rgba(255,255,255,.22); margin-bottom: 6px; }
+  .howto { display: inline-flex; gap: 8px; align-items: center; margin-top: 12px; font: var(--type-num); color: var(--text-lo); letter-spacing: .04em; }
+  .howto code { color: var(--text-mid); }
+  @media (max-width: 760px) { .window { display: none; } }
   .offscreen { position: fixed; left: -10000px; top: 0; width: 960px; height: 540px; }
 </style>
 </head>
@@ -94,7 +104,7 @@
   </header>
 
   <h1>Made with HUD Studio</h1>
-  <p class="lede">Four screens, used for real: an intro in a video, a hold screen on a stream, a console on a set, and live weather as a wallpaper. Every frame here is rendered live, in your browser, by the same engine the studio uses.</p>
+  <p class="lede">Six screens, used for real: an intro in a video, a hold screen on a stream, a console on a set, and live data as wallpapers and an always-on second monitor. Every frame here is rendered live, in your browser, by the same engine the studio uses.</p>
 
   <section class="case" data-case="intro">
     <div class="case-head"><h2>Channel intro in a video</h2><span class="meta">Channel intro · Mission</span><a href="index.html?template=boot&amp;dialect=mission">Open this template</a></div>
@@ -148,6 +158,24 @@
       <div class="task" aria-hidden="true"><span class="app on"></span><span class="app"></span><span class="app"></span><span class="app"></span><span class="sp"></span><span class="clock" id="clock"></span></div>
     </div>
     <p class="note">Real conditions from Open-Meteo, refreshed every ten minutes, with a countdown to whatever matters today. Sample data stands in when offline.</p>
+  </section>
+
+  <section class="case" data-case="wall2">
+    <div class="case-head"><h2>The space station as a wallpaper</h2><span class="meta">Station tracker · Mission · live data</span><a href="index.html?template=iss&amp;dialect=mission">Open this template</a></div>
+    <div class="desktop">
+      <canvas class="hud" width="1600" height="900" aria-label="Station tracker as a desktop wallpaper behind an open window"></canvas>
+      <div class="window" aria-hidden="true"><div class="bar"><i></i><i></i><i></i><span>notes</span></div><div class="body"><b class="h"></b><b style="width:92%"></b><b style="width:80%"></b><b style="width:88%"></b><b style="width:60%"></b><b style="width:84%"></b><b style="width:72%"></b></div></div>
+      <div class="task" aria-hidden="true"><span class="app on"></span><span class="app"></span><span class="app"></span><span class="sp"></span><span class="clock" id="clock2"></span></div>
+    </div>
+    <div class="howto">Set as a web wallpaper from the screen's link, with <code>fit=cover</code> for any monitor shape.</div>
+    <p class="note">The station's real position from wheretheiss.at, its track and footprint moving every frame, and the night side sweeping across the map. Ambient links run at 30 fps and stop drawing when covered.</p>
+  </section>
+
+  <section class="case" data-case="dual">
+    <div class="case-head"><h2>An always-on second monitor</h2><span class="meta">Seismic monitor · Mission · live data</span><a href="index.html?template=quakes&amp;dialect=mission">Open this template</a></div>
+    <div class="scene"><canvas class="hud" width="1600" height="900" aria-label="Seismic monitor running on a second monitor beside a work screen"></canvas></div>
+    <div class="howto">Open the screen's link on the second monitor, then double-click for fullscreen.</div>
+    <p class="note">Earthquakes from the past day, live from the USGS feed, on the monitor next to the work. The desk is a mock-up drawn for this page.</p>
   </section>
 </div>
 <div class="offscreen" id="postHost" aria-hidden="true"></div>

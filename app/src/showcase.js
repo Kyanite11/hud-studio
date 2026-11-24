@@ -1,6 +1,6 @@
-// "Made with HUD Studio": four exports shown in context. Every frame is
+// "Made with HUD Studio": six screens shown in use. Every frame is
 // rendered live by the studio engine. One 2D source canvas and one surface
-// pipeline (one WebGL context) serve all four scenes; only scenes on screen
+// pipeline (one WebGL context) serve all six scenes; only scenes on screen
 // are drawn.
 
 import { createPost, SURFACE_DEFAULTS } from "./post.js";
@@ -9,7 +9,7 @@ import "./modules3d.js";
 import "./modulesLive.js";
 import { TEMPLATES } from "./templates.js";
 import { renderScene, W } from "./scene.js";
-import { loadWeather, sampleWeather } from "./weather.js";
+import { startLive } from "./live.js";
 import { nextId, rrect } from "./util.js";
 
 const SW = 960, SH = 540;
@@ -19,7 +19,7 @@ const sg = src.getContext("2d");
 const post = createPost(document.getElementById("postHost"), { srcW: SW, srcH: SH });
 post.setFixedSize(SW, SH);
 
-const data = { weather: null };
+const data = {};
 
 function project(id) {
   const T = TEMPLATES.find((t) => t.id === id);
@@ -35,6 +35,8 @@ const CASES = [
   { key: "soon", id: "soon", dialect: "cathode", draw: drawPlain },
   { key: "set", id: "console", dialect: "mission", draw: drawSet },
   { key: "desk", id: "weather", dialect: "cathode", draw: drawPlain },
+  { key: "wall2", id: "iss", dialect: "mission", draw: drawPlain },
+  { key: "dual", id: "quakes", dialect: "mission", draw: drawDual },
 ].map((c) => {
   const canvas = document.querySelector(`[data-case="${c.key}"] canvas.hud`);
   return { ...c, ...project(c.id), canvas, ctx: canvas.getContext("2d"), visible: false, start: performance.now() };
@@ -147,6 +149,90 @@ function drawSet(c, img, t) {
   g.fillStyle = "#000"; g.fillRect(0, 0, w, bar); g.fillRect(0, h - bar, w, bar);
 }
 
+
+// A desk at night with two monitors: work on the left, the HUD running as
+// an ambient display on the right, its light falling on the desk and wall.
+function drawDual(c, img, t) {
+  const g = c.ctx, w = c.canvas.width, h = c.canvas.height;
+  const bg = g.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0, "#0b0c0e"); bg.addColorStop(0.7, "#101215"); bg.addColorStop(1, "#08090a");
+  g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  // a warm desk lamp far left, the only other light
+  g.save(); g.globalCompositeOperation = "lighter";
+  let sp = g.createRadialGradient(40, 300, 10, 40, 300, 520);
+  sp.addColorStop(0, "rgba(255,190,120,0.10)"); sp.addColorStop(1, "rgba(255,190,120,0)");
+  g.fillStyle = sp; g.fillRect(0, 0, w, h);
+  g.restore();
+  const deskY = Math.round(h * 0.74);
+  // monitors: 16:9 screens in thin bezels on stands
+  const mons = [[110, 150, 660], [840, 130, 700]];
+  const screenOf = ([x, y, mw]) => { const sw = mw - 24, sh = Math.round(sw * 9 / 16); return { x: x + 12, y: y + 12, w: sw, h: sh, mh: sh + 24 }; };
+  // light from the HUD screen on the wall
+  const R = screenOf(mons[1]);
+  g.save(); g.globalCompositeOperation = "lighter";
+  sp = g.createRadialGradient(R.x + R.w / 2, R.y + R.h / 2, 60, R.x + R.w / 2, R.y + R.h / 2, 760);
+  sp.addColorStop(0, "rgba(50,140,170,0.22)"); sp.addColorStop(1, "rgba(50,140,170,0)");
+  g.fillStyle = sp; g.fillRect(0, 0, w, deskY);
+  g.restore();
+  // desk
+  g.fillStyle = "#121518"; g.fillRect(0, deskY, w, h - deskY);
+  g.fillStyle = "rgba(170,200,215,0.10)"; g.fillRect(0, deskY, w, 2);
+  for (const m of mons) {
+    const S = screenOf(m);
+    const cx = m[0] + m[2] / 2;
+    // stand
+    g.fillStyle = "#0c0e10"; g.fillRect(cx - 14, m[1] + S.mh - 4, 28, deskY - (m[1] + S.mh) + 8);
+    g.fillStyle = "#15181b"; rrect(g, cx - 110, deskY - 6, 220, 14, 6); g.fill();
+    // bezel
+    g.fillStyle = "#0a0b0d"; rrect(g, m[0], m[1], m[2], S.mh, 10); g.fill();
+    g.strokeStyle = "rgba(200,215,225,0.10)"; g.lineWidth = 2; g.stroke();
+  }
+  // left screen: a generic editor, drawn as blocks of text
+  const L = screenOf(mons[0]);
+  g.fillStyle = "#15171b"; g.fillRect(L.x, L.y, L.w, L.h);
+  g.fillStyle = "#1c1f24"; g.fillRect(L.x, L.y, L.w * 0.2, L.h);
+  g.fillStyle = "#202329"; g.fillRect(L.x, L.y, L.w, 22);
+  const cols = ["#7f8a99", "#c08ad6", "#7fb3e0", "#d7b87c", "#8fc59a"];
+  for (let i = 0; i < 18; i++) {
+    const y = L.y + 40 + i * 18, ind = (i * 7) % 4 * 18;
+    let x = L.x + L.w * 0.2 + 24 + ind;
+    for (let k = 0; k < 4; k++) {
+      const len = 20 + ((i * 13 + k * 29) % 90);
+      if (x + len > L.x + L.w - 20) break;
+      g.fillStyle = cols[(i + k) % cols.length]; g.globalAlpha = 0.65; g.fillRect(x, y, len, 7); x += len + 10;
+    }
+  }
+  g.globalAlpha = 1;
+  for (let i = 0; i < 9; i++) { g.fillStyle = "rgba(255,255,255,0.12)"; g.fillRect(L.x + 14, L.y + 40 + i * 22, L.w * 0.2 - 40, 7); }
+  // right screen: the HUD
+  g.save();
+  g.beginPath(); g.rect(R.x, R.y, R.w, R.h); g.clip();
+  g.drawImage(img, R.x, R.y, R.w, R.h);
+  const refl = g.createLinearGradient(R.x, R.y, R.x + R.w * 0.7, R.y + R.h);
+  refl.addColorStop(0, "rgba(255,255,255,0.05)"); refl.addColorStop(0.5, "rgba(255,255,255,0)");
+  g.fillStyle = refl; g.fillRect(R.x, R.y, R.w, R.h);
+  g.restore();
+  // the HUD's light on the desk
+  g.save(); g.globalCompositeOperation = "lighter";
+  sp = g.createRadialGradient(R.x + R.w / 2, deskY + 10, 10, R.x + R.w / 2, deskY + 10, 560);
+  sp.addColorStop(0, "rgba(60,160,190,0.16)"); sp.addColorStop(1, "rgba(60,160,190,0)");
+  g.fillStyle = sp; g.fillRect(0, deskY, w, h - deskY);
+  g.restore();
+  // keyboard, mouse and a mug
+  g.fillStyle = "#1a1d21"; rrect(g, 330, deskY + 70, 480, 120, 10); g.fill();
+  g.fillStyle = "rgba(255,255,255,0.05)";
+  for (let r = 0; r < 4; r++) for (let k = 0; k < 14; k++) g.fillRect(346 + k * 33, deskY + 84 + r * 25, 27, 19);
+  g.fillStyle = "#1a1d21"; rrect(g, 880, deskY + 100, 58, 86, 26); g.fill();
+  g.fillStyle = "#0c0e10"; g.fillRect(1320, deskY + 40, 66, 82);
+  g.fillStyle = "rgba(120,190,210,0.25)"; g.fillRect(1320, deskY + 40, 66, 2);
+  // film grain
+  g.save();
+  g.globalCompositeOperation = "overlay";
+  g.fillStyle = g.createPattern(grain, "repeat");
+  g.translate(-Math.floor(Math.random() * 128), -Math.floor(Math.random() * 128)); g.fillRect(0, 0, w + 128, h + 128);
+  g.restore();
+}
+
 // ----------------------------------------------------------------- loop --
 
 function frame(now) {
@@ -168,15 +254,14 @@ function frame(now) {
   }
 }
 
-// live data for the wallpaper
-const cities = (() => { const w = CASES.find((c) => c.key === "desk"); return ["city1", "city2", "city3"].map((k) => w.fields[k]); })();
-data.weather = sampleWeather(cities);
-const refresh = async () => { const r = await loadWeather(cities); if (r.some(Boolean)) data.weather = r.map((x, i) => x || data.weather[i]); };
-refresh();
-setInterval(() => { if (!document.hidden) refresh(); }, 10 * 60 * 1000);
+// live data: every case's sources share one data object (different keys)
+for (const c of CASES) startLive(c.T, () => c.fields, data);
 
 // taskbar clock and mock chat
-const clock = () => { const d = new Date(); document.getElementById("clock").innerHTML = `${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}<br>${d.toLocaleDateString()}`; };
+const clock = () => {
+  const d = new Date(), html = `${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}<br>${d.toLocaleDateString()}`;
+  for (const id of ["clock", "clock2"]) { const e = document.getElementById(id); if (e) e.innerHTML = html; }
+};
 clock(); setInterval(clock, 15000);
 const CHAT = [["v3ga", "#7dffc0", "the countdown font is so good"], ["orbit_cat", "#8fb3ff", "first"], ["lowkeypilot", "#ffb347", "is this the ship computer build?"], ["mira.k", "#ff8fb1", "hi from Lisbon"], ["deckhand", "#7dffc0", "INTERFACE 2037 lol"], ["tomas_r", "#c9a6ff", "tea acquired, ready"], ["v3ga", "#7dffc0", "can we see the docking screen today"], ["kessler", "#8fb3ff", "o7"]];
 let ci = 0;

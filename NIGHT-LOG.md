@@ -323,3 +323,18 @@ Your notes after the last run changed the brief: don't build the whole physical 
 - Bright faces (periwinkle, cyan) still bloom a lot, and pale text on them is lower contrast than on teal.
 - The frame refits by scaling, so on non-console templates small labels get small.
 - Mask edges are 480×270 resolution. Fine at 1080p, slightly soft at 4K.
+
+## Phase 5: live screens on the showcase
+
+**Changed**
+- **The space station as a wallpaper**: Station tracker (Mission, live position) on a mock desktop, with a generic notes window open over it and a taskbar clock. A line explains setting it from the screen's link with `fit=cover`.
+- **An always-on second monitor**: a desk at night, two monitors on stands. The left one shows generic work (an editor drawn as colored text blocks, no real app). The right one runs the Seismic monitor live from USGS, and its light falls on the wall and desk. Keyboard, mouse and mug as silhouettes, plus film grain.
+- The showcase's live data now goes through `live.js` for every case (weather, station, quakes) instead of its own weather code.
+- Six cases now, still one shared WebGL context, and only scenes on screen draw.
+- The film-set case now shows the new console interior automatically, since the template defaults to Frame: console.
+
+**Verified**
+- Scrolled through the page in the browser. Both new cases render live: the station at 414.3 km, the latest quakes with M5.3 largest. The set case shows the new console.
+
+**Rough**
+- The second-monitor desk is flat-on, with no perspective on the monitors. It reads as a mock-up rather than a photo.
