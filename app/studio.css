@@ -24,7 +24,7 @@ button { cursor: pointer; }
 .seg button + button { border-left: var(--hair) solid var(--line-strong); }
 .seg button:hover { color: var(--text-hi); }
 .seg button[aria-pressed="true"] { background: var(--bg-active); color: var(--text-hi); }
-.seg button[aria-pressed="true"]::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; background: var(--accent-soft); }
+.seg button[aria-pressed="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--accent-soft); }
 
 .tbtn { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: var(--r-2); background: transparent; color: var(--text-mid); flex: none;
   transition: background var(--dur-quick) var(--ease-precise), color var(--dur-quick) var(--ease-precise); }
@@ -422,7 +422,7 @@ kbd { font: var(--type-num); font-size: 10px; color: var(--text-lo); }
 .lib-tabs button { flex: 1; position: relative; border: 0; background: transparent; color: var(--text-mid); font: var(--type-label); }
 .lib-tabs button:hover { color: var(--text-hi); }
 .lib-tabs button[aria-selected="true"] { color: var(--text-hi); }
-.lib-tabs button[aria-selected="true"]::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; background: var(--accent-soft); }
+.lib-tabs button[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--accent-soft); }
 #libTemplates { padding: 12px 8px; }
 #libTemplates .tgroup { margin-bottom: 12px; }
 #libTemplates .tgroup-list { grid-template-columns: minmax(0, 1fr); }
@@ -477,3 +477,16 @@ kbd { font: var(--type-num); font-size: 10px; color: var(--text-lo); }
 .lempty { margin: 4px var(--s-6) 4px; font-size: 11px; }
 .lhead.off { cursor: default; }
 .lhead.off:hover { background: transparent; }
+
+/* inspector breathing room: stacked labels for tall controls, space between rows */
+.inspector .sect { padding: 20px 20px 24px; }
+.inspector .sect-head { margin-bottom: 12px; }
+.inspector .row.top { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.inspector .row.top > .lbl { padding-top: 0; }
+.inspector .sect .row + .row { margin-top: 8px; }
+.inspector .sect .row.top + .row, .inspector .sect .row + .row.top { margin-top: 16px; }
+.inspector .layouts { gap: 8px; }
+.inspector .layouts .lay { padding: 10px 4px 8px; gap: 6px; }
+.inspector .sect p.hint { margin-bottom: 16px; }
+.device-row { gap: 12px; }
+.device-row .layouts { gap: 8px; }

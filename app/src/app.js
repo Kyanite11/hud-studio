@@ -591,10 +591,10 @@ function positionSel() {
 // Clicking the empty workspace round the artboard deselects
 $(".mon-body").addEventListener("pointerdown", (ev) => { if (ev.target === ev.currentTarget || ev.target.classList.contains("ws-foot")) select(null); });
 
-// ---- layout grid: per screen, from its inner bounds. Mission: 8 px by
+// ---- layout grid: per screen, from its inner bounds. Mission: 16 px by
 // default; Cathode: its 12 px character cell.
-const GRID_SIZES = { mission: [4, 8, 16, 32], cathode: [12, 24, 48] };
-const gridSize = () => (state.gridSize && state.gridSize[state.dialect]) || DEVICES[state.dialect].grid;
+const GRID_SIZES = { mission: [16, 32], cathode: [12, 24, 48] };
+const gridSize = () => { const v = state.gridSize && state.gridSize[state.dialect]; return GRID_SIZES[state.dialect].includes(v) ? v : DEVICES[state.dialect].grid; };
 const gridCv = $("#gridCv");
 function drawGrid() {
   const r = overlay.getBoundingClientRect(), dpr = devicePixelRatio || 1;
@@ -617,8 +617,8 @@ function drawGrid() {
     for (let y = b.y; y <= b.y + b.h + 0.5; y += step, i++) { const Y = Math.round(y * k) + 0.5; (i % 4 ? fine : major).rect(b.x * k, Y, b.w * k, 0); }
   }
   g.lineWidth = 1;
-  g.strokeStyle = "rgba(255,255,255,0.10)"; g.stroke(fine);
-  g.strokeStyle = "rgba(255,255,255,0.22)"; g.stroke(major);
+  g.strokeStyle = "rgba(255,255,255,0.05)"; g.stroke(fine);
+  g.strokeStyle = "rgba(255,255,255,0.11)"; g.stroke(major);
 }
 function setGrid(on) {
   state.gridOn = on; $("#gridBtn").setAttribute("aria-pressed", String(on)); drawGrid(); store.set("hud-studio-grid", on);

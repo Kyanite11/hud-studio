@@ -128,15 +128,8 @@ export function consoleChrome(g, D, P, t, opts, bank, screens, a) {
 }
 
 // The plain housing (no console): the same dark metal, darker, with each
-// screen set into a recess. Physical: it never scans, flickers or glows.
+// screen sitting flush in it, with only space between screens. Physical: it never scans, flickers or glows.
 export function housing(g, P, screens) {
   g.drawImage(metalCanvas(P), 0, 0, W, H);
   g.fillStyle = "rgba(0,0,0,0.45)"; g.fillRect(0, 0, W, H);
-  for (const s of screens) {
-    // the recess: a dark lip, then a thin catch-light on its lower edge
-    g.strokeStyle = "rgba(0,0,0,0.85)"; g.lineWidth = 12;
-    rrect(g, s.x - 6, s.y - 6, s.w + 12, s.h + 12, (s.r || 0) + 6); g.stroke();
-    g.strokeStyle = hexA(P.bezelEdge, 0.1); g.lineWidth = 1;
-    rrect(g, s.x - 12.5, s.y - 12.5, s.w + 25, s.h + 25, (s.r || 0) + 12); g.stroke();
-  }
 }

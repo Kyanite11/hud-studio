@@ -23,15 +23,15 @@ const across = (n, x, y, w, h, gap) => {
 
 export const DEVICES = {
   mission: {
-    name: "Mission console", unit: "Screen", units: "Screens", grid: 8,
+    name: "Mission console", unit: "Screen", units: "Screens", grid: 16,
     // rects: screens in the plain housing; con: the same screens set into
     // the console interior (smaller, leaving room for keys and ring keys)
     layouts: {
       "1": { name: "1 screen", rects: [[48, 48, 1824, 984]], con: [[226, 252, 1468, 484]] },
-      "2": { name: "2 screens", rects: [[48, 48, 1128, 984], [1208, 48, 664, 984]], con: across(2, 226, 252, 1468, 484, 30) },
-      "2s": { name: "2 stacked", rects: [[48, 48, 1824, 476], [48, 556, 1824, 476]], con: [[226, 205, 1468, 273], [226, 510, 1468, 273]] },
-      "3": { name: "3 screens", rects: across(3, 48, 48, 1824, 984, 32), con: across(3, 226, 252, 1468, 484, 30) },
-      "12": { name: "1 + 2", rects: [[48, 48, 1128, 984], [1208, 48, 664, 476], [1208, 556, 664, 476]], con: [[226, 205, 922, 578], [1179, 205, 516, 273], [1179, 510, 516, 273]] },
+      "2": { name: "2 screens", rects: [[48, 48, 1116, 984], [1220, 48, 652, 984]], con: across(2, 226, 252, 1468, 484, 30) },
+      "2s": { name: "2 stacked", rects: [[48, 48, 1824, 464], [48, 568, 1824, 464]], con: [[226, 205, 1468, 273], [226, 510, 1468, 273]] },
+      "3": { name: "3 screens", rects: across(3, 48, 48, 1824, 984, 56), con: across(3, 226, 252, 1468, 484, 30) },
+      "12": { name: "1 + 2", rects: [[48, 48, 1116, 984], [1220, 48, 652, 464], [1220, 568, 652, 464]], con: [[226, 205, 922, 578], [1179, 205, 516, 273], [1179, 510, 516, 273]] },
       overlay: { name: "Overlay", rects: [[0, 0, AW, AH]], clear: true, hidden: true },
     },
     order: ["1", "2", "2s", "3", "12"],
