@@ -403,8 +403,8 @@ def("sunpath", {
     for (const [d, lbl] of [[st.rise, "RISE " + sky.sunrise], [st.set, "SET " + sky.sunset]]) {
       if (!d) continue;
       const x = ((d - day0) / 864e5) * w;
-      g.strokeStyle = hexA(P.mark, 0.8); g.lineWidth = D.line.hair; line(g, x, hz - 14, x, hz + 14);
-      say(c, lbl, x, hz + 34, { size: 13, color: P.mark, align: "center" });
+      g.strokeStyle = hexA(c.col, 0.8); g.lineWidth = D.line.hair; line(g, x, hz - 14, x, hz + 14);
+      say(c, lbl, x, hz + 34, { size: 13, color: c.col, align: "center" });
     }
     // now
     const alt = sky.sp.alt;

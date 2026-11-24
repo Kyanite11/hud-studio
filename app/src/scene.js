@@ -4,6 +4,7 @@
 import { MODULES, say, measure, dotted } from "./modules.js";
 import { DIALECTS } from "./dialects.js";
 import { hash1, hexA, pad } from "./util.js";
+import { consoleChrome } from "./console.js";
 
 export const W = 1920, H = 1080;
 
@@ -53,13 +54,23 @@ function outro(D, rem, seed) {
 // ---------------------------------------------------------- layout grammar
 // A dialect may refit the authored layout (Cathode puts everything inside
 // a terminal frame). The editor uses the same transform for hit testing.
-export function layoutOf(dialect) {
+// frame: "console" wraps the layout in the console interior (Mission); the
+// content is refitted inside it to leave room for keys and ring keys.
+// box: the authored area the console should fit (a template's frameBox),
+// so a three-screen bank fills the console instead of the whole 16:9 frame.
+export function layoutOf(dialect, frame, box) {
   const D = DIALECTS[dialect] || DIALECTS.mission;
   const L = D.layout || {};
-  if (!L.inset) return { s: 1, ox: 0, oy: 0, cell: 0, L };
-  const [l, t, r, b] = L.inset;
+  const inset = L.inset || (frame === "console" && L.frame && L.frame.inset);
+  if (!inset) return { s: 1, ox: 0, oy: 0, cell: 0, L };
+  const [l, t, r, b] = inset;
+  if (!L.inset && box) {
+    const [bx, by, bw, bh] = box;
+    const s = Math.min((W - l - r) / bw, (H - t - b) / bh);
+    return { s, ox: l + (W - l - r - bw * s) / 2 - bx * s, oy: t + (H - t - b - bh * s) / 2 - by * s, cell: 0, L, console: true };
+  }
   const s = Math.min((W - l - r) / W, (H - t - b) / H);
-  return { s, ox: l + (W - l - r - W * s) / 2, oy: t + (H - t - b - H * s) / 2, cell: L.cell || 0, L };
+  return { s, ox: l + (W - l - r - W * s) / 2, oy: t + (H - t - b - H * s) / 2, cell: L.cell || 0, L, console: !L.inset };
 }
 export function shownIn(el, dialect) {
   const L = (DIALECTS[dialect] || DIALECTS.mission).layout || {};
@@ -124,10 +135,24 @@ export function renderScene(g, project, t, opts) {
   const txt = D.type.upper ? (s) => upper(txt0(s)) : txt0;
   const image = (slot) => (opts.images && opts.images[slot]) || null;
   const rem = opts.outro ? opts.duration - t : 1;
-  const lay = layoutOf(opts.dialect);
-  const els = project.elements.filter((e) => shownIn(e, opts.dialect));
+  const lay = layoutOf(opts.dialect, opts.frame, opts.frameBox);
+  const els = project.elements.filter((e) => shownIn(e, opts.dialect) && !(lay.console && e.type === "pane" && e.props.tone === "bezel"));
   const printed = printTimes(els, lay.L);
   if (lay.L.grammar === "terminal") terminalChrome(g, D, P, t, opts, opts.outro ? outro(D, rem, 7) : 1);
+  // Console frame: the screens are the glass panes; the bank outline hugs them
+  const screens = [];
+  if (lay.console) {
+    for (const e of els) if (e.type === "pane" && e.props.tone !== "outline") { const b = boxIn(e, lay); screens.push({ ...b, r: D.shape.radius * Math.min(b.w, b.h) }); }
+    // the outline wraps everything on the console, so nothing sits on the metal
+    const src = els.map((e) => boxIn(e, lay));
+    const pad = 22;
+    const x0 = Math.min(...src.map((b) => b.x)) - pad, y0 = Math.min(...src.map((b) => b.y)) - pad;
+    const x1 = Math.max(...src.map((b) => b.x + b.w)) + pad, y1 = Math.max(...src.map((b) => b.y + b.h)) + pad;
+    const bank = src.length ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : { x: 300, y: 160, w: 1320, h: 680 };
+    const power = clampN((t - 0.15) / 0.3) * (opts.outro ? outro(D, rem, 11) : 1);
+    // the maker's plate reads the screen's own title when it has one
+    consoleChrome(g, D, P, t, { ...opts, title: (opts.fields && opts.fields.title) ? txt(opts.fields.title) : opts.title }, bank, screens, power);
+  }
   for (const el of els) {
     const mod = MODULES[el.type];
     if (!mod) continue;
@@ -152,4 +177,6 @@ export function renderScene(g, project, t, opts) {
     g.restore();
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
+  return { screens: lay.console ? screens : null };
 }
+const clampN = (v) => Math.max(0, Math.min(1, v));

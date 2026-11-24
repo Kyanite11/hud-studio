@@ -29,7 +29,7 @@ async function pipe(bytes, stream) {
 // Modules fill in default props as they draw, so compare with defaults applied.
 const strip = (els) => els.map(({ id, seed, __err, ...e }) => ({ ...e, props: { ...((MODULES[e.type] || {}).props || {}), ...e.props } }));
 
-export async function encodeShare({ templateId, dialect, fields, elements, transparent }, T) {
+export async function encodeShare({ templateId, dialect, fields, elements, transparent, frame }, T) {
   const o = { t: templateId, d: dialect };
   const defaults = Object.fromEntries(T.fields.filter((f) => f.kind !== "image").map((f) => [f.key, f.value]));
   const f = {};
@@ -38,6 +38,7 @@ export async function encodeShare({ templateId, dialect, fields, elements, trans
   const mine = JSON.stringify(strip(elements));
   if (mine !== JSON.stringify(strip(T.elements))) o.e = elements.map(({ id, seed, __err, ...e }) => e);
   if (transparent) o.a = 1;
+  if (frame && frame !== (T.frame || "none")) o.fr = frame;
   const json = new TextEncoder().encode(JSON.stringify(o));
   if (window.CompressionStream) {
     try { return "#s1." + b64u(await pipe(json, new CompressionStream("deflate-raw"))); } catch {}

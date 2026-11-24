@@ -161,21 +161,21 @@ function glass(c, x, y, w, h, tone) {
     return;
   }
   if (D.shape.pane === "glass") {
-    const [hi, lo] = tone === "field" ? [P.fieldHi, P.fieldLo] : tone === "deep" ? [P.deepHi, P.deepLo] : [P.glassHi, P.glassLo];
+    // A little TV: the phosphor face is the whole screen, edge to edge, with
+    // a soft hot spot above center falling off to darker edges. No stroke
+    // and no mask ring: the glass simply ends against the panel.
+    const F = D.faces || {};
+    const [hi, lo] = F[tone] || (tone === "field" ? [P.fieldHi, P.fieldLo] : tone === "deep" ? [P.deepHi, P.deepLo] : [P.glassHi, P.glassLo]);
     const r = D.shape.radius * Math.min(w, h);
-    // the phosphor face: a soft hot spot, falling off toward the tube edges
-    const gr = g.createRadialGradient(x + w * 0.46, y + h * 0.4, 0, x + w * 0.5, y + h * 0.5, Math.hypot(w, h) * 0.62);
-    gr.addColorStop(0, hi); gr.addColorStop(0.35, hexMix(hi, lo, 0.3)); gr.addColorStop(0.75, hexMix(hi, lo, 0.78)); gr.addColorStop(1, lo);
+    const gr = g.createRadialGradient(x + w * 0.5, y + h * 0.34, 0, x + w * 0.5, y + h * 0.52, Math.hypot(w, h) * 0.62);
+    gr.addColorStop(0, hi); gr.addColorStop(0.42, hexMix(hi, lo, 0.32)); gr.addColorStop(0.78, hexMix(hi, lo, 0.74)); gr.addColorStop(1, lo);
     rrect(g, x, y, w, h, r); g.fillStyle = gr; g.fill();
-    // the face curves away at the edges: an inner shade
+    // the tube face bulges: a faint sheen across the top, darker lower corners
     g.save(); g.clip();
-    g.lineWidth = Math.min(w, h) * 0.06; g.strokeStyle = hexA(lo, 0.55);
-    rrect(g, x, y, w, h, r); g.stroke();
-    g.lineWidth = Math.min(w, h) * 0.022; g.strokeStyle = hexA("#000000", 0.35); g.stroke();
+    const sh = g.createLinearGradient(0, y, 0, y + h);
+    sh.addColorStop(0, "rgba(255,255,255,0.045)"); sh.addColorStop(0.3, "rgba(255,255,255,0)"); sh.addColorStop(0.8, "rgba(0,0,0,0)"); sh.addColorStop(1, "rgba(0,0,0,0.18)");
+    g.fillStyle = sh; g.fillRect(x, y, w, h);
     g.restore();
-    // the dark mask around the tube
-    g.strokeStyle = hexA(P.bg, 0.9); g.lineWidth = 3; rrect(g, x - 1, y - 1, w + 2, h + 2, r + 1); g.stroke();
-    g.strokeStyle = hexA(P.signal, tone === "field" ? 0.14 : 0.06); g.lineWidth = 1.5; rrect(g, x + 2, y + 2, w - 4, h - 4, r - 1); g.stroke();
   } else {
     // Cathode: a thick ruled box, dotted rules inside top and bottom
     g.fillStyle = tone === "field" ? P.fieldLo : P.bg;
@@ -231,7 +231,7 @@ def("pane", {
   props: { tone: "glass", title: "" },
   fields: [
     { key: "title", label: "Title" },
-    { key: "tone", label: "Glass", kind: "select", options: [["glass", "Bright glass"], ["deep", "Dark glass"], ["field", "Lit field"], ["bezel", "Console bezel"], ["outline", "Outline only"]] },
+    { key: "tone", label: "Glass", kind: "select", options: [["glass", "Teal glass"], ["deep", "Dark glass"], ["blue", "Blue glass"], ["lilac", "Lilac glass"], ["rose", "Rose glass"], ["periwinkle", "Periwinkle glass"], ["vermilion", "Vermilion glass"], ["jade", "Jade glass"], ["magenta", "Magenta glass"], ["cyan", "Cyan glass"], ["violet", "Violet glass"], ["field", "Lit field"], ["outline", "Outline only"]] },
   ],
   draw(c) {
     const { g, w, h, el, D, lt } = c;

@@ -156,14 +156,14 @@ function frame(now) {
     const T = c.T;
     const t = (now - c.start) / 1000;
     const tt = T.live ? t : t % T.duration;
-    renderScene(sg, { elements: c.elements }, tt, {
+    const r = renderScene(sg, { elements: c.elements }, tt, {
       dialect: c.dialect, fields: c.fields, data, images: {},
-      wall: T.live ? t : null, outro: T.outro, duration: T.duration, title: T.name, scale: SW / W,
+      wall: T.live ? t : null, outro: T.outro, duration: T.duration, title: T.name, scale: SW / W, frame: c.frame || T.frame || "none", frameBox: T.frameBox,
     });
     // persistence off: the trail buffer is shared between the four scenes
     const surface = { ...SURFACE_DEFAULTS, ...DIALECTS[c.dialect].surface, persistence: 0 };
     post.resetTrail();
-    const ok = post.ready && post.render(src, surface, tt);
+    const ok = post.ready && post.render(src, surface, tt, { mask: r && r.screens && r.screens.map((s) => ({ x: s.x * SW / W, y: s.y * SW / W, w: s.w * SW / W, h: s.h * SW / W, r: s.r * SW / W })) });
     c.draw(c, ok && post.canvas ? post.canvas : src, tt);
   }
 }

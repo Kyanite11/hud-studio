@@ -104,6 +104,8 @@ uniform float uBlackLift;
 uniform vec3 uBlackTint;
 uniform float uSplit;       // >0: left of this x shows the raw source
 uniform float uAlpha;       // 1: transparent output (alpha from content and glow)
+uniform sampler2D uMask;    // where the screens are (console frame)
+uniform float uUseMask;     // 0: the whole frame is screen
 
 float hash(vec2 p) {
   p = fract(p * vec2(123.34, 456.21));
@@ -124,8 +126,11 @@ void main() {
   float sd = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uCorner;
   float edge = 1.0 - smoothstep(-0.004, 0.0, sd);
 
+  // Screen mask: tube effects only on glass, never on the console's metal
+  float sm = mix(1.0, texture(uMask, uv).r, uUseMask);
+
   // Lateral chromatic aberration, growing toward the edges
-  vec2 ca = c * (uCA / uSrcRes.x);
+  vec2 ca = c * (uCA / uSrcRes.x) * sm;
   vec3 col;
   col.r = texture(uImg, uv + ca).r;
   col.g = texture(uImg, uv).g;
@@ -137,7 +142,7 @@ void main() {
 
   // Scanlines in source space, energy roughly preserved
   float sl = 0.5 + 0.5 * cos(uv.y * uScanLines * 6.2831853);
-  col *= (1.0 - uScanAmt * (1.0 - sl)) * (1.0 + uScanAmt * 0.45);
+  col *= (1.0 - uScanAmt * sm * (1.0 - sl)) * (1.0 + uScanAmt * sm * 0.45);
 
   // Phosphor mask in output pixels
   vec2 px = gl_FragCoord.xy / uMaskScale;
@@ -147,16 +152,16 @@ void main() {
   vec3 m = vec3(step(k, 0.5), step(0.5, k) * step(k, 1.5), step(1.5, k));
   m = mix(vec3(0.3), vec3(1.0), m);
   float slot = mix(1.0, 0.75 + 0.25 * step(0.5, mod(px.y, 2.0)), step(1.5, uMaskType));
-  col *= mix(vec3(1.0), m * slot * 1.55, uMaskAmt * step(0.5, uMaskType));
+  col *= mix(vec3(1.0), m * slot * 1.55, uMaskAmt * sm * step(0.5, uMaskType));
 
   // Uneven phosphor and a slow rolling hum bar
   float un = sin(uv.x * 3.1 + 1.3) * sin(uv.y * 2.3 + 0.7) + 0.5 * sin(uv.x * 7.7 - uv.y * 5.1);
-  col *= 1.0 - uUneven * (0.5 + 0.35 * un);
+  col *= 1.0 - uUneven * sm * (0.5 + 0.35 * un);
   float hum = 0.5 + 0.5 * sin((uv.y - uTime * 0.11) * 6.2831853);
-  col *= 1.0 - uHum * hum * hum;
+  col *= 1.0 - uHum * sm * hum * hum;
 
   // Black lift: the glass never goes fully black
-  col += uBlackTint * uBlackLift * sa;
+  col += uBlackTint * uBlackLift * sa * sm;
 
   // Vignette (camera + tube)
   float r = length(c * vec2(0.92, 1.0)) / 1.3;
@@ -164,12 +169,12 @@ void main() {
 
   // Flicker: 24 fps stepped, the way a camera sees a screen
   float fs = floor(uTime * 24.0);
-  col *= 1.0 - uFlicker * hash(vec2(fs, 3.7));
+  col *= 1.0 - uFlicker * sm * hash(vec2(fs, 3.7));
 
   // Grain, stronger in mid-tones
   float g = hash(floor(gl_FragCoord.xy / uGrainSize) + vec2(fs * 17.0, fs * 31.0)) - 0.5;
   float luma = dot(col, vec3(0.299, 0.587, 0.114));
-  col += g * uGrain * sa * (0.35 + 0.65 * (1.0 - abs(luma * 2.0 - 1.0)));
+  col += g * uGrain * sa * (0.45 + 0.55 * sm) * (0.35 + 0.65 * (1.0 - abs(luma * 2.0 - 1.0)));
 
   // Soft shoulder so bloomed highlights roll off instead of clipping flat
   vec3 over = max(col - 0.82, 0.0);
@@ -190,7 +195,9 @@ export const SURFACE_DEFAULTS = {
 };
 
 export function createPost(host, { srcW = 1920, srcH = 1080, onReady } = {}) {
-  let canvas, gl, ext, progs, targets, vao, srcTex, alive = false, ready = false;
+  let canvas, gl, ext, progs, targets, vao, srcTex, maskTex, maskKey = "", alive = false, ready = false;
+  // the screen mask is drawn small in 2D and uploaded only when it changes
+  const maskCv = document.createElement("canvas"); maskCv.width = 480; maskCv.height = 270;
   let lossTimer = 0, prevIdx = 0, lastDecayTime = null, fixed = null;
 
   function makeCanvas() {
@@ -245,6 +252,13 @@ export function createPost(host, { srcW = 1920, srcH = 1080, onReady } = {}) {
     ext = gl.getExtension("KHR_parallel_shader_compile");
     progs = { persist: program(PERSIST), bright: program(BRIGHT), blur: program(BLUR), comp: program(COMPOSITE) };
     vao = gl.createVertexArray();
+    maskTex = gl.createTexture(); maskKey = "";
+    gl.bindTexture(gl.TEXTURE_2D, maskTex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
     srcTex = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, srcTex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -309,7 +323,24 @@ export function createPost(host, { srcW = 1920, srcH = 1080, onReady } = {}) {
   }
 
   // Render one frame. `s` is a full surface block (see SURFACE_DEFAULTS).
-  function render(source, s, time, { split = 0, alpha = false } = {}) {
+  function setMask(rects) {
+    const key = JSON.stringify(rects);
+    if (key === maskKey) return;
+    maskKey = key;
+    const g = maskCv.getContext("2d"), k = maskCv.width / srcW;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = "#000"; g.fillRect(0, 0, maskCv.width, maskCv.height);
+    g.fillStyle = "#fff";
+    for (const r of rects) { g.beginPath(); g.roundRect(r.x * k, r.y * k, r.w * k, r.h * k, (r.r || 0) * k); g.fill(); }
+    gl.activeTexture(gl.TEXTURE3); // unit 3: never disturbs the composite's other inputs
+    gl.bindTexture(gl.TEXTURE_2D, maskTex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, maskCv);
+  }
+
+  // mask: screen rects in source px (console frame); null = all screen
+  function render(source, s, time, { split = 0, alpha = false, mask = null } = {}) {
     if (!alive || !gl || gl.isContextLost() || !pollReady()) return false;
     gl.bindVertexArray(vao);
 
@@ -381,6 +412,10 @@ export function createPost(host, { srcW = 1920, srcH = 1080, onReady } = {}) {
     gl.uniform3fv(U(p, "uBlackTint"), s.blackTint);
     gl.uniform1f(U(p, "uSplit"), split);
     gl.uniform1f(U(p, "uAlpha"), alpha ? 1 : 0);
+    if (mask) setMask(mask);
+    p = use(progs.comp);
+    bindTex(p, "uMask", 3, maskTex);
+    gl.uniform1f(U(p, "uUseMask"), mask ? 1 : 0);
     draw(null);
     return true;
   }

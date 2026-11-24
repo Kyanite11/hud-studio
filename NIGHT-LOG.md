@@ -287,3 +287,39 @@ Three rounds, each checked in screenshots against `refs/mission/03` (pod console
 - The coastline is coarse: no Baltic, Black Sea or Caspian, and no small islands.
 - Launch Library sometimes returns long pad names. The manifest truncates to fit, but very long payload names crowd the table.
 - The mission clock's date field expects YYYY-MM-DD HH:MM in local time. An unreadable date shows "CHECK THE DATE".
+
+## Phase 4: console frame, redone from your notes
+
+Your notes after the last run changed the brief: don't build the whole physical console, build its interior. That's the screens, the white outlines round the screen bank and key strips, the lit keys, and the ring keys in the right place, as little TVs in a physical panel, with the CRT look only on the screens. I followed the notes over the original "trapezoid housing" wording.
+
+**Changed**
+- **Frame: None / Console**, a project setting under the export buttons. It's in share links, undo history and ambient. It defaults to Console for Mission console and Docking console, and None for everything else, including all overlay templates.
+- **The console interior** (`src/console.js`), drawn by the scene behind the screens:
+  - a dark brushed-metal panel (batched streaks, one cached image)
+  - a thin pale outline round the screen bank
+  - an embossed maker's plate above it, reading the screen's own title, where the 2001 console has its maker's logo
+  - separate outlined key strips below, one per screen when they stand in a row, with small lit keys, one blinking slowly
+  - two ring keys each side: chrome bezel, glowing blue torus hotter on the right, dark well, tiny engraved labels
+- **Ring key placement**, measured from ref 03: the upper ring is level with the top of the screens (13% down) and the lower one just above their middle (47%), a hand's width outside the outline. Their size scales with the screens, about a quarter of a screen's width across.
+- **The screens are little TVs.** The pane's dark outer stroke and inner shade ring are gone. Each face is the screen edge to edge: a soft hot spot above center falling to darker edges, a faint sheen at the top, and nothing round it.
+- **Colored glass after the HAL wall:**
+  - Panes take teal, dark, blue, lilac, rose, periwinkle, vermilion, jade, magenta, cyan or violet glass.
+  - The console uses teal, dark and navy like ref 03; the docking console adds a violet planet screen.
+  - Stat callout, Live weather, Sun and moon (vermilion sun screen), Seismic monitor, Launch watch and Mission clock (big lilac elapsed time) each get one colored screen.
+- **CRT effects only on glass.** The scene reports where the screens are, and the post pass masks aberration, scanlines, phosphor mask, uneven phosphor, hum, flicker and black lift to them, so the metal, outlines and keys stay physical. Bloom stays everywhere so lit keys glow. Grain is lighter off-screen.
+- **The template sets the fit.** The console and docking templates give a `frameBox`, so the screen bank fills the console. Any other template with Frame: console is fitted whole.
+- **Calmer surface.** Bloom threshold up to 0.56 and halation down to 0.32, so bright faces don't wash out.
+
+**Rounds against `refs/mission/03` and `04`**
+1. First pass: the middle dark screen vanished into the panel, the left glass was too cyan, the rings were too small and the console sat too small in the frame.
+2. Fit the bank to the frame with `frameBox`, a visible dark-screen face, rings sized to the screens, navy right screen.
+3. Darker teal glass so bloom doesn't push it cyan, plus a bigger embossed plate. Then checked the frame on a non-console template (Live weather): the outline now wraps every element, so nothing lands on the metal.
+
+**Verified**
+- 17 templates × 2 dialects with Frame: console forced on: no module errors, and at most 5 ms CPU per frame.
+- Cathode ignores the frame and keeps its terminal grammar.
+
+**Rough**
+- Bright faces (periwinkle, cyan) still bloom a lot, and pale text on them is lower contrast than on teal.
+- The frame refits by scaling, so on non-console templates small labels get small.
+- Mask edges are 480×270 resolution. Fine at 1080p, slightly soft at 4K.

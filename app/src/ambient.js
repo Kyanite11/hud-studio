@@ -28,6 +28,7 @@ const dialect = DIALECTS[cfg.d] ? cfg.d : "mission";
 const fields = { ...Object.fromEntries(T.fields.filter((f) => f.kind !== "image").map((f) => [f.key, f.value])), ...(cfg.f || {}) };
 const elements = (cfg.e || T.elements).map((e) => ({ ...JSON.parse(JSON.stringify(e)), id: nextId(e.type.slice(0, 3)) }));
 const transparent = !!cfg.a || q.has("alpha");
+const frame = cfg.fr || q.get("frame") || T.frame || "none";
 if (transparent) document.body.classList.add("alpha");
 document.title = `${T.name} · HUD Studio`;
 
@@ -47,11 +48,11 @@ function frame(now) {
   const t = (now - start) / 1000;
   // Live screens run on the wall clock and hold; the rest loop forever.
   const tt = T.live ? t : t % T.duration;
-  renderScene(g, { elements }, tt, {
+  const r = renderScene(g, { elements }, tt, {
     dialect, fields, data, images: {}, wall: T.live ? t : null,
-    outro: !T.live && T.outro, duration: T.duration, title: T.name, transparent,
+    outro: !T.live && T.outro, duration: T.duration, title: T.name, transparent, frame, frameBox: T.frameBox,
   });
-  post.render(src, surface, tt, { alpha: transparent });
+  post.render(src, surface, tt, { alpha: transparent, mask: r && r.screens });
 }
 
 // Fullscreen on double-click or F; the cursor hides after 3 s still.

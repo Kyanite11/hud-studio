@@ -32,6 +32,16 @@ export const DIALECTS = {
       bezelHi: "#2c383d",   // machined housing
       bezelLo: "#12191c",
       bezelEdge: "#b4cfda",
+      // console interior (Frame: console)
+      panel: "#08090a", panelHi: "#141a1c", outline: "#8fb2ba", key: "#36a6e8", ring: "#3aa8ec", chrome: "#9aa8ad", emboss: "#6d8089",
+    },
+    // Glass faces: each screen is a little TV with its own phosphor colour,
+    // after the 2001 consoles and the wall of screens around HAL. [center, edge]
+    faces: {
+      glass: ["#1a5a7c", "#08222f"], deep: ["#10262d", "#04090b"], field: ["#17739f", "#0a3a58"],
+      blue: ["#1a3856", "#081625"], lilac: ["#957f9c", "#4e3a55"], rose: ["#e98a9a", "#a2465a"],
+      periwinkle: ["#6f86c8", "#34437a"], vermilion: ["#f2583a", "#a3261a"], jade: ["#54ac96", "#25665a"],
+      magenta: ["#e45aa2", "#93285f"], cyan: ["#3fb4c8", "#126a80"], violet: ["#5a4cc4", "#251c66"],
     },
     // Colors a user may assign to an element (always from this palette)
     swatches: ["signal", "vector", "mark", "dim", "alert"],
@@ -39,11 +49,13 @@ export const DIALECTS = {
     shape: { pane: "glass", radius: 0.07, frame: "hairline", marks: "cross", image: "duotone", cursor: "none", gauge: "hairline" },
     motion: { step: 0, on: "flicker", onDur: 0.24, cps: 26, rot: 0.16, sweep: 4.5 },
     // Layout grammar: glass screens set in a console, composed as authored.
-    layout: { grammar: "console" },
+    // Frame: console wraps the screens in the console interior: a white
+    // outline round the screen bank, key strips below, ring keys either side.
+    layout: { grammar: "console", frame: { inset: [210, 104, 210, 196] } },
     surface: {
       persistence: 0.58, blackLift: 0.018, blackTint: [0.25, 0.75, 1.0],
-      bloomThreshold: 0.4, bloomKnee: 0.2, bloomStrength: 0.82, bloomRadius: 1.6,
-      halationStrength: 0.46, halationRadius: 1.9, halationTint: [0.45, 0.88, 1.0],
+      bloomThreshold: 0.56, bloomKnee: 0.22, bloomStrength: 0.7, bloomRadius: 1.6,
+      halationStrength: 0.32, halationRadius: 1.9, halationTint: [0.45, 0.88, 1.0],
       aberration: 1.4, maskType: 1, maskStrength: 0.12, maskScale: 1,
       scanStrength: 0.08, scanLines: 540, curvature: 0.0, corner: 0.0,
       vignette: 0.62, grain: 0.075, grainSize: 1.5, flicker: 0.025, hum: 0.02, uneven: 0.14,

@@ -37,7 +37,7 @@ const state = {
   templateId: "console", dialect: "mission", fields: {}, elements: [], images: {},
   data: { weather: null }, surface: {}, t: 0, playing: true, loop: true,
   view: "simple", sel: [], snap: true, previewDialect: null, recording: null,
-  epoch: Date.now(), weatherState: "idle", transparent: false,
+  epoch: Date.now(), weatherState: "idle", transparent: false, frame: "none",
 };
 const tpl = () => templateById(state.templateId);
 const activeDialect = () => state.previewDialect || state.dialect;
@@ -54,6 +54,7 @@ function loadTemplate(id, { keep = false } = {}) {
     state.fields = Object.fromEntries(T.fields.filter((f) => f.kind !== "image").map((f) => [f.key, f.value]));
     state.elements = instantiate(T);
     state.transparent = !!T.alpha;
+    state.frame = T.frame || "none";
   }
   state.loop = T.loop;
   state.t = 0; state.playing = true; state.sel = []; state.epoch = Date.now();
@@ -67,7 +68,7 @@ function save() {
   $("#saveState").textContent = "Saving";
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    store.set(KEY, { templateId: state.templateId, dialect: state.dialect, fields: state.fields, elements: state.elements.map(({ __err, ...e }) => e), loop: state.loop, surface: state.surface, transparent: state.transparent });
+    store.set(KEY, { templateId: state.templateId, dialect: state.dialect, fields: state.fields, elements: state.elements.map(({ __err, ...e }) => e), loop: state.loop, surface: state.surface, transparent: state.transparent, frame: state.frame });
     $("#saveState").textContent = "Saved";
   }, 400);
 }
@@ -110,7 +111,7 @@ function sceneOpts(dialect, t, forExport) {
     dialect, fields: state.fields, data: state.data, images: state.images,
     wall: T.live && !forExport ? (Date.now() - state.epoch) / 1000 : null,
     outro: T.outro && (state.loop || !!state.ambient), duration: T.duration, title: T.name,
-    transparent: state.transparent,
+    transparent: state.transparent, frame: state.frame, frameBox: T.frameBox,
   };
 }
 
@@ -120,13 +121,13 @@ function drawFrame(t, forExport = false) {
   const project = { elements: state.elements };
   if (prerollTo != null && post.ready && surface.persistence > 0) {
     for (let tp = Math.max(0, prerollTo - 0.5); tp < prerollTo; tp += 1 / 60) {
-      renderScene(srcG, project, tp, sceneOpts(d, tp, forExport));
-      post.render(src, surface, tp, { alpha: state.transparent });
+      const r = renderScene(srcG, project, tp, sceneOpts(d, tp, forExport));
+      post.render(src, surface, tp, { alpha: state.transparent, mask: r && r.screens });
     }
     prerollTo = null;
   }
-  renderScene(srcG, project, t, sceneOpts(d, t, forExport));
-  post.render(src, surface, t, { alpha: state.transparent });
+  const r = renderScene(srcG, project, t, sceneOpts(d, t, forExport));
+  post.render(src, surface, t, { alpha: state.transparent, mask: r && r.screens });
 }
 
 let last = performance.now(), lastLive = 0;
@@ -168,7 +169,7 @@ function thumb(canvas, templateId, dialect) {
   const fields = isCurrent ? state.fields : Object.fromEntries(T.fields.map((f) => [f.key, f.value]));
   const elements = isCurrent ? state.elements : (T.__els || (T.__els = instantiate(T)));
   const tt = T.beats[T.beats.length - 1][1] + 1.2;
-  renderScene(g, { elements }, tt, { dialect, fields, data: isCurrent ? state.data : sampleDataFor(T), images: isCurrent ? state.images : {}, wall: null, outro: false, duration: T.duration, title: T.name, scale: canvas.width / W });
+  renderScene(g, { elements }, tt, { dialect, fields, data: isCurrent ? state.data : sampleDataFor(T), images: isCurrent ? state.images : {}, wall: null, outro: false, duration: T.duration, title: T.name, frame: isCurrent ? state.frame : T.frame || "none", frameBox: T.frameBox, scale: canvas.width / W });
 }
 let thumbTimer = 0;
 function thumbsSoon() { clearTimeout(thumbTimer); thumbTimer = setTimeout(() => renderThumbs(true), 250); }
@@ -396,6 +397,13 @@ function exportPng() {
     else toast("Couldn't capture the frame. Try again.");
   }, "image/png");
 }
+function syncFrame() {
+  document.querySelectorAll("#frameSeg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.f === state.frame)));
+}
+document.querySelectorAll("#frameSeg button").forEach((b) => b.addEventListener("click", () => {
+  if (state.frame === b.dataset.f) return;
+  checkpoint(); state.frame = b.dataset.f; syncFrame(); positionSel(); post.resetTrail(); dirty = true; save(); thumbsSoon();
+}));
 function syncAlpha() {
   $("#alphaBtn").setAttribute("aria-pressed", String(state.transparent));
   screen.classList.toggle("alpha", state.transparent);
@@ -407,7 +415,7 @@ $("#exportPng").addEventListener("click", exportPng);
 
 // ---------------------------------------------------- ambient and sharing
 
-const project = () => ({ templateId: state.templateId, dialect: state.dialect, fields: state.fields, elements: state.elements, transparent: state.transparent });
+const project = () => ({ templateId: state.templateId, dialect: state.dialect, fields: state.fields, elements: state.elements, transparent: state.transparent, frame: state.frame });
 let idleTimer = 0;
 const wake = () => { document.documentElement.classList.remove("idle"); clearTimeout(idleTimer); if (state.ambient) idleTimer = setTimeout(() => document.documentElement.classList.add("idle"), 3000); };
 function enterAmbient() {
@@ -464,7 +472,7 @@ function buildLibrary() {
 
 // ---- history: snapshots of the editable project, taken before each change
 const history = { past: [], future: [] };
-const snap = () => JSON.stringify({ templateId: state.templateId, fields: state.fields, elements: state.elements.map(({ __err, ...e }) => e) });
+const snap = () => JSON.stringify({ frame: state.frame, templateId: state.templateId, fields: state.fields, elements: state.elements.map(({ __err, ...e }) => e) });
 function checkpoint() {
   const s = snap();
   if (history.past[history.past.length - 1] === s) return;
@@ -486,6 +494,7 @@ function restore(s) {
   const o = JSON.parse(s);
   const tplChanged = o.templateId !== state.templateId;
   state.templateId = o.templateId; state.fields = o.fields; state.elements = o.elements;
+  if (o.frame) { state.frame = o.frame; syncFrame(); }
   state.sel = state.sel.filter((id) => state.elements.some((e) => e.id === id));
   coalesceUntil = 0;
   if (tplChanged) { state.loop = tpl().loop; buildAll(); } else { buildContent(); positionSel(); buildInspector(); buildLanes(); }
@@ -523,7 +532,7 @@ const bbox = (els) => {
 };
 // The overlay works in authored coordinates; a dialect's layout grammar
 // (Cathode refits everything into its terminal frame) maps them to screen.
-const lay = () => layoutOf(activeDialect());
+const lay = () => layoutOf(activeDialect(), state.frame, tpl().frameBox);
 const pct = (r) => {
   const L = lay();
   const x = r.x * L.s + L.ox, y = r.y * L.s + L.oy, w = r.w * L.s, h = r.h * L.s;
@@ -906,7 +915,7 @@ addEventListener("keydown", (e) => {
 
 function buildAll() {
   buildTemplates(); buildContent(); buildDialects(); buildBeats(); buildLibrary();
-  updateMonitorLabels(); updatePlay(); positionSel(); buildInspector(); buildLanes(); syncAlpha(); updateHistory();
+  updateMonitorLabels(); updatePlay(); positionSel(); buildInspector(); buildLanes(); syncAlpha(); syncFrame(); updateHistory();
   dirty = true; renderThumbs();
 }
 
@@ -914,7 +923,7 @@ const saved = store.get(KEY);
 setMode(store.get("hud-studio-mode") || "dark");
 const params = new URLSearchParams(location.search);
 if (saved && saved.templateId && !params.has("template")) {
-  Object.assign(state, { transparent: !!saved.transparent, templateId: saved.templateId, dialect: saved.dialect || "mission", fields: saved.fields || {}, elements: saved.elements || [], loop: saved.loop ?? true, surface: saved.surface || {} });
+  Object.assign(state, { frame: saved.frame || templateById(saved.templateId).frame || "none", transparent: !!saved.transparent, templateId: saved.templateId, dialect: saved.dialect || "mission", fields: saved.fields || {}, elements: saved.elements || [], loop: saved.loop ?? true, surface: saved.surface || {} });
   if (!state.elements.length) state.elements = instantiate(tpl());
   startData();
   buildAll();
