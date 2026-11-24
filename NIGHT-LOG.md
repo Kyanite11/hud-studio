@@ -442,3 +442,16 @@ Your notes after the last run changed the brief: don't build the whole physical 
 - **Objects in Scan:** brackets lock to the detected subject, its edge contour draws with the sweep, five dominant colors appear as swatches with hex codes and shares, and the dimension labels show the subject's measured size in pixels. In Cathode the swatches show each color's brightness in phosphor, so the dialect stays monochrome.
 - **The mineral specimen** stays the default and scripted (no analysis when no photo is dropped).
 - Checked: MediaPipe's public sample portrait (face found, landmarks, measures and ID sequence), and a generated object image (contour, swatches, size) in Mission and Cathode.
+
+## Phase 6: four more live screens
+
+All keyless, all with sample data shown at once and kept when offline, all in both dialects. 22 templates now.
+- **Deep Space Network** (`dsn`): NASA DSN Now (`eyes.nasa.gov/dsn/data/dsn.xml`, every 10 s; spacecraft names from its `config.xml`). Goldstone, Madrid and Canberra each get a column. Every dish shows a dish glyph tipped to its real elevation, az/el, the spacecraft, band and downlink rate, one-way light time, and packets running down the link (faster for higher rates). Idle dishes show their activity. Below: spacecraft in contact, dish count, the farthest spacecraft and its light time.
+- **Orrery** (`orrery`): planet positions computed locally from JPL's approximate Keplerian elements (`space.js`), drawn top-down with a tilt on a log distance scale so the inner planets have room, with today's positions, distances from Earth, an Earth–Mars line, and a table of distance and light time for every planet.
+- **Space weather** (`spacewx`): NOAA SWPC. Kp index (7 days, bars with the G1 line), solar wind speed and Bz (summary products), NOAA scales, and the OVATION aurora forecast (about 1 MB, fetched at most every 30 min) drawn as a north-polar oval, noon up, over coastlines.
+  - The `solar-wind/plasma-1-day` and `mag-1-day` products block cross-origin requests, so the summary products are used instead.
+- **Satellite passes** (`passes`): CelesTrak's "visual" group (about 156 bright satellites, cached 6 h), propagated locally and searched for visible passes in the next 24 h over the place field (default Los Angeles): above 10°, sunlit while the sky is dark (Sun below −6°). Sky plot with the next three tracks (bright where visible), a marker showing direction, and every tracked satellite above the horizon now; the next pass with a live countdown and a table of six.
+  - Decision: a simplified propagator (Kepler plus the mean-motion derivative and J2 drift of node and perigee) instead of adding an SGP4 dependency. Good to tens of km over a day, which moves a pass by well under a minute. Logged as rough.
+  - The list is chronological, so rocket bodies and old satellites can come before the space station.
+- **Bug fixed from run 2:** `ambient.js` declared `frame` twice (a constant and the draw loop) since the console-frame commit, so `ambient.html` failed to load. Renamed to `frameMode`; checked an ambient link of the Space weather screen.
+- Checked: 22 templates × 2 dialects × 2 frames (176 frames), no errors; steady frames under 2.5 ms for the new screens; live data from all four feeds in the browser.

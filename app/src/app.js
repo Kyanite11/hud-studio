@@ -8,6 +8,7 @@ import { TEMPLATES, TEMPLATE_GROUPS, templateById } from "./templates.js";
 import { renderScene, layoutOf, shownIn, W, H } from "./scene.js";
 import { startLive, SOURCES } from "./live.js";
 import "./modulesLive.js";
+import "./modulesSpace.js";
 import { clamp, nextId } from "./util.js";
 import { ambientUrl } from "./share.js";
 
@@ -1373,6 +1374,7 @@ document.querySelectorAll("#frameSeg button").forEach((b) => {
 
 // a photo's on-device analysis finished: draw it (also while paused)
 addEventListener("hud-vision", () => { repaint(); thumbsSoon(); });
+addEventListener("hud-data", () => { repaint(); thumbsSoon(); });
 setTimeout(() => startCoach(false), 900);
 setInterval(updateEmpty, 500);
 

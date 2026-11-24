@@ -11,6 +11,7 @@ import { createPost, SURFACE_DEFAULTS } from "./post.js";
 import { DIALECTS, FONT_LOADS } from "./dialects.js";
 import "./modules3d.js";
 import "./modulesLive.js";
+import "./modulesSpace.js";
 import { templateById } from "./templates.js";
 import { renderScene, W, H } from "./scene.js";
 import { decodeShare } from "./share.js";
@@ -28,7 +29,7 @@ const dialect = DIALECTS[cfg.d] ? cfg.d : "mission";
 const fields = { ...Object.fromEntries(T.fields.filter((f) => f.kind !== "image").map((f) => [f.key, f.value])), ...(cfg.f || {}) };
 const elements = (cfg.e || T.elements).map((e) => ({ ...JSON.parse(JSON.stringify(e)), id: nextId(e.type.slice(0, 3)) }));
 const transparent = !!cfg.a || q.has("alpha");
-const frame = cfg.fr || q.get("frame") || T.frame || "none";
+const frameMode = cfg.fr || q.get("frame") || T.frame || "none";
 if (transparent) document.body.classList.add("alpha");
 document.title = `${T.name} · HUD Studio`;
 
@@ -50,7 +51,7 @@ function frame(now) {
   const tt = T.live ? t : t % T.duration;
   const r = renderScene(g, { elements }, tt, {
     dialect, fields, data, images: {}, wall: T.live ? t : null,
-    outro: !T.live && T.outro, duration: T.duration, title: T.name, transparent, frame, frameBox: T.frameBox,
+    outro: !T.live && T.outro, duration: T.duration, title: T.name, transparent, frame: frameMode, frameBox: T.frameBox,
   });
   post.render(src, surface, tt, { alpha: transparent, mask: r && r.screens });
 }

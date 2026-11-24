@@ -5,11 +5,14 @@
 //
 // Feeds: Open-Meteo (weather, place lookup), wheretheiss.at (station
 // position), Launch Library 2 free tier (launches), USGS GeoJSON
-// (earthquakes). Sun, moon and world clocks are computed locally.
+// (earthquakes), NASA DSN Now (antennas), NOAA SWPC (space weather),
+// CelesTrak (satellite elements). Sun, moon, planets, world clocks and
+// satellite passes are computed locally.
 
 import { loadWeather, sampleWeather } from "./weather.js";
 import { orbitFrom, orbitAt, ORBIT_PERIOD, sunTimes, sunPosition, moonPhase, phaseName, nextPhase } from "./astro.js";
 import { hms } from "./util.js";
+import { planetPositions, parseTLE, findPasses, lookAngles } from "./space.js";
 
 const now = () => Date.now();
 const pad = (n) => String(n).padStart(2, "0");
@@ -182,8 +185,175 @@ function clockData(places, live) {
 }
 const clockNames = (f) => String(f.clocks || "").split(/\n|,/).map((s) => s.trim()).filter(Boolean).slice(0, 6);
 
+
+// ------------------------------------------------------ deep space network
+const DSN_SITES = { gdscc: ["Goldstone", 35.43, -116.89], mdscc: ["Madrid", 40.43, -4.25], cdscc: ["Canberra", -35.4, 148.98] };
+let dsnNames = null;
+async function dsnFriendly() {
+  if (dsnNames) return dsnNames;
+  dsnNames = {};
+  try {
+    const x = new DOMParser().parseFromString(await (await fetch("https://eyes.nasa.gov/dsn/config.xml")).text(), "text/xml");
+    for (const s of x.querySelectorAll("spacecraftMap > spacecraft")) dsnNames[s.getAttribute("name").toLowerCase()] = s.getAttribute("friendlyName");
+  } catch {}
+  return dsnNames;
+}
+const fmtRate = (bps) => (bps >= 1e6 ? (bps / 1e6).toFixed(1) + " MB/S" : bps >= 1e3 ? (bps / 1e3).toFixed(1) + " KB/S" : bps > 0 ? Math.round(bps) + " B/S" : "--");
+const fmtLight = (s) => (s <= 0 ? "--" : s < 120 ? s.toFixed(1) + " S" : s < 7200 ? (s / 60).toFixed(1) + " MIN" : (s / 3600).toFixed(1) + " H");
+function dsnData(sites, live) {
+  const dishes = sites.flatMap((s) => s.dishes);
+  for (const x of dishes) { x.rate = fmtRate(x.down); x.light = fmtLight(x.rtlt / 2); }
+  const talking = dishes.filter((d) => d.target);
+  const far = [...talking].sort((a, b) => b.rtlt - a.rtlt)[0];
+  return {
+    live, sites, list: talking.map((d) => ({ ...d, site: d.site, dish: d.name, craft: d.target, rate: fmtRate(d.down), light: fmtLight(d.rtlt / 2), band: d.band })),
+    count: talking.length, dishes: dishes.length,
+    farthest: far ? far.target : "--", farLight: far ? fmtLight(far.rtlt / 2) : "--",
+    status: live ? "LIVE  ·  NASA DSN NOW" : "SAMPLE SNAPSHOT  ·  OFFLINE",
+  };
+}
+const SAMPLE_DSN = [
+  ["gdscc", [["DSS14", 132, 31, "Voyager 1", 21.6e9 * 2 / 299792, 160, "X"], ["DSS24", 178, 37, "Solar and Heliospheric Observatory", 8.3, 245800, "S"], ["DSS25", 158, 22, "Europa Clipper", 60.6, 31250, "X"], ["DSS26", 0, 90, null]]],
+  ["mdscc", [["DSS63", 220, 18, "Mars Reconnaissance Orbiter", 1210, 2.2e6, "X"], ["DSS65", 105, 50, "Lunar Reconnaissance Orbiter", 2.6, 1.1e5, "S"], ["DSS56", 250, 41, "James Webb Space Telescope", 10.1, 2.8e7, "K"], ["DSS55", 0, 90, null]]],
+  ["cdscc", [["DSS43", 70, 24, "Voyager 2", 18.2e9 * 2 / 299792, 160, "X"], ["DSS34", 300, 55, "Parker Solar Probe", 820, 6.4e4, "X"], ["DSS35", 40, 33, "Mars 2020 Perseverance", 1210, 1.3e5, "X"], ["DSS36", 0, 90, null]]],
+];
+const sampleDsn = () => dsnData(SAMPLE_DSN.map(([id, ds]) => ({ id, name: DSN_SITES[id][0], lat: DSN_SITES[id][1], lon: DSN_SITES[id][2],
+  dishes: ds.map(([name, az, el, target, rtlt, down, band]) => ({ name, site: DSN_SITES[id][0], az, el, target, rtlt: rtlt || 0, down: down || 0, band: band || "", up: !!target })) })), false);
+async function loadDsn() {
+  const names = await dsnFriendly();
+  const x = new DOMParser().parseFromString(await (await fetch("https://eyes.nasa.gov/dsn/data/dsn.xml?r=" + Math.floor(now() / 5000))).text(), "text/xml");
+  const sites = [];
+  let cur = null;
+  for (const n of x.documentElement.children) {
+    if (n.tagName === "station") {
+      const id = n.getAttribute("name"), S = DSN_SITES[id] || [n.getAttribute("friendlyName"), 0, 0];
+      cur = { id, name: S[0], lat: S[1], lon: S[2], dishes: [] }; sites.push(cur);
+    } else if (n.tagName === "dish" && cur) {
+      const down = [...n.querySelectorAll("downSignal")].find((q) => q.getAttribute("active") === "true");
+      const up = [...n.querySelectorAll("upSignal")].find((q) => q.getAttribute("active") === "true");
+      const tg = [...n.querySelectorAll("target")].find((q) => +q.getAttribute("rtlt") > 0 && +q.getAttribute("id") !== 99);
+      const code = tg ? tg.getAttribute("name").toLowerCase() : null;
+      cur.dishes.push({
+        name: n.getAttribute("name"), site: cur.name, az: +n.getAttribute("azimuthAngle"), el: +n.getAttribute("elevationAngle"),
+        activity: n.getAttribute("activity") || "", target: code ? (names[code] || code.toUpperCase()) : null,
+        rtlt: tg ? +tg.getAttribute("rtlt") : 0, down: down ? +down.getAttribute("dataRate") || 0 : 0, band: (down || up) ? (down || up).getAttribute("band") : "", up: !!up,
+      });
+    }
+  }
+  return sites.length ? dsnData(sites, true) : null;
+}
+
+// ------------------------------------------------------------- planets
+const AU_KM = 149597870.7;
+function planetData() {
+  const memo = { key: -1 };
+  const calc = () => {
+    const k = Math.floor(now() / 600000);
+    if (memo.key === k) return memo;
+    const P = planetPositions(now());
+    Object.assign(memo, { key: k, P, list: Object.values(P).filter((p) => p.name !== "Earth").map((p) => ({ name: p.name.toUpperCase(), au: p.dist.toFixed(2), light: p.light < 60 ? p.light.toFixed(1) + " MIN" : (p.light / 60).toFixed(2) + " H", lon: p.lon.toFixed(1) + "°", r: p.r.toFixed(2) })) });
+    return memo;
+  };
+  const o = { live: true, status: "COMPUTED LOCALLY  ·  JPL ELEMENTS", get date() { return new Date().toISOString().slice(0, 10); } };
+  for (const k of ["P", "list"]) Object.defineProperty(o, k, { get: () => calc()[k], enumerable: true });
+  Object.defineProperty(o, "marsAU", { get: () => calc().P.Mars.dist.toFixed(2), enumerable: true });
+  Object.defineProperty(o, "marsLight", { get: () => calc().list.find((q) => q.name === "MARS").light, enumerable: true });
+  return o;
+}
+
+// ------------------------------------------------------- space weather
+const KP_WORDS = ["QUIET", "QUIET", "QUIET", "UNSETTLED", "ACTIVE", "MINOR STORM", "MODERATE STORM", "STRONG STORM", "SEVERE STORM", "EXTREME STORM"];
+function swxData(o, live) {
+  const kp = o.kp.length ? o.kp[o.kp.length - 1].kp : 0;
+  return {
+    live, ...o, kpNow: kp.toFixed(1), kpWord: KP_WORDS[Math.min(9, Math.floor(kp + 0.34))],
+    speed: o.speed != null ? Math.round(o.speed) : "--", bz: o.bz != null ? (o.bz > 0 ? "+" : "") + o.bz.toFixed(1) : "--", bt: o.bt != null ? o.bt.toFixed(1) : "--",
+    scales: o.scales || "R0  S0  G0",
+    // how far south the oval reaches, roughly: 66.5° at Kp 0, ~2° per Kp step
+    edge: (66.5 - kp * 2.1).toFixed(0) + "°",
+    status: live ? "LIVE  ·  NOAA SWPC" : "SAMPLE  ·  OFFLINE",
+  };
+}
+function sampleSwx() {
+  const t0 = Math.floor(now() / 10800e3) * 10800e3;
+  const kp = Array.from({ length: 56 }, (_, i) => ({ t: t0 - (55 - i) * 10800e3, kp: Math.max(0, Math.min(9, 2 + 1.6 * Math.sin(i * 0.31) + 1.2 * Math.sin(i * 1.7 + 1) + (i > 44 ? 1.8 : 0))) }));
+  return swxData({ kp, speed: 468, bz: -3.2, bt: 6.1, scales: "R0  S0  G1", aurora: null }, false);
+}
+async function loadSwx(prev) {
+  const [kpj, sp, mag, sc] = await Promise.all([
+    getJSON("https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json"),
+    getJSON("https://services.swpc.noaa.gov/products/summary/solar-wind-speed.json").catch(() => null),
+    getJSON("https://services.swpc.noaa.gov/products/summary/solar-wind-mag-field.json").catch(() => null),
+    getJSON("https://services.swpc.noaa.gov/products/noaa-scales.json").catch(() => null),
+  ]);
+  const kp = (Array.isArray(kpj) ? kpj : []).map((r) => Array.isArray(r) ? { t: Date.parse(r[0] + "Z"), kp: +r[1] } : { t: Date.parse(r.time_tag + "Z"), kp: +r.Kp }).filter((r) => !isNaN(r.kp));
+  const s0 = sc && sc["0"];
+  let aurora = prev && prev.aurora;
+  // the aurora grid is about 1 MB: fetched at most every 30 minutes
+  if (!aurora || now() - (prev.auroraAt || 0) > 1800e3) {
+    try {
+      const a = await getJSON("https://services.swpc.noaa.gov/json/ovation_aurora_latest.json", 20000);
+      const grid = new Uint8Array(360 * 181);
+      for (const [lon, lat, v] of a.coordinates) grid[(lat + 90) * 360 + (lon % 360)] = v;
+      aurora = { grid, time: a["Forecast Time"] };
+    } catch {}
+  }
+  const out = swxData({
+    kp: kp.slice(-56), speed: sp && sp[0] ? sp[0].proton_speed : null, bz: mag && mag[0] ? mag[0].bz_gsm : null, bt: mag && mag[0] ? mag[0].bt : null,
+    scales: s0 ? `R${s0.R.Scale}  S${s0.S.Scale}  G${s0.G.Scale}` : null, aurora,
+  }, true);
+  out.auroraAt = aurora === (prev && prev.aurora) ? prev.auroraAt : now();
+  return kp.length ? out : null;
+}
+
+// ---------------------------------------------------- satellite passes
+const SAMPLE_TLE = `ISS (ZARYA)
+1 25544U 98067A   26327.91294507  .00005691  00000+0  10921-3 0  9993
+2 25544  51.6322 229.6520 0007379  58.6021 301.5689 15.49568558596519
+CSS (TIANHE)
+1 48274U 21035A   26327.77997630  .00012171  00000+0  15174-3 0  9996
+2 48274  41.4704  72.0861 0010100 281.0100  78.9602 15.59671015318098
+HST
+1 20580U 90037B   26327.65764942  .00004502  00000+0  13248-3 0  9998
+2 20580  28.4730  69.3048 0002512 119.0345 241.0503 15.32403853813049`;
+function passRow(p, tz) {
+  return { ...p, name: p.name.replace(/\s*\(.*\)$/, "").slice(0, 18), get when() { return timeIn(new Date(p.start), tz); }, maxEl: Math.round(p.max) + "°", dur: p.mins + " MIN",
+    get tminus() { return until(p.start - now()); } };
+}
+function passData(place, sats, passes, live) {
+  const list = passes.map((p) => passRow(p, place.tz));
+  return {
+    live, place, sats, list, name: place.name.toUpperCase(), count: list.length,
+    next: list[0] ? list[0].name : "NONE", nextIn: list[0] ? list[0].tminus : "--",
+    get local() { return timeIn(new Date(), place.tz, true); },
+    // where every tracked satellite is right now, for the sky plot
+    now() { return sats.slice(0, 160).map((s) => ({ name: s.name, ...lookAngles(s, now(), place) })).filter((q) => q.el > 0); },
+    status: live ? `LIVE ELEMENTS  ·  CELESTRAK  ·  ${sats.length} BRIGHT SATELLITES` : "SAMPLE ELEMENTS  ·  OFFLINE",
+  };
+}
+const passPlace = (f) => knownPlace(f.place) || { name: f.place || "Los Angeles", lat: 34.05, lon: -118.24, tz: "America/Los_Angeles" };
+function samplePasses(f) {
+  const place = passPlace(f), sats = parseTLE(SAMPLE_TLE);
+  const d = passData(place, sats, [], false);
+  findPasses(sats, place, now(), 48).then((ps) => { const n = passData(place, sats, ps, false); Object.assign(d, { list: n.list, count: n.count, next: n.next, nextIn: n.nextIn }); dispatchEvent(new Event("hud-data")); });
+  return d;
+}
+async function loadPasses(f) {
+  const place = knownPlace(f.place) || (await lookup(f.place)) || passPlace(f);
+  let tle = cacheGet("hud-tle-visual", 6 * 3600e3);
+  if (!tle) { const r = await fetch("https://celestrak.org/NORAD/elements/gp.php?GROUP=visual&FORMAT=tle"); if (!r.ok) throw new Error(r.status); tle = await r.text(); cacheSet("hud-tle-visual", tle); }
+  const sats = parseTLE(tle);
+  // the bright crewed stations first, so they are listed even when other passes crowd them
+  const passes = await findPasses(sats, place, now(), 24);
+  return passData(place, sats, passes.slice(0, 40), true);
+}
+
 // ------------------------------------------------------------ registry
 export const SOURCES = {
+  dsn: { every: 10 * 1000, sample: sampleDsn, load: loadDsn, isLive: (d) => d && d.live },
+  planets: { every: 10 * 60 * 1000, sample: planetData, async load() { return planetData(); }, isLive: () => true },
+  spacewx: { every: 5 * 60 * 1000, sample: sampleSwx, load: (f, prev) => loadSwx(prev), isLive: (d) => d && d.live },
+  passes: { every: 60 * 60 * 1000, sample: samplePasses, load: loadPasses, isLive: (d) => d && d.live },
   weather: {
     every: 10 * 60 * 1000,
     sample: (f) => sampleWeather([f.city1, f.city2, f.city3]),
