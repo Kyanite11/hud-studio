@@ -569,10 +569,10 @@ def3d("docking", {
     return {
       root, camera: cam,
       update(t, c, p) {
-        const T = +p.approach || 10, A = +p.alignAt || 8;
-        const k = easeInOut(clamp((t - 0.4) / T));
+        const T = +p.approach || 10, A = +p.alignAt || 8, td = dockT(t, p);
+        const k = easeInOut(clamp((td - 0.4) / T));
         const range = lerp(16.5, 2.4, k);
-        const err = 1 - easeInOut(clamp((t - 0.4) / (A - 0.4)));
+        const err = 1 - easeInOut(clamp((td - 0.4) / (A - 0.4)));
         const ex = (Math.sin(t * 0.7) * 0.55 + vnoise(t * 0.5, 2) * 0.25) * err;
         const ey = (Math.cos(t * 0.53) * 0.4 + vnoise(t * 0.4, 7) * 0.2) * err;
         cam.position.set(ex, ey, range);
@@ -612,10 +612,20 @@ def3d("docking", {
 
 // Outside view: a shuttle closes on a station's docking port along a
 // corridor of alignment gates; its drift dies away as it lines up.
+// Held live, docking never ends: approach, hold docked, back off, approach
+// again, forever. Maps clock time to the story's time.
+function dockT(t, p) {
+  const T = +p.approach || 10, end = T + 0.4, H = 14, B = T * 0.7;
+  if (t < end + H) return t;
+  const u = (t - end - H) % (B + T + H);
+  if (u < B) return end - (u / B) * T;
+  if (u < B + T) return 0.4 + (u - B);
+  return end + (u - B - T);
+}
 function approachState(t, p) {
-  const T = +p.approach || 10, A = +p.alignAt || 8;
-  const k = easeInOut(clamp((t - 0.4) / T));
-  const err = 1 - easeInOut(clamp((t - 0.4) / (A - 0.4)));
+  const T = +p.approach || 10, A = +p.alignAt || 8, td = dockT(t, p);
+  const k = easeInOut(clamp((td - 0.4) / T));
+  const err = 1 - easeInOut(clamp((td - 0.4) / (A - 0.4)));
   return {
     k, err,
     ex: (Math.sin(t * 0.7) * 0.55 + vnoise(t * 0.5, 2) * 0.25) * err,

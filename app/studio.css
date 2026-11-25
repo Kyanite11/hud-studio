@@ -46,8 +46,8 @@ button { cursor: pointer; }
 }
 [data-view="advanced"] .studio {
   grid-template-columns: var(--lib-w) minmax(0, 1fr) var(--insp-w);
-  grid-template-rows: var(--bar-h) minmax(0, 1fr) var(--play-h) 168px;
-  grid-template-areas: "top top insp" "lib mon insp" "play play insp" "lanes lanes insp";
+  grid-template-rows: var(--bar-h) minmax(0, 1fr) var(--play-h);
+  grid-template-areas: "top top insp" "lib mon insp" "play play insp";
 }
 [data-view="simple"] .adv-only { display: none !important; }
 [data-view="advanced"] .simple-only { display: none !important; }
@@ -111,6 +111,7 @@ button { cursor: pointer; }
 .tc { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
 .tc .now { font: var(--type-num-lg); font-variation-settings: "wdth" 75; font-variant-numeric: tabular-nums; }
 .tc .num { color: var(--text-lo); }
+.beatline[hidden] { display: block !important; visibility: hidden; }
 .beatline { position: relative; display: flex; gap: 4px; height: 40px; margin-right: var(--s-6); cursor: pointer; }
 .bt { position: relative; min-width: 0; padding: 0; border: 0; background: transparent; text-align: left; display: grid; grid-template-rows: 18px 6px; align-content: center; gap: 8px; color: var(--text-mid); }
 .bt .lbl { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; overflow: hidden; font: var(--type-label); font-size: 13px; }
@@ -257,7 +258,7 @@ textarea.area:focus { border-color: var(--accent-soft); }
   .studio { height: auto; min-height: 0; }
   [data-view] .studio { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
   [data-view="simple"] .studio { grid-template-areas: "top" "mon" "play" "deck"; }
-  [data-view="advanced"] .studio { grid-template-areas: "top" "mon" "play" "insp" "lanes" "lib"; }
+  [data-view="advanced"] .studio { grid-template-areas: "top" "mon" "play" "insp" "lib"; }
   .topbar { flex-wrap: wrap; padding: var(--s-4) var(--s-5); min-height: var(--bar-h); gap: var(--s-3); }
   .hide-narrow { display: none !important; }
   .mon-body { container-type: normal; padding: 0 var(--s-5); }

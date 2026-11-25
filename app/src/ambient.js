@@ -33,6 +33,7 @@ const proj = cfg.e ? { elements: cfg.e.map((e) => ({ ...JSON.parse(JSON.stringif
 if (cfg.e) enter(proj, dialect);
 if (cfg.dv && !cfg.e) proj.devices = cfg.dv;
 const elements = proj.elements;
+proj.build = cfg.b || null;
 const transparent = !!cfg.a || q.has("alpha");
 if (transparent) document.body.classList.add("alpha");
 document.title = `${T.name} · HUD Studio`;
@@ -51,11 +52,11 @@ function frame(now) {
   if (now - last < 1000 / fps - 2) return;
   last = now;
   const t = (now - start) / 1000;
-  // Live screens run on the wall clock and hold; the rest loop forever.
-  const tt = T.live ? t : t % T.duration;
+  // Every screen powers on, builds, then holds live forever.
+  const tt = t;
   const r = renderScene(g, { elements }, tt, {
     dialect, fields, data, images: {}, wall: T.live ? t : null,
-    outro: !T.live && T.outro, duration: T.duration, title: T.name, transparent, device: proj.devices[dialect],
+    outro: false, build: proj.build, duration: T.duration, title: T.name, transparent, device: proj.devices[dialect],
   });
   post.render(src, surface, tt, { alpha: transparent, mask: r && r.screens });
 }

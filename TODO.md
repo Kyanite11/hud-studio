@@ -6,7 +6,7 @@ The running list of known problems and ideas. Newest at the top of each list. Mo
 
 1. **Timeline rethink** (asked for repeatedly; details in "Timeline rethink" below): hold live by default everywhere; play-once only as an export option; replace the lanes with a Build control (speed, order) plus an editable "Starts at" per element; the play bar shrinks to replay, pause and story beats; per-element hold behaviour (spin / cycle / static); docking gets a dock, hold, undock, back off, approach loop.
 2. **Layout switching that never goes weird:** the automatic self-check page (every template × layout × glass × dialect, flags overlap, stretching, cut-off text, low contrast, empty screens); fix everything it flags; keep hand-placed boxes when switching layout.
-3. **Finish the 2001 wall:** polar plot (degree ring, AE-35 style), orbit chart (thin ellipses, lettered points, × marks), notation generator for code lines, more wall layouts (12 and 16 screens, groups of four, a HAL-style row), a small turn indicator on screens that take turns.
+3. **More 2001 displays in the gallery** (elements, the artworks themselves; NOT more screens: 8 is the maximum the wall holds). From the user's references: polar plot with degree ring (AE-35), orbit chart (thin ellipses, lettered points, × marks), notation generator for code lines, and more in the same spirit (bar ladders, schematic cutaways, rotating diagrams, data columns). Add them to the Screen wall so it has real variety. A small turn indicator on screens that take turns.
 4. **Moon and craft:** the moon as accurate wireframe linework (maria, craters, phase, terminator); original retro-futuristic craft replacing the capsule, probe and lander; the outside docking view's shuttle and station redone to match; callout anchors that never land on hidden parts.
 5. **Backdrops:** Cathode "Fill" (the tube fills the artboard, probably the default); Mission tighter-margin option.
 6. **Final pass on every template** in both dialects with the new Mission look: varied glass colours instead of the same few, recheck crowded screens (Scan, Incoming message, Live weather), photo and duotone elements on deepened glass, Cathode's sparse panes.
@@ -25,7 +25,7 @@ Every screen a template was designed with is a **set**: elements that are always
 
 To do: a small "1/2" indicator and next/previous on a screen that takes turns; keep hand-placed boxes on layout switch.
 
-Next for the wall (from the user's 2001 references, not built yet): polar plot with degree ring (AE-35 style), orbit chart (thin ellipses, lettered points, × marks), notation generator for code lines, more wall layouts (12 and 16 screens, groups of four, a HAL-style row).
+Wall: 8 screens is the maximum. Variety comes from more displays (step 3 of the master plan), never more screens.
 
 ## Mission pass (2026-11-25)
 

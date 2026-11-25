@@ -38,7 +38,7 @@ const KEY = "hud-studio-project-v3";
 
 const state = {
   templateId: "console", dialect: "mission", fields: {}, elements: [], images: {},
-  data: { weather: null }, surface: {}, t: 0, playing: true, loop: true,
+  data: { weather: null }, surface: {}, t: 0, playing: true, build: { speed: "normal", order: "design" }, clip: "once",
   view: "simple", sel: [], snap: true, previewDialect: null, recording: null,
   epoch: Date.now(), weatherState: "idle", transparent: false,
   devices: templateDevices({ id: "console" }), selScreen: null, preview: null,
@@ -73,7 +73,6 @@ function loadTemplate(id, { keep = false } = {}) {
     state.elements = p.elements; state.devices = p.devices;
     state.transparent = !!T.alpha;
   }
-  state.loop = T.loop;
   state.t = 0; state.playing = true; state.sel = []; state.selScreen = null; state.epoch = Date.now();
   startData();
   buildAll();
@@ -86,7 +85,7 @@ function save() {
   $("#saveState").textContent = "Saving";
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    store.set(KEY, { templateId: state.templateId, dialect: state.dialect, fields: state.fields, elements: cleanEls(), loop: state.loop, surface: state.surface, transparent: state.transparent, devices: state.devices });
+    store.set(KEY, { templateId: state.templateId, dialect: state.dialect, fields: state.fields, elements: cleanEls(), build: state.build, clip: state.clip, surface: state.surface, transparent: state.transparent, devices: state.devices });
     $("#saveState").textContent = "Saved";
   }, 400);
 }
@@ -128,7 +127,8 @@ function sceneOpts(dialect, t, forExport) {
   return {
     dialect, fields: state.fields, data: state.data, images: state.images,
     wall: T.live && !forExport ? (Date.now() - state.epoch) / 1000 : null,
-    outro: T.outro && (state.loop || !!state.ambient), duration: T.duration, title: T.name,
+    // held live: power-off only at the end of a "play once" video
+    outro: forExport && state.recording && state.recording.once, duration: T.duration, title: T.name, build: state.build,
     transparent: state.transparent, device: deviceOf(dialect),
     // a selected element's screen shows its set while it is selected
     pin: dialect === state.dialect ? pinned(dialect) : null,
@@ -174,10 +174,6 @@ function frame(now) {
     dirty = true;
   } else if (state.playing) {
     state.t += dt;
-    if (state.t >= T.duration) {
-      if (state.loop || (state.ambient && !T.live)) state.t %= T.duration;
-      else if (!T.live) { state.t = T.duration - 0.001; state.playing = false; updatePlay(); }
-    }
     dirty = true;
   }
   if (T.live && now - lastLive > 200) { lastLive = now; dirty = true; }
@@ -319,16 +315,21 @@ function updateMonitorLabels() {
 
 // --------------------------------------------------------------- playback
 
+// The beat strip shows only for templates that tell a story (video clips,
+// the docking and tracking consoles). Everything else just builds and holds.
+const hasStory = (T) => (T.group === "video" || T.group === "film") && T.id !== "wall";
 function buildBeats() {
   const T = tpl();
   const box = $("#beatline");
-  const beats = T.beats.map(([name, at], i) => {
+  const story = hasStory(T);
+  box.hidden = !story;
+  const beats = !story ? [] : T.beats.map(([name, at], i) => {
     const end = i + 1 < T.beats.length ? T.beats[i + 1][1] : T.duration;
     return el("button", { class: "bt", style: `flex:${Math.max(0.1, end - at)}`, onclick: (e) => { e.stopPropagation(); seek(at + 0.001); } },
       el("span", { class: "lbl" }, name, el("span", { class: "num" }, at.toFixed(1))), el("span", { class: "bar" }, el("i")));
   });
   box.replaceChildren(...beats, el("span", { class: "ph" }));
-  $("#tcDur").textContent = "/ " + fmtTc(T.duration);
+  $("#tcDur").textContent = "live";
 }
 $("#beatline").addEventListener("pointerdown", (e) => {
   if (e.target.closest(".bt")) return;
@@ -351,8 +352,6 @@ function updateTime() {
     b.classList.toggle("now", t >= at && (t < end || (i === T.beats.length - 1)));
     b.querySelector(".bar i").style.width = (clamp((t - at) / (end - at)) * 100) + "%";
   });
-  const lph = $("#lanes .ph");
-  if (lph) lph.style.left = `calc(232px + (100% - 256px) * ${k})`;
   if (state.recording) $("#exportLbl").textContent = `Recording ${t.toFixed(1)} / ${state.recording.dur.toFixed(1)} s`;
 }
 
@@ -360,19 +359,16 @@ function seek(t) { state.t = t; dirty = true; if (!state.playing) prerollTo = t;
 function updatePlay() {
   $("#playBtn").innerHTML = `<svg class="icon"><use href="#${state.playing ? "i-pause" : "i-play"}"/></svg>`;
   $("#playBtn").setAttribute("aria-label", state.playing ? "Pause" : "Play");
-  $("#loopBtn").classList.toggle("on", state.loop);
-  $("#loopBtn").setAttribute("aria-pressed", String(state.loop));
-  $("#loopLbl").textContent = state.loop ? "Loop" : tpl().live ? "Hold live" : "Once";
   $("#monLed").className = "led" + (state.recording ? " rec" : state.playing ? " on" : "");
-  $("#monState").textContent = state.recording ? "Recording" : state.playing ? (tpl().live ? "Live" : "Playing") : "Paused";
+  $("#monState").textContent = state.recording ? "Recording" : state.playing ? "Live" : "Paused";
 }
 function togglePlay() {
   if (state.recording) return;
-  if (!state.playing && state.t >= tpl().duration - 0.01 && !tpl().live) state.t = 0;
   state.playing = !state.playing; updatePlay();
 }
 $("#playBtn").addEventListener("click", togglePlay);
-$("#loopBtn").addEventListener("click", () => { state.loop = !state.loop; updatePlay(); dirty = true; save(); });
+// Replay the power-on and build; the screen then holds live again
+$("#replayBtn").addEventListener("click", () => { seek(0); state.playing = true; post.resetTrail(); updatePlay(); });
 
 // ----------------------------------------------------------------- export
 
@@ -405,7 +401,8 @@ function exportVideo() {
     $("#exportLbl").textContent = "Export video";
     updatePlay(); toast("Video saved: " + fileBase() + ".webm");
   };
-  state.recording = { rec, start: performance.now(), dur: tpl().duration };
+  const once = state.clip === "once";
+  state.recording = { rec, start: performance.now(), dur: once ? tpl().duration : 30, once };
   state.t = 0;
   rec.start(250);
   $("#exportVideo").disabled = true; $("#exportPng").disabled = true;
@@ -523,7 +520,7 @@ function restore(s) {
   state.sel = state.sel.filter((id) => state.elements.some((e) => e.id === id));
   if (state.selScreen != null && state.selScreen >= screensNow().length) state.selScreen = null;
   coalesceUntil = 0;
-  if (tplChanged || dChanged) { state.loop = tpl().loop; buildAll(); } else { buildContent(); positionSel(); buildInspector(); buildLanes(); buildDeviceRow(); }
+  if (tplChanged || dChanged) { buildAll(); } else { buildContent(); positionSel(); buildInspector(); buildLanes(); buildDeviceRow(); }
   dirty = true; if (!state.playing) prerollTo = state.t;
   save(); thumbsSoon(); updateHistory();
 }
@@ -1101,6 +1098,20 @@ function buildDeviceRow() {
   box.replaceChildren(...deviceControls());
 }
 
+// Build: how the screen comes on after power-on. It then holds live.
+function buildSection() {
+  const b = state.build;
+  const opt = (key, label, tip, options) => el("div", { class: "row" }, lblTip(label, tip),
+    choiceButtons({ label, options }, () => b[key], (v) => { checkpoint(); b[key] = v; replayBuild(); save(); }, (v) => { b[key] = v; }));
+  return sect("Build", "then holds live",
+    opt("speed", "Speed", "How quickly the elements come on", [["fast", "Fast"], ["normal", "Normal"], ["slow", "Slow"]]),
+    opt("order", "Order", "The order elements come on in. As designed uses each element's Starts at", [["design", "As designed"], ["rows", "Top to bottom"], ["screens", "Screen by screen"], ["together", "All at once"]]),
+    el("div", { class: "row" }, lblTip("Video", "What Export video records"),
+      choiceButtons({ label: "Video", options: [["once", "Play once"], ["hold", "Held, 30 s"]] }, () => state.clip, (v) => { state.clip = v; save(); }, (v) => { state.clip = v; })),
+    el("p", { class: "hint" }, "Play once powers on, holds, then powers off: for intros, outros and lower thirds. Held records 30 s with no power-off."));
+}
+function replayBuild() { seek(0); state.playing = true; post.resetTrail(); updatePlay(); }
+
 function surfaceSection() {
   const d = state.dialect;
   const base = { ...SURFACE_DEFAULTS, ...DIALECTS[d].surface };
@@ -1147,6 +1158,7 @@ function buildInspector() {
         }))) : null,
       adv ? sect("Device", DEVICES[d].name, ...deviceControls())
         : sect("Edit", null, el("p", {}, `Click anything on the artboard to edit it: an element, or the empty glass of a ${unitName().toLowerCase()}. Double-click text to type. The device layout is in step 3 below.`)),
+      buildSection(),
       surfaceSection(),
       sect("Shortcuts", null, el("p", { class: "keys" }, SHORTCUTS)),
     ].filter(Boolean));
@@ -1180,7 +1192,7 @@ function buildInspector() {
     D.swatches.length > 1 && usesColor(e) ? sect("Color", D.name + " palette", el("div", { class: "row" }, lblTip("Ink", "The color this element draws in"), colorChips([e]))) : null,
     sect("Position", `in ${own.name}`,
       el("div", { class: "quad" }, gField("x"), gField("y"), gField("w"), gField("h")),
-      el("div", { class: "row", style: "margin-top:8px" }, lblTip("Builds at", "When it appears, in seconds"),
+      el("div", { class: "row", style: "margin-top:8px" }, lblTip("Starts at", "When it comes on after power-on, in seconds. Used when Build order is As designed"),
         el("div", { class: "field" }, el("input", { class: "num", type: "number", value: e.at, step: 0.1, min: 0, "aria-label": "Build time in seconds",
           oninput: (ev) => { const v = parseFloat(ev.target.value); if (!isNaN(v)) { checkpointSoft(); e.at = Math.max(0, v); changed(); } } }), el("span", { class: "unit" }, "s")))),
     alignBar(false),
@@ -1213,15 +1225,7 @@ function buildScreenInspector(box, i) {
   ].filter(Boolean));
 }
 
-function buildLanes() {
-  if (state.view !== "advanced") return;
-  const T = tpl();
-  $("#lanes").replaceChildren(...state.elements.map((e) => el("div", { class: "lane-row" + (state.sel.includes(e.id) ? " sel" : ""), onclick: (ev) => select(e.id, ev.shiftKey || ev.ctrlKey || ev.metaKey) },
-    el("div", { class: "ln" }, MODULES[e.type].label, el("span", { class: "num" }, e.at.toFixed(1) + " s")),
-    el("div", { class: "lt" }, el("i", { style: `left:${clamp(e.at / T.duration) * 100}%;right:0` })),
-    el("div"))), el("span", { class: "ph" }));
-  updateTime();
-}
+function buildLanes() {}
 
 // -------------------------------------------------------------- top bar
 
@@ -1670,7 +1674,7 @@ function newLayout(layout, con) {
   state.elements = [];
   state.devices = blankDevices(d, layout, con);
   state.transparent = false;
-  state.t = 0; state.playing = true; state.sel = []; state.selScreen = null; state.loop = true;
+  state.t = 0; state.playing = true; state.sel = []; state.selScreen = null;
   startData(); buildAll(); save();
   toast(`${DEVICES[d].layouts[layout].name}${con ? " in the console" : ""}. Add elements from the gallery.`);
 }
@@ -1728,7 +1732,7 @@ addEventListener("resize", () => { if (coachAt >= 0) showCoach(); });
 const tip = el("div", { class: "tip", role: "tooltip", hidden: true });
 document.body.append(tip);
 let tipTimer = 0, tipFor = null;
-const KBD = { playBtn: "Space", loopBtn: null };
+const KBD = { playBtn: "Space", replayBtn: null };
 function tipText(n) {
   if (n.title) { n.dataset.tip = n.title; n.removeAttribute("title"); }
   return n.dataset.tip || (n.matches("button, a.btn") ? n.getAttribute("aria-label") : "") || "";
@@ -1773,7 +1777,7 @@ const saved = store.get(KEY);
 setMode(store.get("hud-studio-mode") || "dark");
 const params = new URLSearchParams(location.search);
 if (saved && saved.templateId && !params.has("template")) {
-  Object.assign(state, { transparent: !!saved.transparent, templateId: saved.templateId, dialect: saved.dialect || "mission", fields: saved.fields || {}, elements: saved.elements || [], devices: saved.devices || templateDevices(tpl()), loop: saved.loop ?? true, surface: saved.surface || {} });
+  Object.assign(state, { transparent: !!saved.transparent, templateId: saved.templateId, dialect: saved.dialect || "mission", fields: saved.fields || {}, elements: saved.elements || [], devices: saved.devices || templateDevices(tpl()), build: saved.build || { speed: "normal", order: "design" }, clip: saved.clip || "once", surface: saved.surface || {} });
   enter(state, state.dialect);
   startData();
   buildAll();

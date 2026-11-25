@@ -104,6 +104,21 @@ function blackGlass(g, s) {
 
 // Cathode prints its screen in reading order; late narrative beats keep
 // their authored times.
+// The Build control: the order elements come on in, and how fast.
+// order: "design" (the template's own times, and each element's Starts at),
+// "rows" (top to bottom), "screens" (screen by screen), "together".
+export const BUILD_SPEED = { fast: 0.5, normal: 1, slow: 1.8 };
+function buildTimes(els, screens, b) {
+  const map = new Map(), f = BUILD_SPEED[b.speed] || 1, order = b.order || "design";
+  if (order === "design") { if (f !== 1) for (const e of els) map.set(e.id, e.at * f); return map; }
+  if (order === "together") { for (const e of els) map.set(e.id, 0.3 * f); return map; }
+  const scr = (e) => (ownerOf(screens, e) || { i: 0 }).i;
+  const key = order === "screens" ? (e) => [scr(e), Math.round(e.y / 60), e.x] : (e) => [Math.round(e.y / 60), e.x, 0];
+  const sorted = [...els].sort((a, c) => { const A = key(a), C = key(c); return A[0] - C[0] || A[1] - C[1] || A[2] - C[2]; });
+  sorted.forEach((e, i) => map.set(e.id, (0.3 + i * 0.14) * f));
+  return map;
+}
+
 function printTimes(els, L) {
   const map = new Map();
   if (!L.print) return map;
@@ -171,6 +186,7 @@ export function renderScene(g, project, t, opts) {
   const clear = screens.some((s) => s.clear);
   const els = project.elements.filter((e) => !e.off && !e.hidden && MODULES[e.type]);
   const printed = printTimes(els, D.layout || {});
+  const built = buildTimes(els, screens, opts.build || {});
 
   // power: Mission screens come on one after another; the Cathode tube once
   const onAt = (i) => (opts.noPower ? -10 : cath ? 0.1 : 0.15 + i * 0.16);
@@ -257,7 +273,7 @@ export function renderScene(g, project, t, opts) {
     const p = clear ? powerOf(10, rem) : pw[own.i];
     if (!p.on) continue;
     const ready = clear || opts.noPower ? 0 : onAt(cath ? 0 : own.i) + READY;
-    const at0 = printed.has(el.id) ? printed.get(el.id) : el.at;
+    const at0 = built.has(el.id) ? built.get(el.id) : printed.has(el.id) ? printed.get(el.id) : el.at;
     const at = Math.max(at0, ready);
     // after a switch the set builds again, quickly, from the moment it came on
     const lt = q && q.since != null ? q.since - 0.3 - Math.min(1.4, (el.at || 0) * 0.4) : t - at;
