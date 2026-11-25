@@ -219,27 +219,118 @@ function sirenChrome(g, D, P, t, opts) {
   g.fillStyle = P.signal; g.beginPath(); g.moveTo(cx, y0 - 3); g.lineTo(cx - 8, y0 - 15); g.lineTo(cx + 8, y0 - 15); g.closePath(); g.fill();
   g.restore();
 }
-// A panel: a thin frame with bright corners; its title in a plate set
-// across the top rule, a bar before it.
+// A panel, in its layout's style:
+//   frame  a thin frame with bright corners
+//   axes   a frame with signed rulers down the left and along the foot
+//   cut    a frame with two corners cut off (the triad's plates)
+//   stack  a window with two older windows showing behind it
+//   band   no box: a green ruler above and below, like a status strip
+// Its title sits in a plate across the top rule, a bar before it.
 function sirenPane(g, D, P, s, t) {
   const c = { g, D, P, col: P.signal, lt: t, t };
-  g.strokeStyle = hexA(P.dim, 0.75); g.lineWidth = D.line.hair;
-  g.strokeRect(s.x + 0.5, s.y + 0.5, s.w - 1, s.h - 1);
-  const k = Math.min(22, s.w / 6, s.h / 6);
-  g.strokeStyle = P.signal; g.lineWidth = D.line.rule;
-  g.beginPath();
-  g.moveTo(s.x, s.y + k); g.lineTo(s.x, s.y); g.lineTo(s.x + k, s.y);
-  g.moveTo(s.x + s.w - k, s.y); g.lineTo(s.x + s.w, s.y); g.lineTo(s.x + s.w, s.y + k);
-  g.moveTo(s.x + s.w, s.y + s.h - k); g.lineTo(s.x + s.w, s.y + s.h); g.lineTo(s.x + s.w - k, s.y + s.h);
-  g.moveTo(s.x + k, s.y + s.h); g.lineTo(s.x, s.y + s.h); g.lineTo(s.x, s.y + s.h - k);
-  g.stroke();
+  const st = s.style || "frame", { x, y, w, h } = s;
+  const k = Math.min(22, w / 6, h / 6);
+  if (st === "band") {
+    const tk = new Path2D();
+    for (const [yy, dir] of [[y + 0.5, 1], [y + h - 0.5, -1]]) {
+      tk.moveTo(x, yy); tk.lineTo(x + w, yy);
+      for (let xx = x; xx <= x + w + 0.5; xx += 16) { const big = Math.round(xx - x) % 80 === 0; tk.moveTo(xx, yy); tk.lineTo(xx, yy + dir * (big ? 12 : 5)); }
+    }
+    g.strokeStyle = P.vector; g.lineWidth = D.line.hair; g.stroke(tk);
+    g.fillStyle = P.vector; g.fillRect(x, y, 4, 22); g.fillRect(x + w - 4, y, 4, 22); g.fillRect(x, y + h - 22, 4, 22); g.fillRect(x + w - 4, y + h - 22, 4, 22);
+  } else {
+    if (st === "stack") {
+      g.strokeStyle = hexA(P.dim, 0.3); g.lineWidth = D.line.hair;
+      g.strokeRect(x - 15.5, y - 15.5, w, h);
+      g.strokeStyle = hexA(P.dim, 0.55); g.strokeRect(x - 7.5, y - 7.5, w, h);
+      g.fillStyle = P.bg; g.fillRect(x, y, w, h);
+    }
+    const q = st === "cut" ? Math.min(32, w / 8, h / 8) : 0;
+    const edge = new Path2D();
+    edge.moveTo(x + q + 0.5, y + 0.5); edge.lineTo(x + w - 0.5, y + 0.5); edge.lineTo(x + w - 0.5, y + h - q - 0.5);
+    edge.lineTo(x + w - q - 0.5, y + h - 0.5); edge.lineTo(x + 0.5, y + h - 0.5); edge.lineTo(x + 0.5, y + q + 0.5); edge.closePath();
+    g.strokeStyle = hexA(P.dim, 0.75); g.lineWidth = D.line.hair; g.stroke(edge);
+    g.strokeStyle = P.signal; g.lineWidth = D.line.rule;
+    g.beginPath();
+    if (q) {
+      // the cut corners are the bright ones
+      g.moveTo(x, y + q + k); g.lineTo(x, y + q); g.lineTo(x + q, y); g.lineTo(x + q + k, y);
+      g.moveTo(x + w, y + h - q - k); g.lineTo(x + w, y + h - q); g.lineTo(x + w - q, y + h); g.lineTo(x + w - q - k, y + h);
+    } else {
+      g.moveTo(x, y + k); g.lineTo(x, y); g.lineTo(x + k, y);
+      g.moveTo(x + w - k, y); g.lineTo(x + w, y); g.lineTo(x + w, y + k);
+      g.moveTo(x + w, y + h - k); g.lineTo(x + w, y + h); g.lineTo(x + w - k, y + h);
+      g.moveTo(x + k, y + h); g.lineTo(x, y + h); g.lineTo(x, y + h - k);
+    }
+    g.stroke();
+    if (st === "stack") { g.strokeStyle = hexA(P.signal, 0.6); g.lineWidth = D.line.hair; g.beginPath(); g.moveTo(x + 12, y + 6.5); g.lineTo(x + w - 12, y + 6.5); g.stroke(); }
+    if (st === "axes") {
+      // signed rulers, green, inside the left edge and the foot
+      const ax = x + 46, by = y + h - 46, top = y + 44, right = x + w - 24;
+      const tk = new Path2D();
+      tk.moveTo(ax, top); tk.lineTo(ax, by); tk.lineTo(right, by);
+      const my = Math.round((top + by) / 2 / 16) * 16;
+      for (let yy = my % 16; yy <= by; yy += 16) if (yy >= top) { const big = Math.abs(yy - my) % 80 === 0; tk.moveTo(ax, yy); tk.lineTo(ax - (big ? 12 : 5), yy); }
+      for (let xx = ax; xx <= right; xx += 16) { const big = Math.round(xx - ax) % 80 === 0; tk.moveTo(xx, by); tk.lineTo(xx, by + (big ? 12 : 5)); }
+      g.strokeStyle = hexA(P.vector, 0.8); g.lineWidth = D.line.hair; g.stroke(tk);
+      for (let n = -12; n <= 12; n++) {
+        const yy = my - n * 80; if (yy < top + 6 || yy > by - 6) continue;
+        say(c, n === 0 ? "±0" : (n > 0 ? "+" : "-") + String(Math.abs(n)).padStart(2, "0"), ax - 16, yy + 5, { size: 12, color: n ? P.dim : P.signal, align: "right" });
+      }
+      for (let n = 0, xx = ax; xx <= right - 20; n++, xx += 160) say(c, "+" + String(n * 10).padStart(2, "0"), xx, by + 28, { size: 12, color: n ? P.dim : P.signal, align: n ? "center" : "left" });
+    }
+  }
   if (s.title) {
     const label = String(s.title).toUpperCase();
-    const tw = Math.min(measure(c, label, "display", 19), s.w - 120);
-    g.fillStyle = P.signal; g.fillRect(s.x + 24, s.y - 15, 7, 30);
-    g.fillStyle = P.bg; g.fillRect(s.x + 36, s.y - 15, tw + 32, 30);
-    plateBox(g, P.signal, s.x + 36, s.y - 15, tw + 32, 30, D.line, 5);
-    say(c, label, s.x + 52, s.y + 9, { role: "display", size: 19 });
+    const tw = Math.min(measure(c, label, "display", 19), w - 120);
+    const tx = x + (st === "cut" ? 44 : 24);
+    g.fillStyle = P.signal; g.fillRect(tx, y - 15, 7, 30);
+    g.fillStyle = P.bg; g.fillRect(tx + 12, y - 15, tw + 32, 30);
+    plateBox(g, P.signal, tx + 12, y - 15, tw + 32, 30, D.line, 5);
+    say(c, label, tx + 28, y + 9, { role: "display", size: 19 });
+  }
+}
+
+// What a Siren layout adds round its panels: the triad's hub and link
+// lists, the windows' status keys.
+function sirenExtras(g, D, P, t, layout, screens) {
+  const c = { g, D, P, col: P.signal, lt: t, t };
+  if (layout === "triad" && screens.length === 3) {
+    // the hub: a hexagon between the three panels, linked to each
+    const hx = 960, hy = 540, r = 34;
+    const hex = new Path2D();
+    for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + (i * Math.PI) / 3; i ? hex.lineTo(hx + Math.cos(a) * r, hy + Math.sin(a) * r) : hex.moveTo(hx + Math.cos(a) * r, hy + Math.sin(a) * r); }
+    hex.closePath();
+    const links = new Path2D();
+    links.moveTo(hx, hy - r); links.lineTo(hx, 492);
+    links.moveTo(hx - r * 0.87, hy); links.lineTo(700, hy); links.lineTo(700, 588);
+    links.moveTo(hx + r * 0.87, hy); links.lineTo(1220, hy); links.lineTo(1220, 588);
+    g.strokeStyle = P.vector; g.lineWidth = D.line.rule; g.stroke(links);
+    g.fillStyle = P.bg; g.fill(hex);
+    g.strokeStyle = P.signal; g.lineWidth = D.line.rule; g.stroke(hex);
+    say(c, "01", hx, hy + 9, { role: "display", size: 24, align: "center" });
+    // link lists in the two upper corners, their levels breathing slowly
+    const bars = new Path2D(), lit = new Path2D();
+    for (let i = 0; i < 8; i++) {
+      const yy = 164 + i * 40;
+      const v = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(t * (0.4 + i * 0.07) + i * 1.7));
+      say(c, "LINK A-" + String(8 - i).padStart(2, "0"), 64, yy, { size: 14, color: P.dim });
+      say(c, "SYNC B-" + String(i + 1).padStart(2, "0"), 1856, yy, { size: 14, color: P.dim, align: "right" });
+      bars.rect(176, yy - 9, 220, 6); bars.rect(1524, yy - 9, 220, 6);
+      lit.rect(176, yy - 9, 220 * v, 6); lit.rect(1744 - 220 * v, yy - 9, 220 * v, 6);
+    }
+    g.fillStyle = hexA(P.dim, 0.25); g.fill(bars);
+    g.fillStyle = P.signal; g.fill(lit);
+  }
+  if (layout === "windows" && screens.length === 3) {
+    // status keys beside the lower window; one is lit, now and then another
+    const keys = ["HOLD", "SLOW", "NORMAL", "FULL"], on = Math.floor(t / 7 + 2) % keys.length;
+    keys.forEach((kname, i) => {
+      const ky = 744 + i * 52;
+      if (i === on) { g.fillStyle = P.mark; g.fillRect(64, ky, 224, 40); }
+      plateBox(g, i === on ? P.mark : hexA(P.dim, 0.9), 64, ky, 224, 40, D.line, 5);
+      say(c, kname, 176, ky + 28, { role: "display", size: 20, align: "center", color: i === on ? P.bg : P.dim });
+    });
   }
 }
 
@@ -305,7 +396,7 @@ export function renderScene(g, project, t, opts) {
         const r = raster(FRAME, tubeP);
         g.beginPath(); g.rect(r.x, r.y, r.w, r.h); g.clip();
         g.globalAlpha = tubeP.warm * (tubeP.on ? 1 : 0);
-        if (siren) sirenChrome(g, D, P, t, opts); else terminalChrome(g, D, P, t, opts);
+        if (siren) { sirenChrome(g, D, P, t, opts); sirenExtras(g, D, P, t, dev.layout, screens); } else terminalChrome(g, D, P, t, opts);
         g.restore();
         lineFlash(g, P, FRAME, tubeP);
       }

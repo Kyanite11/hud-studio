@@ -1884,15 +1884,21 @@ function buildAll() {
 // dialect opens as designed, not squeezed from another device.
 function addMissingDialects() {
   if (!DIALECTS[state.dialect]) state.dialect = "mission";
-  const miss = DIALECT_IDS.filter((d) => !state.devices[d]);
+  // missing, or on a layout its device no longer has (Siren's first layouts)
+  const miss = DIALECT_IDS.filter((d) => !state.devices[d] || !DEVICES[d].layouts[state.devices[d].layout]);
   if (!miss.length) return;
   const T = tpl(), fresh = T && T.id !== "blank" ? fromTemplate(T, state.dialect) : null;
   const byIdx = new Map(fresh ? fresh.elements.filter((e) => e.tplIndex != null && !e.spare).map((e) => [e.tplIndex, e]) : []);
   for (const d of miss) {
     state.devices[d] = fresh ? fresh.devices[d] : blankDevices(d, DEVICES[d].order[0])[d];
+    // the old device's spare displays go; the active device gets the new ones
+    state.elements = state.elements.filter((e) => e.spare !== d);
+    if (fresh && d === state.dialect) state.elements.push(...fresh.elements.filter((e) => e.spare === d));
     for (const e of state.elements) {
+      if (e.spare) continue;
       const f = e.tplIndex != null ? byIdx.get(e.tplIndex) : null;
-      if (f && f.lay) { (e.lay ||= {})[d] = f.lay[d]; if (f.sets && f.sets[d] != null) (e.sets ||= {})[d] = f.sets[d]; }
+      if (f && f.lay) { (e.lay ||= {})[d] = f.lay[d]; if (f.sets && f.sets[d] != null) (e.sets ||= {})[d] = f.sets[d]; else if (e.sets) delete e.sets[d]; }
+      else if (e.lay && e.lay[d]) delete e.lay[d]; // placed by hand: placed afresh
     }
   }
 }

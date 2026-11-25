@@ -956,3 +956,10 @@ button:focus-visible { outline-offset: 1px; }
 .deck .style .device-row, .deck .style .export-line { grid-column: 1; }
 /* the layout tiles and the color option (phosphor, scheme) side by side */
 .deck .style .device-row { grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; align-items: start; }
+/* six or seven layouts wrap to two rows: smaller cards and tighter tiles */
+.deck .style { row-gap: 12px; }
+.deck .style .dcards { grid-template-columns: repeat(3, minmax(0, 148px)); }
+.deck .style .device-row .lay { padding: 6px 4px 4px; gap: 4px; }
+.deck .style { row-gap: 8px; }
+.deck .style .dcards { grid-template-columns: repeat(3, minmax(0, 132px)); }
+.deck .style .device-row .lay-pic { width: 44px; height: 25px; }

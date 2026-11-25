@@ -35,7 +35,7 @@ export function templateDevices(T) {
   const L = LAYOUTS[T.id] || {};
   const m = L.mission || { layout: "1", screens: [["deep", null]] };
   const c = L.cathode || { layout: "full", panes: [null] };
-  const s = layoutFor(T, "siren") || { layout: "full", panes: [null] };
+  const s = layoutFor(T, "siren") || { layout: DEVICES.siren.order[0], panes: [null] };
   const titles = (x) => (x.panes || []).map((p) => (Array.isArray(p) && typeof p[0] === "string" ? p[0] : ""));
   return {
     mission: { layout: m.layout, console: !!m.console, screens: (m.screens || []).map(([tone]) => ({ tone, glow: 1, title: "" })), setTones: (m.screens || []).map(([tone]) => tone) },
@@ -179,14 +179,15 @@ const SPARES = [
 ];
 const SQUARE = new Set(["radar", "wireframe", "polar", "orbit", "rings"]);
 function spareFor(dialect, screen, k) {
-  const [type, props] = SPARES[k % SPARES.length];
+  const list = (DEVICES[dialect] && DEVICES[dialect].spares) || SPARES;
+  const [type, props] = list[k % list.length];
   const r = innerOf(dialect, screen), sq = SQUARE.has(type);
   const n = snapOf(dialect), q = n ? (v) => Math.round(v / n) * n : (v) => Math.round(v);
   const side = Math.min(r.w, r.h);
   const b = sq ? { x: r.x + (r.w - side) / 2, y: r.y + (r.h - side) / 2, w: side, h: side } : { x: r.x, y: r.y, w: r.w, h: r.h };
   const lay = Object.fromEntries(DIALECT_IDS.map((d) => [d, null]));
   lay[dialect] = [q(b.x), q(b.y), q(b.w), q(b.h)];
-  return { type, at: 0.3 + (k % 4) * 0.15, color: sq || type === "contour" ? "vector" : "signal", props: clone(props), id: nextId(type.slice(0, 3)), spare: dialect, sets: { [dialect]: k }, lay, x: lay[dialect][0], y: lay[dialect][1], w: lay[dialect][2], h: lay[dialect][3] };
+  return { type, at: 0.3 + (k % 4) * 0.15, color: sq || type === "contour" || type === "waveform" ? "vector" : "signal", props: clone(props), id: nextId(type.slice(0, 3)), spare: dialect, sets: { [dialect]: k }, lay, x: lay[dialect][0], y: lay[dialect][1], w: lay[dialect][2], h: lay[dialect][3] };
 }
 
 // A fresh project from a template: elements with a box per dialect

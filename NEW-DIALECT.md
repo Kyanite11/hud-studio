@@ -27,7 +27,11 @@ The device also declares its rules, so no code branches on its id:
 - **snap:** the grid boxes snap to (Cathode 12, Siren 8; none means whole pixels).
 - **one** and **panes:** one display divided into titled panes (Cathode, Siren) rather than separate screens that each power on (Mission). Templates then read `panes` from `layouts.js`.
 - **pad** and **titleH:** the content inset, and the extra room a pane title takes.
-- **borrow:** a dialect whose layouts match another's takes that dialect's hand layouts (Siren borrows Cathode's).
+- **borrow:** a dialect whose layouts match another's takes that dialect's hand layouts (nothing uses it now; Siren has its own).
+- **styles** (per layout) and **stylePad:** how each panel is drawn and the extra inset a style takes (Siren's frame, axes, cut, stack, band).
+- **spares:** the displays that fill spare panels, if the device's panels want different ones.
+
+Two panels never show the same kind of display at once: if two single-display panels hold the same type (two readouts, two bar gauges), one is swapped for a spare. Put look-alikes in one panel.
 
 A color option on the device (Cathode's phosphor, Siren's scheme) goes in `tintOf` in `devices.js`. If the device has hardware around the screens, draw it in `scene.js` (see `housing`, `terminalChrome` and `sirenChrome`).
 

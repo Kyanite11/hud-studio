@@ -59,19 +59,30 @@ export const DEVICES = {
   },
   siren: {
     name: "Siren wall", unit: "Panel", units: "Panels", grid: 8, snap: 8, one: true, panes: true, pad: 24, titleH: 16,
-    // One operations wall: a header with the title plate and an alert clock
-    // above, a signed ruler below (see scene.js). Panels are thin frames on
-    // an 8 px grid, their titles in plates set across the top rule. The
-    // layouts match Cathode's, so templates borrow its pane designs.
-    borrow: "cathode",
+    // One operations wall: a header (title plate, alert clock) above and a
+    // signed ruler below (see scene.js). Its layouts are its own, after the
+    // anime operations rooms: a graph wall with signed axes, a MAGI-style
+    // triad round a hub, a dashboard of odd-sized widgets, stacked windows
+    // with status keys, and status bands round a wide strip. Each panel has
+    // a style (styles[i]): frame, axes, cut, stack or band.
     layouts: {
-      full: { name: "Full wall", rects: [[64, 132, 1792, 816]] },
-      split: { name: "Two panels", rects: [[64, 132, 880, 816], [976, 132, 880, 816]] },
-      sidebar: { name: "Sidebar + main", rects: [[64, 132, 536, 816], [632, 132, 1224, 816]] },
-      header3: { name: "Header + 3 columns", rects: [[64, 132, 1792, 200], [64, 364, 576, 584], [672, 364, 576, 584], [1280, 364, 576, 584]] },
+      wide: { name: "Graph wall", rects: [[64, 132, 1792, 816]], styles: ["axes"] },
+      pair: { name: "Main + side", rects: [[64, 132, 1104, 816], [1200, 132, 656, 816]], styles: ["axes", "frame"] },
+      triad: { name: "Triad", rects: [[448, 132, 1024, 360], [64, 588, 872, 360], [984, 588, 872, 360]], styles: ["cut", "cut", "cut"] },
+      dash: { name: "Dashboard", rects: [[64, 132, 560, 816], [656, 132, 1200, 360], [656, 524, 584, 424], [1272, 524, 584, 424]], styles: ["frame", "frame", "frame", "frame"] },
+      windows: { name: "Windows", rects: [[64, 132, 1040, 576], [1136, 228, 720, 480], [320, 740, 1536, 208]], styles: ["stack", "stack", "stack"] },
+      bands: { name: "Status bands", rects: [[64, 132, 576, 168], [672, 132, 576, 168], [1280, 132, 576, 168], [64, 332, 1792, 416], [64, 780, 576, 168], [672, 780, 576, 168], [1280, 780, 576, 168]], styles: ["frame", "frame", "frame", "band", "frame", "frame", "frame"] },
       overlay: { name: "Overlay", rects: [[0, 0, AW, AH]], clear: true, hidden: true },
     },
-    order: ["full", "split", "sidebar", "header3"],
+    order: ["wide", "pair", "triad", "dash", "windows", "bands"],
+    // extra room a panel style takes inside its frame: [left, top, right, bottom]
+    stylePad: { axes: [40, 0, 0, 36], stack: [0, 0, 0, 0], band: [0, 4, 0, 8] },
+    // spare panels get displays that read in a small strip
+    spares: [
+      ["titlecard", { word: "SYNC LINK CORE AUX", code: "" }], ["waveform", { label: "CARRIER", kind: "sine" }],
+      ["titlecard", { word: "ARMED HOLD CLEAR SEAL", code: "" }], ["waveform", { label: "PULSE", kind: "pulse" }],
+      ["bars", { rows: 9, label: "" }], ["titlecard", { word: "GRID FIELD RELAY GATE", code: "" }], ["waveform", { label: "NOISE", kind: "noise" }],
+    ],
   },
 };
 // Cathode's numbers for the per-device rules below (Mission has none)
@@ -130,6 +141,7 @@ export function deviceScreens(dialect, dev) {
     tone: (own[i] && own[i].tone) || ["deep", "glass", "blue", "violet", "lilac", "jade", "vermilion", "periwinkle"][i % 8],
     glow: own[i] && own[i].glow != null ? own[i].glow : 1,
     title: (own[i] && own[i].title) || "",
+    style: (L.styles && L.styles[i]) || "frame",
   }));
 }
 
@@ -140,7 +152,8 @@ export function innerOf(dialect, s) {
   const D = DEVICES[dialect] || DEVICES.mission;
   const pad = D.pad ?? 40;
   const top = s.title ? D.titleH ?? 30 : 0;
-  return { x: s.x + pad, y: s.y + pad + top, w: s.w - pad * 2, h: s.h - pad * 2 - top };
+  const [l, t, r, b] = (D.stylePad && D.stylePad[s.style]) || [0, 0, 0, 0];
+  return { x: s.x + pad + l, y: s.y + pad + top + t, w: s.w - pad * 2 - l - r, h: s.h - pad * 2 - top - t - b };
 }
 
 // Which screen an element belongs to: the smallest one holding its center,

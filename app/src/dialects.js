@@ -144,7 +144,7 @@ export const DIALECTS = {
     swatches: ["signal", "vector", "mark", "dim"],
     line: { hair: 1.6, rule: 2.2, stroke: 2.6, wire: 1.8, mark: 3 },
     // plate: thin frames with bright corners; labels in double-outlined plates
-    shape: { pane: "plate", radius: 0, frame: "plate", label: "plate", marks: "cross", image: "halftone", cursor: "none", gauge: "segments" },
+    shape: { pane: "plate", radius: 0, frame: "plate", label: "plate", marks: "cross", image: "halftone", cursor: "none", gauge: "segments", moon: "lines" },
     // elements blink on twice, the way a warning comes up
     motion: { step: 0, on: "blink", onDur: 0.24, cps: 36, rot: 0.2, sweep: 4 },
     // The device (one wall with titled panels, header and ruler) is in devices.js.

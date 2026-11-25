@@ -122,8 +122,13 @@ def("orrery", {
     // a slow sweep from the Sun; planets brighten as it passes
     const sweep = (t * 0.25) % TAU;
     if (!box(c)) {
-      const gr = g.createConicGradient ? g.createConicGradient(-sweep, cx, cy) : null;
-      if (gr) { gr.addColorStop(0, hexA(c.col, 0.16)); gr.addColorStop(0.08, hexA(c.col, 0)); gr.addColorStop(1, hexA(c.col, 0)); g.fillStyle = gr; g.beginPath(); g.ellipse(cx, cy, R, R * ty, 0, 0, TAU); g.fill(); }
+      // drawn in the orbit plane (squashed by the tilt), the same space as
+      // the arm, so the glow's leading edge stays on the arm at every angle
+      const gr = g.createConicGradient ? g.createConicGradient(-sweep, 0, 0) : null;
+      if (gr) {
+        gr.addColorStop(0, hexA(c.col, 0.16)); gr.addColorStop(0.08, hexA(c.col, 0)); gr.addColorStop(1, hexA(c.col, 0));
+        g.save(); g.translate(cx, cy); g.scale(1, ty); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fill(); g.restore();
+      }
     }
     g.strokeStyle = hexA(c.col, 0.55); g.lineWidth = D.line.hair;
     g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(-sweep) * R, cy + Math.sin(-sweep) * R * ty); g.stroke();

@@ -323,7 +323,8 @@ def("moon", {
       const lit = litPath(cx, cy, r, phase).path;
       // under the linework, the real Moon faintly shaded (seas dark,
       // highlands pale, tonight's terminator), so it reads as the Moon
-      const shade = moonCanvas(Math.min(640, Math.round(r * 2 * scl / 16) * 16), phase, "shade", c.col);
+      // (Siren draws the Moon as linework only: shape.moon "lines")
+      const shade = D.shape.moon === "lines" ? null : moonCanvas(Math.min(640, Math.round(r * 2 * scl / 16) * 16), phase, "shade", c.col);
       if (shade) { g.save(); g.globalAlpha *= a * 0.42; g.globalCompositeOperation = "screen"; g.drawImage(shade, cx - r, cy - r, r * 2, r * 2); g.restore(); }
       const draw = (alpha) => {
         g.save(); g.translate(cx, cy);

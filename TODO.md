@@ -43,10 +43,22 @@ The running list of known problems and ideas. Newest at the top of each list. Mo
 - [x] Aesthetic pass, both views: no outlines on thumbnails, tiles, buttons, inputs or cards; grouping by surface and spacing; selection is a quiet fill plus an accent dot (dialects) or accent ring (template thumbnail); sunken segmented tracks with a raised thumb; step numbers as plain small numerals; radii 6 / 10.
 - [ ] Still worth doing: a closer look at the light theme with the new fills, and a hand check at the user's window size.
 
+## Round 17: Siren's own layouts (user request 2026-11-25)
+- [x] Siren no longer borrows Cathode's layouts. Six of its own, from the mood board: Graph wall (one panel with signed rulers down the left and along the foot), Main + side, Triad (three cut-corner plates round a hexagon hub with green links, LINK/SYNC level lists in the upper corners, after the MAGI screen), Dashboard (a tall widget, a wide one, two squares, after the phone dashboard), Windows (stacked windows with older ones showing behind, HOLD / SLOW / NORMAL / FULL status keys, one lit red, after the overlapping terminal windows and the speed panel), Status bands (three plates above and below a wide strip ruled in green, after the A.T. field screen).
+- [x] Panel styles per layout rect (frame, axes, cut, stack, band) with their own content insets (`styles` and `stylePad` in devices.js).
+- [x] Every template hand-laid on Siren in layouts.js: triad (channel intro, starting soon, launch watch, DSN), dashboard (stat callout, stream ending, weather, sun and moon, passes), windows (location lock, scan, mission console, docking, orrery), bands (message, station tracker, seismic, space weather, screen wall), graph wall (mission clock), main + side (be right back).
+- [x] Panels never show two of the same kind at once (the switching rule), so look-alike items (two readouts, two gauges) share a panel in the band layouts.
+- [x] Siren's spare displays suit small strips (title cards, waveforms, bars).
+- [x] Sun and moon on Siren: the Moon is linework only (no shaded photo under it).
+- [x] Orrery, every dialect: the sweep's glow is drawn in the orbit plane, so its edge stays on the arm.
+- [x] Projects saved on Siren's first layouts move to the new ones on load.
+- [x] Simple view step 3 fits six or seven layout tiles in two rows (smaller cards and tiles).
+- [ ] Borderline squeezes on Siren layouts a template doesn't open with: boot on Status bands, weather on Windows, station tracker on Main + side (check.html, 504 combinations, 9 issues incl. the 6 Mission ones).
+
 ## Round 16: Siren, the third dialect (user request 2026-11-25)
 - [x] **Siren** (tag: Loud): a late-80s/90s anime operations wall, from the user's mood board (Evangelion, Akira, Patlabor). Orange type and plates, green traces, warning red. Anton (display) and Barlow Condensed 600 (data), both open-licensed; a condensed sans fallback for Greek and symbols.
-- [x] The device: one wall with titled panels (Full wall, Two panels, Sidebar + main, Header + 3 columns), an 8 px grid. Header: title plate (title over a rule, "Operations wall 01" under it), hazard stripes, a "time since alert" clock in seconds. Foot: a signed green ruler (-11 … ±0 … +11) with a drifting cursor. A faint crosshair grid behind everything.
-- [x] Templates borrow Cathode's hand layouts (`borrow` in devices.js), so every template opens designed on day one.
+- [x] The device: one wall with titled panels (first Cathode's four layouts; replaced in Round 17), an 8 px grid. Header: title plate (title over a rule, "Operations wall 01" under it), hazard stripes, a "time since alert" clock in seconds. Foot: a signed green ruler (-11 … ±0 … +11) with a drifting cursor. A faint crosshair grid behind everything.
+- [x] Templates borrowed Cathode's hand layouts at first (`borrow` in devices.js); Round 17 gave Siren its own.
 - [x] Siren's own element treatments: labels in double-outlined plates, panel titles in plates across the top rule, bar gauges as segment meters (top fifth red), countdowns as a seven-segment clock with faint unlit segments, pictures as a two-ink halftone, the name plate with a bar and hazard stripes, title cards boxed in a plate, readout labels over a ticked ruler.
 - [x] Motion: elements blink on twice, the way a warning comes up. Surface: film, not a tube: hot orange glow, a little smear, grain, color fringe, vignette.
 - [x] Scheme (Siren's color option, like Cathode's phosphor): Orange, Alert red, Green, Magenta. It tints the glow too, in the studio and the ambient player.
