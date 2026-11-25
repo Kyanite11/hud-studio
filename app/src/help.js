@@ -20,6 +20,7 @@ const FAQ = [
   ["Is anything uploaded?", "No. Your project is saved in this browser. A shared link carries the screen itself (template, dialect, text, layout); dropped images stay on your computer."],
   ["Simple or Advanced?", "Simple is three steps: template, words, look. Advanced opens the full studio: the gallery of elements, layers, drag and resize, the build timing and every setting."],
   ["Can I use what I make commercially?", "Yes, what you export is yours. The designs are original and the fonts are open-licensed."],
+  ["Credits", "Head scan: contours measured from “Infinite, 3D Head Scan” by Lee Perry-Smith (ir-ltd.net), CC BY 3.0. Moon: NASA LRO / LROC color map, public domain. Asteroid data: NASA/JPL CNEOS. Sun images: NASA SDO. Fonts: Google Fonts, SIL Open Font License."],
 ];
 
 const KEYS = [

@@ -970,3 +970,17 @@ button:focus-visible { outline-offset: 1px; }
 .deck .recipes { margin-left: -9px; padding-left: 9px; margin-right: -9px; padding-right: 21px; }
 .field select { cursor: pointer; }
 .field select option, .field select optgroup { background: var(--bg-raised); color: var(--text-hi); }
+
+/* dropdown: a field that opens a menu in the context menu's style */
+.field.dd { width: 100%; justify-content: space-between; cursor: pointer; text-align: left; font: var(--type-label); color: var(--text-hi); }
+.field.dd:hover { border-color: var(--line-strong); }
+.field.dd:focus-visible { outline: var(--hair) solid var(--accent-soft); outline-offset: 1px; }
+.field.dd .dd-val { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.field.dd .icon { width: 12px; height: 12px; flex: none; color: var(--text-lo); transform: rotate(90deg); transition: transform .12s; }
+.field.dd[aria-expanded="true"] { border-color: var(--line-strong); }
+.field.dd[aria-expanded="true"] .icon { transform: rotate(-90deg); }
+.ctxmenu.dd-menu { overflow-y: auto; overscroll-behavior: contain; }
+.ctxmenu.dd-menu .mh:not(:first-child) { margin-top: 4px; border-top: var(--hair) solid var(--line); padding-top: 10px; }
+.ctxmenu.dd-menu .mi[aria-selected="true"] { color: var(--accent-text); }
+.dd-tick { width: 8px; height: 4px; border-left: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg) translateY(-1px); flex: none; }
+@media (prefers-reduced-motion: reduce) { .field.dd .icon { transition: none; } }

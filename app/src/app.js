@@ -6,6 +6,7 @@ import { MODULES, LIBRARY_ORDER, readableFace } from "./modules.js";
 import "./modules3d.js";
 import "./modulesMachines.js";
 import "./modulesId.js";
+import "./modulesSolar.js";
 import { TEMPLATES, TEMPLATE_GROUPS, templateById } from "./templates.js";
 import { renderScene, paletteOf, W, H } from "./scene.js";
 import { fromTemplate, enter, commit, elementsOn, relayout, placeNew, blankDevices, templateDevices, DIALECT_IDS, layoutFor, sirenHead } from "./project.js";
@@ -1254,10 +1255,72 @@ const objectOf = (e, list) => list.find((o) => o.type === e.type && (!o.key || (
 function objectPicker(e) {
   const list = objectChoices(), cur = objectOf(e, list);
   if (!cur) return null;
-  const groups = [...new Set(list.map((o) => o.group))];
-  const sel = el("select", { "aria-label": "Object", onchange: (ev) => swapObject(e, list[+ev.target.value]) },
-    groups.map((gname) => el("optgroup", { label: gname }, list.map((o, i) => o.group === gname ? el("option", { value: String(i), selected: o === cur }, o.l) : null).filter(Boolean))));
-  return { key: cur.key, row: el("div", { class: "row" }, lblTip("Object", "Swap it for any other 3D object; it keeps its place, label and callouts"), el("div", { class: "field" }, sel)) };
+  // hovering an object shows it in place; leaving puts the original back
+  let keep = null;
+  const items = list.map((o, i) => ({ v: i, l: o.l, group: o.group }));
+  const dd = dropdown({
+    label: "Object", items, get: () => list.indexOf(objectOf(e, list)),
+    preview: (i) => {
+      if (!keep) keep = { type: e.type, props: e.props };
+      const o = list[i]; e.type = o.type; e.props = { ...clone(MODULES[o.type].props), label: keep.props.label || "", ...("callouts" in keep.props ? { callouts: !!keep.props.callouts } : {}) };
+      if (o.key) e.props[o.key] = o.v;
+      dirty = true; repaint();
+    },
+    restore: () => { if (keep) { e.type = keep.type; e.props = keep.props; keep = null; dirty = true; repaint(); } },
+    set: (i) => swapObject(e, list[i]),
+  });
+  return { key: cur.key, row: el("div", { class: "row" }, lblTip("Object", "Swap it for any other 3D object; it keeps its place, label and callouts. Hover to preview"), dd) };
+}
+
+// A dropdown in the studio's own style: a field that opens a menu like the
+// context menu, grouped, with the current choice ticked. Hovering (or
+// arrowing to) a choice previews it; leaving the menu, Esc or a click
+// outside puts things back; a click commits.
+function dropdown({ label, items, get, set, preview, restore }) {
+  const curItem = () => items.find((o) => o.v === get());
+  const val = el("span", { class: "dd-val" }, (curItem() || {}).l || "");
+  const btn = el("button", { class: "field dd", type: "button", "aria-haspopup": "listbox", "aria-expanded": "false", "aria-label": label }, val, icon("i-chev"));
+  let menu = null, previewing = false;
+  const unpreview = () => { if (previewing) { previewing = false; restore && restore(); } };
+  const close = (commit) => {
+    if (!menu) return;
+    if (commit == null) unpreview();
+    menu.remove(); menu = null; btn.setAttribute("aria-expanded", "false");
+    removeEventListener("pointerdown", outside, true); removeEventListener("keydown", keys, true);
+  };
+  const outside = (ev) => { if (menu && !menu.contains(ev.target) && !btn.contains(ev.target)) close(); };
+  const choose = (o) => { unpreview(); close(true); set(o.v); val.textContent = o.l; };
+  const show = (o) => { if (!preview) return; if (o.v === get() && !previewing) return; previewing = true; preview(o.v); };
+  const keys = (ev) => {
+    if (!menu) return;
+    const its = [...menu.querySelectorAll(".mi")], i = its.indexOf(document.activeElement);
+    if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); close(); btn.focus(); }
+    else if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { ev.preventDefault(); ev.stopPropagation(); const n = its[(i + (ev.key === "ArrowDown" ? 1 : -1) + its.length) % its.length]; n.focus(); n.dispatchEvent(new Event("pointerenter")); }
+    else if (ev.key === "Tab") close();
+  };
+  btn.addEventListener("click", () => {
+    if (menu) { close(); return; }
+    const cur = get();
+    menu = el("div", { class: "ctxmenu dd-menu", role: "listbox", "aria-label": label });
+    let group = null;
+    for (const o of items) {
+      if (o.group && o.group !== group) { group = o.group; menu.append(el("div", { class: "mh" }, group)); }
+      const b = el("button", { class: "mi", type: "button", role: "option", "aria-selected": String(o.v === cur) }, el("span", {}, o.l), o.v === cur ? el("span", { class: "dd-tick" }) : null);
+      b.addEventListener("pointerenter", () => show(o));
+      b.addEventListener("click", () => choose(o));
+      menu.append(b);
+    }
+    menu.addEventListener("pointerleave", unpreview);
+    document.body.append(menu);
+    const r = btn.getBoundingClientRect(), mh = Math.min(menu.scrollHeight, 420);
+    const below = innerHeight - r.bottom - 8, top = below >= mh || below >= r.top ? r.bottom + 4 : Math.max(8, r.top - 4 - mh);
+    Object.assign(menu.style, { left: Math.min(r.left, innerWidth - Math.max(r.width, 220) - 8) + "px", top: top + "px", width: Math.max(r.width, 220) + "px", maxHeight: Math.min(420, Math.max(below, r.top) - 12) + "px" });
+    btn.setAttribute("aria-expanded", "true");
+    const sel = menu.querySelector('[aria-selected="true"]') || menu.querySelector(".mi");
+    sel.scrollIntoView({ block: "nearest" }); sel.focus({ preventScroll: true });
+    addEventListener("pointerdown", outside, true); addEventListener("keydown", keys, true);
+  });
+  return btn;
 }
 function swapObject(e, o) {
   if (!o) return;

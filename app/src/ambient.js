@@ -12,6 +12,7 @@ import { DIALECTS, FONT_LOADS } from "./dialects.js";
 import "./modules3d.js";
 import "./modulesMachines.js";
 import "./modulesId.js";
+import "./modulesSolar.js";
 import "./modulesLive.js";
 import "./modulesSpace.js";
 import "./modulesFilm.js";

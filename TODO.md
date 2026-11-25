@@ -43,6 +43,14 @@ The running list of known problems and ideas. Newest at the top of each list. Mo
 - [x] Aesthetic pass, both views: no outlines on thumbnails, tiles, buttons, inputs or cards; grouping by surface and spacing; selection is a quiet fill plus an accent dot (dialects) or accent ring (template thumbnail); sunken segmented tracks with a raised thumb; step numbers as plain small numerals; radii 6 / 10.
 - [ ] Still worth doing: a closer look at the light theme with the new fills, and a hand check at the user's window size.
 
+## Round 20 (user requests 2026-11-25), done
+
+- Done: the Head scan is a real human head. Contours measured offline from "Infinite, 3D Head Scan" by Lee Perry-Smith (CC BY 3.0, via the three.js examples): 30 slices, 16 meridians, the face profile and six landmarks, shipped as src/headData.js (15 KB). The model itself isn't shipped. Credit in Help, Credits.
+- Done: dropdowns in the studio's own style (a field that opens a context-menu-style list, grouped, current ticked, keyboard), with hover preview: the Object picker swaps the element on the artboard while you hover and puts it back when you leave. It was the only native select in the UI.
+- Done: Asteroid flybys (live): NASA NeoWs (demo key, every 6 h), a flyby map (Earth, the Moon's orbit, every object on its path at its real miss distance on a log scale that fits the farthest), the closest pass, a 7-day table, counts, the next one's countdown.
+- Done: The Sun right now (live): NOAA SWPC's GOES SUVI 195 Å image in each dialect's treatment with a heliographic grid and the numbered sunspot regions, the X-ray flux on the flare-class scale, the class now and the 6 h peak, active regions. JPL's close-approach API and NASA SDO images can't be read from a browser (no CORS), so NeoWs and SUVI are used.
+- Open: the flux plot gets short when its screen is crowded; a drawn sample Sun is used offline.
+
 ## Round 19 (user requests 2026-11-25), done
 
 - Done: every 3D object can become any other. The inspector has one Object picker for all 22 (spacecraft, schematics, the original wireframes, the Machines, the head scan); it keeps the box, label and callouts. Reset swaps it back.

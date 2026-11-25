@@ -6,7 +6,7 @@
 // Feeds: Open-Meteo (weather, place lookup), wheretheiss.at (station
 // position), Launch Library 2 free tier (launches), USGS GeoJSON
 // (earthquakes), NASA DSN Now (antennas), NOAA SWPC (space weather),
-// CelesTrak (satellite elements). Sun, moon, planets, world clocks and
+// CelesTrak (satellite elements), NASA NeoWs (asteroids, demo key). Sun, moon, planets, world clocks and
 // satellite passes are computed locally.
 
 import { loadWeather, sampleWeather } from "./weather.js";
@@ -348,6 +348,104 @@ async function loadPasses(f) {
   return passData(place, sats, passes.slice(0, 40), true);
 }
 
+// ---------------------------------------------------------- asteroids
+// Near-Earth objects passing in the next seven days (NASA NeoWs, the public
+// demo key: refreshed every six hours, well inside its limits).
+const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
+const stamp = (t) => { const d = new Date(t); return `${MONTHS[d.getUTCMonth()]} ${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())} UTC`; };
+const SAMPLE_NEO = [
+  ["2026 WK3", 0.6, 3.1, 24, 9.4, false], ["2019 VB7", 1.4, 11.8, 160, 14.2, false], ["2024 BX1", 2.1, 0.9, 7, 18.6, false],
+  ["2003 SD220", 2.9, 28.4, 1100, 21.3, true], ["2026 VR4", 3.6, 6.2, 41, 7.8, false], ["2018 XS4", 4.4, 17.5, 310, 12.1, false],
+  ["2026 WA", 5.2, 2.4, 15, 10.9, false], ["2011 AG5", 6.1, 39.7, 140, 9.9, true], ["2020 RD2", 6.7, 8.8, 55, 16.4, false],
+];
+function neoRow(o) {
+  return {
+    ...o, ld: o.ldN < 10 ? o.ldN.toFixed(1) : String(Math.round(o.ldN)), km: Math.round(o.ldN * 384.4).toLocaleString("en-US") + "K KM",
+    size: o.diaN < 1000 ? Math.round(o.diaN) + " M" : (o.diaN / 1000).toFixed(1) + " KM", v: o.vN.toFixed(1), haz: o.hazN ? "PHA" : "",
+    when: stamp(o.t), get in() { return until(o.t - now()); },
+  };
+}
+function neoData(list, live) {
+  list.sort((a, b) => a.t - b.t);
+  const rows = list.map(neoRow);
+  const by = (f) => rows.reduce((m, r) => (f(r) > f(m) ? r : m), rows[0]);
+  const closest = by((r) => -r.ldN), biggest = by((r) => r.diaN), fastest = by((r) => r.vN);
+  const next = rows.find((r) => r.t > now()) || rows[rows.length - 1];
+  return {
+    live, list: rows, count: rows.length, near: rows.filter((r) => r.ldN < 10).length, pha: rows.filter((r) => r.hazN).length,
+    closest, biggest, fastest, next,
+    // flat, for text: {neo.closestName}, {neo.nextIn}
+    closestName: closest ? closest.name : "--", closestLd: closest ? closest.ld : "--", closestWhen: closest ? closest.when : "", closestSize: closest ? closest.size : "",
+    closestKm: closest ? closest.km : "", biggestName: biggest ? biggest.name : "--", biggestSize: biggest ? biggest.size : "--",
+    fastestV: fastest ? fastest.v : "--", fastestName: fastest ? fastest.name : "", nextName: next ? next.name : "--",
+    get nextIn() { return next ? until(next.t - now()) : "--"; },
+    status: live ? "LIVE  ·  NASA NEOWS  ·  NEXT 7 DAYS" : "SAMPLE DATA  ·  OFFLINE",
+  };
+}
+function sampleNeo() {
+  const t0 = now();
+  return neoData(SAMPLE_NEO.map(([name, d, ld, dia, v, haz]) => ({ name, t: t0 + d * 864e5, ldN: ld, diaN: dia, vN: v, hazN: haz })), false);
+}
+async function loadNeo() {
+  const day = (t) => new Date(t).toISOString().slice(0, 10);
+  const j = await getJSON(`https://api.nasa.gov/neo/rest/v1/feed?start_date=${day(now())}&end_date=${day(now() + 6 * 864e5)}&api_key=DEMO_KEY`, 15000);
+  const list = [];
+  for (const day of Object.values(j.near_earth_objects || {})) for (const a of day) {
+    const ca = (a.close_approach_data || []).find((c) => c.orbiting_body === "Earth"); if (!ca) continue;
+    const d = a.estimated_diameter && a.estimated_diameter.meters;
+    list.push({ name: String(a.name || "").replace(/^\d+\s+/, "").replace(/[()]/g, "").replace(/\s+/g, " ").trim(), t: +ca.epoch_date_close_approach, ldN: +ca.miss_distance.lunar, diaN: d ? (d.estimated_diameter_min + d.estimated_diameter_max) / 2 : 0, vN: +ca.relative_velocity.kilometers_per_second, hazN: !!a.is_potentially_hazardous_asteroid });
+  }
+  return list.length ? neoData(list, true) : null;
+}
+
+// ------------------------------------------------------------ the sun
+// The Sun right now: NOAA's GOES SUVI 195 Å image, the X-ray flux (flare
+// class) and today's numbered sunspot regions, all from NOAA SWPC.
+const flareClass = (f) => {
+  if (!(f > 0)) return "--";
+  const L = [["X", 1e-4], ["M", 1e-5], ["C", 1e-6], ["B", 1e-7], ["A", 1e-8]];
+  const [c, b] = L.find(([, b]) => f >= b) || L[L.length - 1];
+  return c + (f / b).toFixed(1);
+};
+function sunData(o, live) {
+  const f = o.flux.length ? o.flux[o.flux.length - 1].f : 0;
+  const peak = o.flux.reduce((m, q) => Math.max(m, q.f), 0);
+  const regions = o.regions.map((r) => ({ ...r, ar: "AR " + r.region, spots: String(r.number_spots ?? "--"), mag: (r.mag_class || "-").toUpperCase(), size: (r.area ?? 0) + " MH" }));
+  return {
+    live, ...o, list: regions, regions, count: regions.length, cls: flareClass(f), peak: flareClass(peak),
+    spots: regions.reduce((a, r) => a + (+r.number_spots || 0), 0),
+    status: live ? "LIVE  ·  NOAA SWPC  ·  GOES SUVI 195 Å" : "SAMPLE DATA  ·  OFFLINE",
+  };
+}
+function sampleSun() {
+  const t0 = now();
+  const flux = Array.from({ length: 360 }, (_, i) => ({ t: t0 - (359 - i) * 60e3, f: 2.2e-7 * Math.exp(0.5 * Math.sin(i / 40) + (i > 250 && i < 300 ? 2.4 * Math.exp(-(((i - 262) / 12) ** 2)) : 0)) }));
+  const regions = [[4581, -7, -48, 120, 9, "B"], [4583, 14, 12, 340, 22, "BG"], [4584, -18, 36, 60, 4, "B"], [4586, 9, 61, 30, 2, "A"]]
+    .map(([region, latitude, longitude, area, number_spots, mag_class]) => ({ region, latitude, longitude, area, number_spots, mag_class, location: `${latitude < 0 ? "S" : "N"}${pad(Math.abs(latitude))}${longitude < 0 ? "W" : "E"}${pad(Math.abs(longitude))}` }));
+  return sunData({ flux, regions, img: null }, false);
+}
+function loadImage(url, ms = 20000) {
+  return new Promise((res) => {
+    const i = new Image(); i.crossOrigin = "anonymous";
+    const timer = setTimeout(() => res(null), ms);
+    i.onload = () => { clearTimeout(timer); i.__id = url + "|" + now(); res(i); };
+    i.onerror = () => { clearTimeout(timer); res(null); };
+    i.src = url;
+  });
+}
+async function loadSun(prev) {
+  const [x, r, img] = await Promise.all([
+    getJSON("https://services.swpc.noaa.gov/json/goes/primary/xrays-6-hour.json"),
+    getJSON("https://services.swpc.noaa.gov/json/solar_regions.json").catch(() => []),
+    loadImage("https://services.swpc.noaa.gov/images/animations/suvi/primary/195/latest.png"),
+  ]);
+  const flux = (x || []).filter((q) => q.energy === "0.1-0.8nm" && q.flux > 0).map((q) => ({ t: Date.parse(q.time_tag), f: q.flux }));
+  const last = (r || []).reduce((m, q) => (q.observed_date > m ? q.observed_date : m), "");
+  const regions = (r || []).filter((q) => q.observed_date === last && Math.abs(q.longitude) <= 90).sort((a, b) => (b.area || 0) - (a.area || 0));
+  if (!flux.length) return null;
+  return sunData({ flux, regions, img: img || (prev && prev.img) || null }, true);
+}
+
 // ------------------------------------------------------------ registry
 export const SOURCES = {
   dsn: { every: 10 * 1000, sample: sampleDsn, load: loadDsn, isLive: (d) => d && d.live },
@@ -364,6 +462,8 @@ export const SOURCES = {
     },
     isLive: (d) => d && d.every((w) => w.live),
   },
+  neo: { every: 6 * 3600 * 1000, sample: sampleNeo, load: loadNeo, isLive: (d) => d && d.live },
+  sun: { every: 10 * 60 * 1000, sample: sampleSun, load: (f, prev) => loadSun(prev), isLive: (d) => d && d.live },
   iss: {
     every: 2 * 60 * 1000,
     sample: () => {

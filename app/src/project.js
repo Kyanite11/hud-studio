@@ -21,7 +21,7 @@ const SIREN_HEADS = {
   console: "Flight operations", docking: "Approach control", weather: "Meteorology", iss: "Orbital tracking",
   launches: "Launch control", sky: "Astronomy", quakes: "Seismic watch", mclock: "Mission time",
   dsn: "Deep space network", orrery: "Solar system", spacewx: "Solar activity", passes: "Satellite watch",
-  wall: "Central command", lowerthird: "Operations", idcheck: "Personnel records",
+  wall: "Central command", lowerthird: "Operations", idcheck: "Personnel records", asteroids: "Planetary defense", sun: "Solar observation",
 };
 export const sirenHead = (id) => SIREN_HEADS[id] || "Operations";
 const clone = (o) => JSON.parse(JSON.stringify(o));

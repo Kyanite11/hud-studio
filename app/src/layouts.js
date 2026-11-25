@@ -67,6 +67,16 @@ export const LAYOUTS = {
     cathode: { layout: "header3", panes: [[[9]], ["Burn", [[1]]], ["Craft", [[3]]], ["Trajectory", [[6], [7], [8]]]] },
     siren: { layout: "windows", panes: [["Unit", [[[10, 4]]]], ["Trajectory", [[6], [7], [8]]], ["Burn", [[9, 1]]]] },
   },
+  asteroids: {
+    mission: { layout: "2", screens: [["deep", [[0], [1], [2]]], ["glass", [[3], [4], [5], [6, 7, 9], [8]]]] },
+    cathode: { layout: "split", panes: [["Next 7 days", [[1], [2]]], ["Closest pass", [[3], [4], [5], [6, 7, 9], [8]]]] },
+    siren: { layout: "pair", panes: [["Flybys", [[2]]], ["Closest pass", [[3], [4], [5], [6, 7, 9], [8]]]] },
+  },
+  sun: {
+    mission: { layout: "2", screens: [["deep", [[0], [1], [2]]], ["glass", [[3], [4], [5], [6], [7], [8, 9]]]] },
+    cathode: { layout: "split", panes: [["Solar disk", [[1], [2]]], ["Flares and regions", [[3], [4], [5], [6], [7], [8, 9]]]] },
+    siren: { layout: "pair", panes: [["Solar disk", [[2]]], ["Flares", [[3], [4], [5], [6], [7], [8, 9]]]] },
+  },
   idcheck: {
     mission: { layout: "3", screens: [["deep", [[0], [1], [4], [5]]], ["glass", [[6], [7]]], ["blue", [[8], [9], [10]]]] },
     cathode: { layout: "header3", panes: [[[0, 2], [1]], ["Digitizer", [[4], [5]]], ["Biometric field model", [[7]]], ["Crew roster", [[9], [10]]]] },

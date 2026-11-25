@@ -21,7 +21,7 @@ const seedOf = (id) => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCo
 // Uppercase Latin letters only (keeps π, Δ, µ as written)
 const upper = (s) => s.replace(/[a-zà-ÿ]/g, (ch) => ch.toUpperCase());
 
-const ALIAS = { w: "weather", l: "launches", q: "quakes", c: "clocks" };
+const ALIAS = { w: "weather", l: "launches", q: "quakes", c: "clocks", a: "neo", r: "sun" };
 export function resolver(fields, data) {
   return (s) => String(s ?? "").replace(/\{([\w.]+)\}/g, (_, k) => {
     // live data: {iss.alt}, {sky.sunrise}, {w0.temp}, {l0.tminus}, {q1.place}, {c2.time}

@@ -12,6 +12,7 @@ import { THREE, V, polyline, segments, group } from "./vector.js";
 import { def3d, camera, turn } from "./modules3d.js";
 import { visionFor } from "./vision.js";
 import { clamp, easeOut, hexA, hash1 } from "./util.js";
+import { HEAD } from "./headData.js";
 
 // ------------------------------------------------------------ sample photo
 let sample = null;
@@ -112,26 +113,12 @@ def("idphoto", {
 
 // ---------------------------------------------------------------- head
 
-// Piecewise-linear lookup
-const lerpT = (xs, ys, x) => {
-  if (x <= xs[0]) return ys[0];
-  for (let i = 1; i < xs.length; i++) if (x <= xs[i]) { const k = (x - xs[i - 1]) / (xs[i] - xs[i - 1]); return ys[i - 1] + (ys[i] - ys[i - 1]) * k; }
-  return ys[ys.length - 1];
-};
-// A head, y up, facing +z. Width and back depth by height; the front
-// follows a face profile (chin, lips, nose, brow, forehead).
-const HY = [-1.25, -1.0, -0.8, -0.65, -0.5, -0.3, -0.1, 0.1, 0.3, 0.5, 0.7, 0.85, 0.95, 1.02];
-const HX = [0.36, 0.38, 0.42, 0.5, 0.58, 0.64, 0.68, 0.7, 0.71, 0.69, 0.6, 0.45, 0.3, 0.1];
-const HZ = [0.4, 0.42, 0.5, 0.62, 0.72, 0.8, 0.86, 0.9, 0.9, 0.86, 0.74, 0.56, 0.36, 0.1];
-const FY = [-1.25, -0.95, -0.8, -0.68, -0.56, -0.46, -0.39, -0.31, -0.2, -0.08, 0.06, 0.18, 0.26, 0.36, 0.6, 0.8, 0.95, 1.02];
-const FZ = [0.44, 0.5, 0.64, 0.98, 0.93, 1.01, 0.96, 1.03, 0.99, 1.2, 1.04, 0.97, 0.99, 1.05, 1.0, 0.85, 0.5, 0.1];
-function headPoint(y, a) {
-  const rx = lerpT(HY, HX, y), rz = lerpT(HY, HZ, y), fz = lerpT(FY, FZ, y);
-  const s = Math.sin(a), cz = Math.cos(a);
-  let z = rz * s;
-  if (s > 0) { const wgt = Math.pow(s, 6); z += wgt * (fz - rz); }
-  return V(rx * cz, y, z);
-}
+// A real head (headData.js: contours measured from a CC BY 3.0 head scan),
+// scaled to 2.2 units tall and centred, y up, facing +z
+const HK = 2.2 / ((HEAD.y1 - HEAD.y0) / 1000), HYM = (HEAD.y0 + HEAD.y1) / 2000;
+const hv = (x, y, z) => V(x / 1000 * HK, (y / 1000 - HYM) * HK, z / 1000 * HK);
+const HMAR = HEAD.mers[0].length;
+const merY = (i) => HEAD.y0 + ((HEAD.y1 - HEAD.y0) * (i + 0.5)) / HMAR;
 
 def3d("headscan", {
   label: "Head scan", group: "Scanners", w: 520, h: 560, object: true,
@@ -143,23 +130,19 @@ def3d("headscan", {
   buildTime: 1.8,
   build() {
     const head = new THREE.Group();
-    const N = 64;
     // contour slices, the way a biometric field model draws a head
-    for (let y = -1.2; y <= 1.0; y += 0.085) {
-      const pts = []; for (let i = 0; i < N; i++) pts.push(headPoint(y, (i / N) * Math.PI * 2));
-      head.add(polyline(pts, "line", true));
+    for (const [y, ...rs] of HEAD.slices) {
+      const n = rs.length;
+      head.add(polyline(rs.map((r, i) => { const a = (i / n) * Math.PI * 2; return hv(Math.sin(a) * r, y, Math.cos(a) * r); }), "line", true));
     }
-    // a few meridians, faint
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2, pts = [];
-      for (let y = -1.2; y <= 1.02; y += 0.05) pts.push(headPoint(y, a));
-      head.add(polyline(pts, "faint"));
-    }
-    // the profile line down the face, bright
-    const prof = []; for (let y = -1.0; y <= 1.0; y += 0.02) prof.push(headPoint(y, Math.PI / 2));
-    head.add(polyline(prof, "signal"));
-    // landmarks: eyes, nose tip, mouth corners, chin
-    const marks = [V(-0.27, 0.22, 0.86), V(0.27, 0.22, 0.86), headPoint(-0.08, Math.PI / 2), V(-0.22, -0.38, 0.86), V(0.22, -0.38, 0.86), headPoint(-0.68, Math.PI / 2)];
+    // meridians, faint; the one down the face is the bright profile line
+    HEAD.mers.forEach((rs, k) => {
+      const a = (k / HEAD.mers.length) * Math.PI * 2;
+      const pts = rs.map((r, i) => hv(Math.sin(a) * r, merY(i), Math.cos(a) * r));
+      if (k === 0) head.add(polyline(pts.slice(Math.floor(HMAR * 0.12)), "signal"));
+      else if (k % 2 === 0) head.add(polyline(pts, "faint"));
+    });
+    const marks = HEAD.marks.map(([x, y, z]) => hv(x, y, z));
     const root = group(head);
     const cam = camera(30, [0, 0.35, 6.2], [0, -0.05, 0]);
     let yaw = 0;
@@ -169,7 +152,7 @@ def3d("headscan", {
         const tt = turn(c, t);
         yaw = 0.95 + Math.sin(tt * 0.32) * 0.5;
         head.rotation.y = yaw;
-        const a = c.w / c.h; cam.fov = (2 * Math.atan((1.25 * Math.max(1, 0.95 / a)) / 6.2) * 180) / Math.PI;
+        const a = c.w / c.h; cam.fov = (2 * Math.atan((1.4 * Math.max(1, 0.95 / a)) / 6.2) * 180) / Math.PI;
       },
       overlay(c, project, t, p) {
         const { g, P, D } = c;
