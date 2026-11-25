@@ -37,8 +37,9 @@ export const DEVICES = {
       "12": { name: "1 + 2", rects: [[48, 48, 1116, 984], [1220, 48, 652, 464], [1220, 568, 652, 464]], con: [[226, 205, 922, 578], [1179, 205, 516, 273], [1179, 510, 516, 273]] },
       // the screen wall: square screens in groups of four on a dark wall,
       // after the bank of screens around the ship's computer
-      wall4: { name: "Wall of 4", rects: grid2(500, 80, 440, 40) },
-      wall8: { name: "Wall of 8", rects: [...grid2(84, 142, 380, 36), ...grid2(1040, 142, 380, 36)] },
+      // spacing after the film: gaps about 40% of a screen, a wide aisle between groups
+      wall4: { name: "Wall of 4", rects: grid2(510, 90, 380, 140) },
+      wall8: { name: "Wall of 8", rects: [...grid2(90, 180, 300, 120), ...grid2(1110, 180, 300, 120)] },
       overlay: { name: "Overlay", rects: [[0, 0, AW, AH]], clear: true, hidden: true },
     },
     order: ["1", "2", "2s", "3", "12", "wall4", "wall8"],
@@ -217,4 +218,24 @@ export function flowScreens(dialect, screens, spec, els) {
     flowRows(rows, r.x, r.y, r.w, r.h);
   });
   return out;
+}
+
+// ---- taking turns: set k lives on screen k % n. A screen with more than
+// one set shows each for HOLD seconds, switching with a quick CRT collapse
+// to a line and back. Screens are staggered so they never all switch at once.
+export const HOLD = 8, SWAP = 0.3;
+export function setsOnScreen(nSets, n, i) {
+  const out = [];
+  for (let k = i; k < nSets; k += n) out.push(k);
+  return out;
+}
+// -> { set, since (s since this set came on, or null before the first
+// switch), k (0..1, the raster height during a switch) }
+export function showingSet(nSets, n, i, t) {
+  const L = setsOnScreen(nSets, n, i);
+  if (L.length <= 1) return { set: L.length ? L[0] : -1, since: null, k: 1, count: L.length };
+  const u = t - HOLD - i * 1.1;
+  if (u < 0) return { set: L[0], since: null, k: Math.min(1, -u / SWAP), count: L.length };
+  const idx = (1 + Math.floor(u / HOLD)) % L.length, since = u % HOLD;
+  return { set: L[idx], since, k: Math.min(1, since / SWAP, (HOLD - since) / SWAP), count: L.length };
 }

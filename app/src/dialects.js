@@ -48,7 +48,7 @@ export const DIALECTS = {
     // Colors a user may assign to an element (always from this palette)
     swatches: ["signal", "vector", "mark", "dim", "alert"],
     line: { hair: 1.25, rule: 1.6, stroke: 2, wire: 1.6, mark: 2.4 },
-    shape: { pane: "glass", radius: 0.07, radiusPx: 30, frame: "hairline", marks: "cross", image: "duotone", cursor: "none", gauge: "hairline" },
+    shape: { pane: "glass", radius: 0.06, radiusPx: 24, frame: "hairline", marks: "cross", image: "duotone", cursor: "none", gauge: "hairline" },
     motion: { step: 0, on: "fade", onDur: 0.3, cps: 26, rot: 0.16, sweep: 4.5 },
     // The device (screens, housing, console) is in devices.js.
     // templates leave these fillers out on this device (still in the gallery)
@@ -58,10 +58,10 @@ export const DIALECTS = {
       // Only a soft glass glow and a slight bloom on the vector lines.
       persistence: 0, blackLift: 0.01, blackTint: [0.25, 0.75, 1.0],
       bloomThreshold: 0.7, bloomKnee: 0.2, bloomStrength: 0.28, bloomRadius: 1.2,
-      halationStrength: 0.1, halationRadius: 1.8, halationTint: [0.45, 0.88, 1.0],
+      halationStrength: 0.8, halationRadius: 1.8, halationTint: [0.45, 0.88, 1.0],
       aberration: 0, maskType: 0, maskStrength: 0, maskScale: 1,
       scanStrength: 0, scanLines: 540, curvature: 0.0, corner: 0.0,
-      vignette: 0.3, grain: 0, grainSize: 1.5, flicker: 0, hum: 0, uneven: 0,
+      vignette: 0, grain: 0, grainSize: 1.5, flicker: 0, hum: 0, uneven: 0,
     },
   },
 

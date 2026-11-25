@@ -449,7 +449,7 @@ def("clocks", {
     const list = (c.data.clocks && c.data.clocks.list) || [];
     if (!list.length) return;
     const n = list.length, cw = w / n;
-    const r = Math.min(cw * 0.34, (h - 90) / 2);
+    const r = Math.max(4, Math.min(cw * 0.34, (h - 90) / 2));
     list.forEach((z, i) => {
       const k = easeOut((t - i * 0.12) / 0.8);
       if (k <= 0) return;

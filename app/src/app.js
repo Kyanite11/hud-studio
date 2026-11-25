@@ -148,8 +148,11 @@ function drawFrame(t, forExport = false) {
     prerollTo = null;
   }
   const r = renderScene(srcG, project, t, sceneOpts(d, t, forExport));
+  // elements whose screen is showing another set right now can't be clicked
+  notShowing = (r && r.hiddenIds) || new Set();
   post.render(src, surface, t, { alpha: state.transparent, mask: r && r.screens });
 }
+let notShowing = new Set();
 
 let last = performance.now(), lastLive = 0;
 function frame(now) {
@@ -742,7 +745,7 @@ const toCanvas = (ev) => {
   return [(ev.clientX - r.left) / r.width * W, (ev.clientY - r.top) / r.height * H];
 };
 // hidden and locked layers can't be picked on the artboard (use the layers list)
-const hitTest = (x, y) => { for (let i = state.elements.length - 1; i >= 0; i--) { const q = state.elements[i]; if (q.off || q.__preview || q.hidden || q.locked) continue; if (x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h) return q; } return null; };
+const hitTest = (x, y) => { for (let i = state.elements.length - 1; i >= 0; i--) { const q = state.elements[i]; if (q.off || q.__preview || q.hidden || q.locked || notShowing.has(q.id)) continue; if (x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h) return q; } return null; };
 
 overlay.addEventListener("pointerdown", (ev) => {
   const [x, y] = toCanvas(ev);

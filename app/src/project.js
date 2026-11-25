@@ -20,8 +20,8 @@ export function templateDevices(T) {
   const m = L.mission || { layout: "1", screens: [["deep", null]] };
   const c = L.cathode || { layout: "full", panes: [null] };
   return {
-    mission: { layout: m.layout, console: !!m.console, screens: (m.screens || []).map(([tone]) => ({ tone, glow: 1, title: "" })) },
-    cathode: { layout: c.layout, phosphor: "green", screens: (c.panes || []).map((p) => ({ title: Array.isArray(p) && typeof p[0] === "string" ? p[0] : "" })) },
+    mission: { layout: m.layout, console: !!m.console, screens: (m.screens || []).map(([tone]) => ({ tone, glow: 1, title: "" })), setTones: (m.screens || []).map(([tone]) => tone) },
+    cathode: { layout: c.layout, phosphor: "green", screens: (c.panes || []).map((p) => ({ title: Array.isArray(p) && typeof p[0] === "string" ? p[0] : "" })), setTitles: (c.panes || []).map((p) => (Array.isArray(p) && typeof p[0] === "string" ? p[0] : "")) },
   };
 }
 
@@ -38,26 +38,72 @@ function quietRows(rows, els, quiet) {
   return rows.map((rs) => (rs ? list(rs) : rs));
 }
 
+// A template's sets on one device: each screen (or pane) it was designed
+// with is a set of elements that are always shown together. Sets are never
+// squeezed into one screen: when a layout has fewer screens than the
+// template has sets, screens take turns (see showingSet in devices.js).
+export function templateSets(T, dialect) {
+  const L = (LAYOUTS[T.id] || {})[dialect];
+  if (!L || L.abs) return null;
+  const raw = dialect === "cathode" ? L.panes.map((p) => (Array.isArray(p) && typeof p[0] === "string" ? p[1] : p)) : L.screens.map((s) => s[1]);
+  const rows = quietRows(raw, T.elements, (DIALECTS[dialect].layout || {}).quiet);
+  const setOf = new Map();
+  const walk = (x, k) => { if (typeof x === "number") setOf.set(x, k); else if (Array.isArray(x)) x.forEach((y) => walk(y, k)); else if (x && x.col) walk(x.col, k); };
+  rows.forEach((r, k) => walk(r, k));
+  return { rows, setOf };
+}
+
+// Template boxes on any screens: set k goes to screen k % n. Sets that
+// share a screen get the same box space (they take turns).
+function setBoxes(T, dialect, screens, sets) {
+  const out = new Map(), n = screens.length, S = sets.rows.length;
+  for (let j = 0; j * n < S; j++) {
+    const spec = Array.from({ length: n }, (_, s) => sets.rows[j * n + s] || null);
+    for (const [i, b] of flowScreens(dialect, screens, spec, T.elements)) out.set(i, b);
+  }
+  return out;
+}
+
 // Boxes for every template element on one device: index -> box | null
 function templateBoxes(T, dialect, dev) {
   const L = (LAYOUTS[T.id] || {})[dialect];
   const out = new Map();
   if (!L) return out;
   if (L.abs) { for (const i of L.abs) { const e = T.elements[i]; out.set(i, { x: e.x, y: e.y, w: e.w, h: e.h }); } return out; }
-  const rows = dialect === "cathode" ? L.panes.map((p) => (Array.isArray(p) && typeof p[0] === "string" ? p[1] : p)) : L.screens.map((s) => s[1]);
-  return flowScreens(dialect, deviceScreens(dialect, dev), quietRows(rows, T.elements, (DIALECTS[dialect].layout || {}).quiet), T.elements);
+  return setBoxes(T, dialect, deviceScreens(dialect, dev), templateSets(T, dialect));
+}
+
+// Spare screens (more screens than the template has sets) get a quiet
+// ambient display each, so a wall is never half empty.
+const SPARES = [
+  ["numtable", { rows: 18 }], ["radar", { label: "", range: "", blips: 5 }], ["titlecard", { word: "COM", code: "CM4: 21-RX" }],
+  ["graph", { label: "BL78", kind: "line" }], ["wireframe", { shape: "globe" }], ["titlecard", { word: "NAV", code: "LIN: 86-QW" }],
+  ["terrain", { site: "TRAJ 04", speed: 0.4 }], ["numtable", { rows: 22 }],
+];
+function spareFor(dialect, screen, k) {
+  const [type, props] = SPARES[k % SPARES.length];
+  const r = innerOf(dialect, screen), sq = type === "radar" || type === "wireframe";
+  const q = dialect === "cathode" ? (v) => Math.round(v / 12) * 12 : (v) => Math.round(v);
+  const side = Math.min(r.w, r.h);
+  const b = sq ? { x: r.x + (r.w - side) / 2, y: r.y + (r.h - side) / 2, w: side, h: side } : { x: r.x, y: r.y, w: r.w, h: r.h };
+  const lay = Object.fromEntries(DIALECT_IDS.map((d) => [d, null]));
+  lay[dialect] = [q(b.x), q(b.y), q(b.w), q(b.h)];
+  return { type, at: 0.3 + (k % 4) * 0.15, color: sq ? "vector" : "signal", props: clone(props), id: nextId(type.slice(0, 3)), spare: dialect, sets: { [dialect]: k }, lay, x: lay[dialect][0], y: lay[dialect][1], w: lay[dialect][2], h: lay[dialect][3] };
 }
 
 // A fresh project from a template: elements with a box per dialect
 export function fromTemplate(T, dialect) {
   const devices = templateDevices(T);
   const boxes = Object.fromEntries(DIALECT_IDS.map((d) => [d, templateBoxes(T, d, devices[d])]));
+  const tsets = Object.fromEntries(DIALECT_IDS.map((d) => [d, templateSets(T, d)]));
   const elements = [];
   T.elements.forEach((e, i) => {
     if (!DIALECT_IDS.some((d) => boxes[d].has(i))) return; // screens are hardware now
     const lay = {};
     for (const d of DIALECT_IDS) { const b = boxes[d].get(i); lay[d] = b ? [b.x, b.y, b.w, b.h] : null; }
-    const el = { ...clone(e), id: nextId(e.type.slice(0, 3)), tplIndex: i, lay };
+    const sets = {};
+    for (const d of DIALECT_IDS) { const ts = tsets[d]; if (ts && ts.setOf.has(i)) sets[d] = ts.setOf.get(i); }
+    const el = { ...clone(e), id: nextId(e.type.slice(0, 3)), tplIndex: i, lay, sets };
     elements.push(el);
   });
   const p = { elements, devices };
@@ -116,14 +162,16 @@ export function relayout(p, dialect, change, T) {
   const n = DEVICES[dialect].layouts[next.layout].rects.length;
   next.screens = Array.from({ length: n }, (_, i) => dev.screens[i] || { tone: TONES[i % TONES.length], glow: 1, title: "" });
   const after = deviceScreens(dialect, next);
-  // Template elements are re-flowed from the template's own design for this
-  // device, so switching layouts never compounds: going back to a layout
-  // gives the same arrangement every time. Screens that no longer exist
-  // become side-by-side columns in the last screen.
-  const designed = T ? designedBoxes(T, dialect, after) : null;
+  // Template elements are re-flowed from the template's own design, set by
+  // set, so switching layouts never compounds and never squeezes two
+  // screens' worth into one: extra sets take turns on the screens.
+  const sets = T ? templateSets(T, dialect) : null;
+  const designed = sets ? setBoxes(T, dialect, after, sets) : null;
+  for (let i = p.elements.length - 1; i >= 0; i--) if (p.elements[i].spare === dialect) p.elements.splice(i, 1);
+  if (sets) for (let k = sets.rows.length; k < after.length; k++) p.elements.push(spareFor(dialect, after[k], k));
   let moved = 0;
   for (const e of p.elements) {
-    if (e.off) continue;
+    if (e.off || e.spare) continue;
     if (designed && e.tplIndex != null && designed.has(e.tplIndex)) {
       const b = designed.get(e.tplIndex);
       Object.assign(e, { x: b.x, y: b.y, w: b.w, h: b.h });
@@ -140,20 +188,6 @@ export function relayout(p, dialect, change, T) {
   }
   p.devices[dialect] = next;
   return moved;
-}
-
-// The template's designed rows flowed onto any screens of this device
-function designedBoxes(T, dialect, screens) {
-  const L = (LAYOUTS[T.id] || {})[dialect];
-  if (!L || L.abs) return null;
-  const rows = dialect === "cathode" ? L.panes.map((q) => (Array.isArray(q) && typeof q[0] === "string" ? q[1] : q)) : L.screens.map((q) => q[1]);
-  const n = screens.length;
-  let spec = quietRows(rows, T.elements, (DIALECTS[dialect].layout || {}).quiet);
-  if (spec.length > n) {
-    const rest = spec.slice(n - 1).filter((r) => r && r.length);
-    spec = [...spec.slice(0, n - 1), rest.length > 1 ? [rest.map((r) => ({ col: r }))] : rest[0] || null];
-  }
-  return flowScreens(dialect, screens, spec, T.elements);
 }
 
 // Where a new element goes: centered in a screen, fitted inside it

@@ -12,7 +12,7 @@ import { MODULES, say, measure, dotted, glassFace, cornerOf } from "./modules.js
 import { DIALECTS } from "./dialects.js";
 import { hash1, hexA, pad, rrect } from "./util.js";
 import { consoleChrome, housing } from "./console.js";
-import { deviceScreens, ownerOf, PHOSPHORS } from "./devices.js";
+import { deviceScreens, ownerOf, PHOSPHORS, showingSet } from "./devices.js";
 
 export const W = 1920, H = 1080;
 
@@ -177,6 +177,20 @@ export function renderScene(g, project, t, opts) {
   const pw = screens.map((s, i) => powerOf(t - onAt(cath ? 0 : i), rem));
   const tubeP = pw[0] || powerOf(t, rem);
 
+  // taking turns: which set each screen shows now (see devices.js). A
+  // switching screen collapses to a line and opens again on the next set,
+  // with that set's own glass (Mission) or title (Cathode).
+  const setOf = (e) => (e.sets && e.sets[opts.dialect] != null ? e.sets[opts.dialect] : null);
+  const nSets = clear ? 0 : els.reduce((m, e) => (setOf(e) != null ? Math.max(m, setOf(e) + 1) : m), 0);
+  const sh = screens.map((s, i) => (nSets ? showingSet(nSets, screens.length, i, t) : null));
+  screens.forEach((s, i) => {
+    const q = sh[i]; if (!q || q.set < 0) return;
+    if (!cath && dev.setTones && dev.setTones[q.set]) s.tone = dev.setTones[q.set];
+    if (cath && dev.setTitles && q.count > 1) s.title = dev.setTitles[q.set] || "";
+    if (q.k < 1) pw[i] = { ...pw[i], h: Math.min(pw[i].h, q.k * q.k), swap: true };
+  });
+  const hiddenIds = new Set();
+
   // ---- hardware
   if (!clear) {
     if (cath) {
@@ -197,7 +211,7 @@ export function renderScene(g, project, t, opts) {
         bank.h = Math.max(...screens.map((b) => b.y + b.h)) + pad - bank.y;
         const lit = Math.max(...pw.map((p) => p.warm * (p.on ? 1 : 0)));
         consoleChrome(g, D, P, t, { ...opts, title: (opts.fields && opts.fields.title) ? txt(opts.fields.title) : opts.title }, bank, screens, lit);
-      } else housing(g, P, screens);
+      } else housing(g, P, screens, D);
     }
     // the screens themselves
     screens.forEach((s, i) => {
@@ -229,12 +243,16 @@ export function renderScene(g, project, t, opts) {
     for (const k in mod.props) if (!(k in el.props)) el.props[k] = mod.props[k];
     const seed = el.seed ?? (el.seed = seedOf(el.id));
     const own = ownerOf(screens, el) || screens[0];
+    // an element of a set shows only while its screen shows that set
+    const set = setOf(el), q = set != null && set % screens.length === own.i ? sh[own.i] : null;
+    if (q && q.set !== set) { hiddenIds.add(el.id); continue; }
     const p = clear ? powerOf(10, rem) : pw[own.i];
     if (!p.on) continue;
     const ready = clear || opts.noPower ? 0 : onAt(cath ? 0 : own.i) + READY;
     const at0 = printed.has(el.id) ? printed.get(el.id) : el.at;
     const at = Math.max(at0, ready);
-    const lt = t - at;
+    // after a switch the set builds again, quickly, from the moment it came on
+    const lt = q && q.since != null ? q.since - 0.3 - Math.min(1.4, (el.at || 0) * 0.4) : t - at;
     let a = appear(D, lt, seed) * p.warm;
     if (a <= 0) continue;
     g.save();
@@ -242,7 +260,7 @@ export function renderScene(g, project, t, opts) {
       g.beginPath();
       if (own.r) g.roundRect(own.x, own.y, own.w, own.h, own.r); else g.rect(own.x, own.y, own.w, own.h);
       g.clip();
-      if (p.h < 0.999 || p.w < 0.999) { const r = raster(cath ? TUBE : own, p); g.beginPath(); g.rect(r.x, r.y, r.w, r.h); g.clip(); }
+      if (p.h < 0.999 || p.w < 0.999) { const r = raster(cath && !p.swap ? TUBE : own, p); g.beginPath(); g.rect(r.x, r.y, r.w, r.h); g.clip(); }
     }
     g.translate(el.x, el.y);
     g.globalAlpha = a;
@@ -262,5 +280,5 @@ export function renderScene(g, project, t, opts) {
   const glassOf = clear ? [{ x: 0, y: 0, w: W, h: H, r: 0, fx: { glow: 1, tube: 1, noise: 1 }, id: "s0" }]
     : cath ? [{ ...TUBE, r: 0, fx: { glow: 1, tube: 1, noise: 1 }, id: "tube" }]
     : screens.map((s) => ({ x: s.x, y: s.y, w: s.w, h: s.h, r: s.r, fx: { glow: s.glow, tube: 1, noise: 1 }, id: s.id }));
-  return { screens: glassOf, device: screens };
+  return { screens: glassOf, device: screens, hiddenIds };
 }

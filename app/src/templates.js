@@ -558,7 +558,7 @@ TEMPLATES.push(
     id: "wall", group: "film",
     name: "Screen wall",
     use: "A wall of small screens for a set, a wallpaper or a screensaver",
-    blurb: "Eight square screens, one thing on each",
+    blurb: "Eight square screens, each changing every few seconds",
     duration: 12, loop: false, outro: false, live: true,
     beats: [["Power", 0], ["Build", 0.6], ["Hold", 2.6]],
     fields: [
@@ -576,6 +576,15 @@ TEMPLATES.push(
       E("titlecard", 0, 0, 600, 600, 0.8, "signal", { word: "{word2}", code: "{code2}" }),
       E("wireframe", 0, 0, 600, 600, 0.9, "vector", { shape: "globe" }),
       E("numtable", 0, 0, 600, 600, 1.0, "signal", { rows: 22, note: "COS4; TAN3; (485G)(I184)" }),
+      // the second round: each screen alternates with one of these
+      E("titlecard", 0, 0, 600, 600, 0.3, "signal", { word: "COM", code: "CM7: 52-TX" }),
+      E("graph", 0, 0, 600, 420, 0.4, "vector", { label: "EV-2", kind: "surface" }),
+      E("numtable", 0, 0, 600, 600, 0.5, "signal", { rows: 14, note: "TRIG: REG(9907);(36)" }),
+      E("wireframe", 0, 0, 600, 600, 0.6, "vector", { shape: "lattice" }),
+      E("wireframe", 0, 0, 600, 600, 0.7, "vector", { shape: "station" }),
+      E("radar", 0, 0, 600, 600, 0.8, "vector", { label: "", range: "", blips: 8 }),
+      E("titlecard", 0, 0, 600, 600, 0.9, "signal", { word: "DMG", code: "RTE: 39-87" }),
+      E("terrain", 0, 0, 600, 600, 1.0, "vector", { site: "LZ 9", speed: 0.7 }),
     ],
   },
 );
