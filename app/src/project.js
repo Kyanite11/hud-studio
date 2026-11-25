@@ -7,6 +7,7 @@
 import { LAYOUTS } from "./layouts.js";
 import { DEVICES, deviceScreens, flowScreens, ownerOf, remapBox, innerOf } from "./devices.js";
 import { nextId } from "./util.js";
+import { DIALECTS } from "./dialects.js";
 
 // default glass for new screens: a varied wall, like the film
 const TONES = ["deep", "glass", "blue", "violet", "lilac", "jade", "vermilion", "periwinkle"];
@@ -24,6 +25,19 @@ export function templateDevices(T) {
   };
 }
 
+// A dialect may leave some filler types out of its template layouts
+// (D.layout.quiet). They stay in the gallery; templates just don't use them.
+function quietRows(rows, els, quiet) {
+  if (!quiet || !quiet.length) return rows;
+  const keep = (i) => !quiet.includes(els[i].type);
+  const cell = (c) => typeof c === "number" ? (keep(c) ? c : null)
+    : Array.isArray(c) ? ((c = c.filter(keep)).length ? c : null)
+    : c && c.col ? ((c = { col: list(c.col) }).col.length ? c : null) : null;
+  const row = (r) => Array.isArray(r) ? ((r = r.map(cell).filter((x) => x != null)).length ? r : null) : cell(r);
+  const list = (rs) => (rs || []).map(row).filter((x) => x != null);
+  return rows.map((rs) => (rs ? list(rs) : rs));
+}
+
 // Boxes for every template element on one device: index -> box | null
 function templateBoxes(T, dialect, dev) {
   const L = (LAYOUTS[T.id] || {})[dialect];
@@ -31,7 +45,7 @@ function templateBoxes(T, dialect, dev) {
   if (!L) return out;
   if (L.abs) { for (const i of L.abs) { const e = T.elements[i]; out.set(i, { x: e.x, y: e.y, w: e.w, h: e.h }); } return out; }
   const rows = dialect === "cathode" ? L.panes.map((p) => (Array.isArray(p) && typeof p[0] === "string" ? p[1] : p)) : L.screens.map((s) => s[1]);
-  return flowScreens(dialect, deviceScreens(dialect, dev), rows, T.elements);
+  return flowScreens(dialect, deviceScreens(dialect, dev), quietRows(rows, T.elements, (DIALECTS[dialect].layout || {}).quiet), T.elements);
 }
 
 // A fresh project from a template: elements with a box per dialect
@@ -134,10 +148,10 @@ function designedBoxes(T, dialect, screens) {
   if (!L || L.abs) return null;
   const rows = dialect === "cathode" ? L.panes.map((q) => (Array.isArray(q) && typeof q[0] === "string" ? q[1] : q)) : L.screens.map((q) => q[1]);
   const n = screens.length;
-  let spec = rows;
-  if (rows.length > n) {
-    const rest = rows.slice(n - 1).filter((r) => r && r.length);
-    spec = [...rows.slice(0, n - 1), rest.length > 1 ? [rest.map((r) => ({ col: r }))] : rest[0] || null];
+  let spec = quietRows(rows, T.elements, (DIALECTS[dialect].layout || {}).quiet);
+  if (spec.length > n) {
+    const rest = spec.slice(n - 1).filter((r) => r && r.length);
+    spec = [...spec.slice(0, n - 1), rest.length > 1 ? [rest.map((r) => ({ col: r }))] : rest[0] || null];
   }
   return flowScreens(dialect, screens, spec, T.elements);
 }

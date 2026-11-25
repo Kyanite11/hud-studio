@@ -29,7 +29,7 @@ export const DIALECTS = {
       dim: "#c3cdd1",
       faint: "#8a979c",
       alert: "#ffb347",
-      lamp: "#4fc4f2",
+      lamp: "#e3edf0",
       bezelHi: "#2c383d",   // machined housing
       bezelLo: "#12191c",
       bezelEdge: "#b4cfda",
@@ -51,7 +51,8 @@ export const DIALECTS = {
     shape: { pane: "glass", radius: 0.07, radiusPx: 30, frame: "hairline", marks: "cross", image: "duotone", cursor: "none", gauge: "hairline" },
     motion: { step: 0, on: "fade", onDur: 0.3, cps: 26, rot: 0.16, sweep: 4.5 },
     // The device (screens, housing, console) is in devices.js.
-    layout: {},
+    // templates leave these fillers out on this device (still in the gallery)
+    layout: { quiet: ["lamps", "datastream"] },
     surface: {
       // Crisp, like the film: no grain, noise, flicker, scanlines or mask.
       // Only a soft glass glow and a slight bloom on the vector lines.
