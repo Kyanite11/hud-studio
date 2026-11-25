@@ -21,6 +21,9 @@ const across = (n, x, y, w, h, gap) => {
   return Array.from({ length: n }, (_, i) => [Math.round(x + i * (cw + gap)), y, Math.round(cw), h]);
 };
 
+// a 2 x 2 group of square screens: x, y, side, gap
+const grid2 = (x, y, d, gap) => [[x, y, d, d], [x + d + gap, y, d, d], [x, y + d + gap, d, d], [x + d + gap, y + d + gap, d, d]];
+
 export const DEVICES = {
   mission: {
     name: "Mission console", unit: "Screen", units: "Screens", grid: 16,
@@ -32,9 +35,13 @@ export const DEVICES = {
       "2s": { name: "2 stacked", rects: [[48, 48, 1824, 464], [48, 568, 1824, 464]], con: [[226, 205, 1468, 273], [226, 510, 1468, 273]] },
       "3": { name: "3 screens", rects: across(3, 48, 48, 1824, 984, 56), con: across(3, 226, 252, 1468, 484, 30) },
       "12": { name: "1 + 2", rects: [[48, 48, 1116, 984], [1220, 48, 652, 464], [1220, 568, 652, 464]], con: [[226, 205, 922, 578], [1179, 205, 516, 273], [1179, 510, 516, 273]] },
+      // the screen wall: square screens in groups of four on a dark wall,
+      // after the bank of screens around the ship's computer
+      wall4: { name: "Wall of 4", rects: grid2(500, 80, 440, 40) },
+      wall8: { name: "Wall of 8", rects: [...grid2(84, 142, 380, 36), ...grid2(1040, 142, 380, 36)] },
       overlay: { name: "Overlay", rects: [[0, 0, AW, AH]], clear: true, hidden: true },
     },
-    order: ["1", "2", "2s", "3", "12"],
+    order: ["1", "2", "2s", "3", "12", "wall4", "wall8"],
   },
   cathode: {
     name: "Cathode terminal", unit: "Pane", units: "Panes", grid: CELL,
@@ -77,7 +84,7 @@ export function deviceScreens(dialect, dev) {
   return rects.map(([x, y, w, h], i) => ({
     i, id: "s" + i, x, y, w, h, clear: !!L.clear,
     name: `${D.unit} ${i + 1}`,
-    tone: (own[i] && own[i].tone) || (i === 0 ? "deep" : ["glass", "blue", "violet"][(i - 1) % 3]),
+    tone: (own[i] && own[i].tone) || ["deep", "glass", "blue", "violet", "lilac", "jade", "vermilion", "periwinkle"][i % 8],
     glow: own[i] && own[i].glow != null ? own[i].glow : 1,
     title: (own[i] && own[i].title) || "",
   }));

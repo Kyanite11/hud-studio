@@ -293,3 +293,76 @@ def("skydome", {
 });
 
 LIBRARY_ORDER.push("dsn", "orrery", "aurora", "kpbars", "skydome");
+
+// ---------------------------------------------------------- title card
+// One big wide word on the glass with a small code above it, like the
+// lettered screens on the ship's computer wall ("MRN: 80-EJ" over "ATM").
+// Useful as a stream card: BRB, LIVE, a channel tag.
+def("titlecard", {
+  label: "Title card", group: "Text", w: 600, h: 600, color: "signal",
+  props: { word: "ATM", code: "MRN: 80-EJ" },
+  fields: [
+    { key: "word", label: "Word" },
+    { key: "code", label: "Code above" },
+  ],
+  draw(c) {
+    const { w, h, P, el, lt } = c, p = el.props;
+    const t = stepT(c, lt);
+    const word = String(c.txt(p.word) || "").toUpperCase(), code = String(c.txt(p.code) || "").toUpperCase();
+    const x = w * 0.1, size = fit(c, word, "display", h * 0.42, w * 0.8);
+    const base = h * 0.5 + size * 0.36;
+    if (code && t > 0.05) {
+      const n = Math.floor(clamp((t - 0.05) / 0.5) * code.length);
+      say(c, code.slice(0, n), x + 2, base - size * 0.95, { size: Math.max(12, size * 0.2), color: P.dim });
+    }
+    if (t > 0.35) say(c, word, x, base, { role: "display", size, color: c.col, alpha: clamp((t - 0.35) / 0.25) });
+  },
+});
+
+// -------------------------------------------------------- number table
+// Columns of figures under a rule, the way the ship's computer lists its
+// telemetry: a short block above, a dense table below. Figures are seeded
+// and a few change now and then, so the screen is never quite still.
+def("numtable", {
+  label: "Number table", group: "Data", w: 600, h: 600, color: "signal",
+  props: { rows: 18, note: "" },
+  fields: [
+    { key: "rows", label: "Rows", kind: "number", min: 6, max: 30, step: 1 },
+    { key: "note", label: "Note above", tip: "A line of text above the figures; blank for none" },
+  ],
+  draw(c) {
+    const { g, w, h, P, D, el, lt, seed } = c, p = el.props;
+    const t = stepT(c, lt);
+    const body = clamp(Math.round(+p.rows || 18), 6, 30), head = Math.max(3, Math.round(body / 3));
+    const note = String(c.txt(p.note) || "").toUpperCase();
+    const lines = body + head + (note ? 2 : 0) + 1.5;
+    const rh = h / lines, size = rh * 0.7;
+    const r = (i) => hash1(i * 7.13 + seed * 0.37);
+    // every so often a few cells roll over to new figures
+    const tick = Math.floor(t * 1.5);
+    const num = (i, digits) => {
+      const roll = r(i * 3 + 1) < 0.12 ? tick : 0;
+      return String(Math.floor(r(i + roll * 101) * 10 ** digits)).padStart(digits, "0");
+    };
+    const dec = (i) => { const v = r(i + 0.5); return v < 0.4 ? "." + String(Math.floor(v * 99)).padStart(2, "0") : (v * 9.9).toFixed(1); };
+    let y = rh;
+    const shown = Math.floor(clamp(t / 1.2) * (head + body + 2));
+    let row = 0;
+    if (note) { if (row++ < shown) say(c, note, 0, y, { size, color: c.col }); y += rh * 2; }
+    for (let i = 0; i < head; i++, y += rh) {
+      if (row++ >= shown) return;
+      say(c, num(i * 11, 5), w * 0.62, y, { size, color: c.col, align: "right" });
+      say(c, num(i * 11 + 5, 3), w, y, { size, color: c.col, align: "right" });
+    }
+    y += rh * 0.1;
+    g.strokeStyle = hexA(c.col, 0.9); g.lineWidth = D.line.hair;
+    g.beginPath(); g.moveTo(0, Math.round(y - rh * 0.55) + 0.5); g.lineTo(w * clamp(t / 0.8), Math.round(y - rh * 0.55) + 0.5); g.stroke();
+    y += rh * 0.5;
+    const cols = [[0.26, (i) => num(i, 7)], [0.38, (i) => num(i + 2, 2)], [0.58, (i) => num(i + 3, 4)], [0.8, (i) => dec(i + 4)], [1, (i) => num(i + 5, 2)]];
+    for (let i = 0; i < body; i++, y += rh) {
+      if (row++ >= shown) return;
+      for (const [fx, f] of cols) say(c, f(100 + i * 13), w * fx, y, { size, color: c.col, align: "right" });
+    }
+  },
+});
+LIBRARY_ORDER.push("titlecard", "numtable");

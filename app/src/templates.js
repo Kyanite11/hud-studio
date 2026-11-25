@@ -553,6 +553,31 @@ TEMPLATES.push(
       E("table", 980, 590, 800, 400, 1.6, "signal", { header: "NEXT PASSES", rows: "{passes0.when}  {passes0.name}  {passes0.maxEl}  {passes0.dur}\n{passes1.when}  {passes1.name}  {passes1.maxEl}  {passes1.dur}\n{passes2.when}  {passes2.name}  {passes2.maxEl}  {passes2.dur}\n{passes3.when}  {passes3.name}  {passes3.maxEl}  {passes3.dur}\n{passes4.when}  {passes4.name}  {passes4.maxEl}  {passes4.dur}\n{passes5.when}  {passes5.name}  {passes5.maxEl}  {passes5.dur}", highlight: 0 }),
     ],
   },
+  // ------------------------------------------------------- screen wall --
+  {
+    id: "wall", group: "film",
+    name: "Screen wall",
+    use: "A wall of small screens for a set, a wallpaper or a screensaver",
+    blurb: "Eight square screens, one thing on each",
+    duration: 12, loop: false, outro: false, live: true,
+    beats: [["Power", 0], ["Build", 0.6], ["Hold", 2.6]],
+    fields: [
+      { key: "word1", label: "First card", value: "ATM" },
+      { key: "code1", label: "First card code", value: "MRN: 80-EJ" },
+      { key: "word2", label: "Second card", value: "VEH" },
+      { key: "code2", label: "Second card code", value: "LIN: 86-QW" },
+    ],
+    elements: [
+      E("terrain", 0, 0, 600, 600, 0.3, "vector", { site: "TRAJ 04", speed: 0.4 }),
+      E("numtable", 0, 0, 600, 600, 0.4, "signal", { rows: 18 }),
+      E("radar", 0, 0, 600, 600, 0.5, "vector", { label: "", range: "", blips: 5 }),
+      E("titlecard", 0, 0, 600, 600, 0.6, "signal", { word: "{word1}", code: "{code1}" }),
+      E("graph", 0, 0, 600, 420, 0.7, "vector", { label: "BL78", kind: "line" }),
+      E("titlecard", 0, 0, 600, 600, 0.8, "signal", { word: "{word2}", code: "{code2}" }),
+      E("wireframe", 0, 0, 600, 600, 0.9, "vector", { shape: "globe" }),
+      E("numtable", 0, 0, 600, 600, 1.0, "signal", { rows: 22, note: "COS4; TAN3; (485G)(I184)" }),
+    ],
+  },
 );
 
 // A blank layout for building your own (Advanced, New layout). Not listed

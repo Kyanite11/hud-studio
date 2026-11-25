@@ -32,6 +32,10 @@ export const LAYOUTS = {
     mission: { layout: "overlay", abs: [0] },
     cathode: { layout: "overlay", abs: [0] },
   },
+  wall: {
+    mission: { layout: "wall8", screens: [["blue", [[0]]], ["cyan", [[1]]], ["lilac", [[2]]], ["vermilion", [[3]]], ["violet", [[4]]], ["field", [[5]]], ["deep", [[6]]], ["glass", [[7]]]] },
+    cathode: { layout: "header3", panes: [[[3]], [[1]], [[2], [6]], [[4], [7]]] },
+  },
   soon: {
     mission: { layout: "2", screens: [["deep", [[0], [3]]], ["glass", [[1], [4], [5], [6], [7], [8], [9]]]] },
     cathode: { layout: "split", panes: [[[0], [3]], ["Standby", [[4], [5], [6], [7], [8]]]] },

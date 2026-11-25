@@ -8,6 +8,8 @@ import { LAYOUTS } from "./layouts.js";
 import { DEVICES, deviceScreens, flowScreens, ownerOf, remapBox, innerOf } from "./devices.js";
 import { nextId } from "./util.js";
 
+// default glass for new screens: a varied wall, like the film
+const TONES = ["deep", "glass", "blue", "violet", "lilac", "jade", "vermilion", "periwinkle"];
 export const DIALECT_IDS = ["mission", "cathode"];
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
@@ -98,7 +100,7 @@ export function relayout(p, dialect, change, T) {
   const before = deviceScreens(dialect, dev);
   const next = { ...dev, ...change };
   const n = DEVICES[dialect].layouts[next.layout].rects.length;
-  next.screens = Array.from({ length: n }, (_, i) => dev.screens[i] || { tone: ["deep", "glass", "blue"][i % 3], glow: 1, title: "" });
+  next.screens = Array.from({ length: n }, (_, i) => dev.screens[i] || { tone: TONES[i % TONES.length], glow: 1, title: "" });
   const after = deviceScreens(dialect, next);
   // Template elements are re-flowed from the template's own design for this
   // device, so switching layouts never compounds: going back to a layout
@@ -157,6 +159,6 @@ export function blankDevices(dialect, layout, con) {
   const n = DEVICES[dialect].layouts[layout].rects.length;
   d[dialect] = dialect === "cathode"
     ? { layout, phosphor: "green", screens: Array.from({ length: n }, () => ({ title: "" })) }
-    : { layout, console: !!con, screens: Array.from({ length: n }, (_, i) => ({ tone: ["deep", "glass", "blue"][i % 3], glow: 1, title: "" })) };
+    : { layout, console: !!con, screens: Array.from({ length: n }, (_, i) => ({ tone: TONES[i % TONES.length], glow: 1, title: "" })) };
   return d;
 }
