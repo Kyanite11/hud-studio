@@ -88,3 +88,83 @@ export function moonCanvas(size, phase, style, tint, cell = 4) {
   if (cache.size > 6) cache.delete(cache.keys().next().value);
   return cv;
 }
+
+// ---- the Moon as linework (Mission): contour lines traced from the same
+// lunar map, so the maria outlines are the real ones; the seas hatched; the
+// major craters as rings; a faint graticule. Local coords, center 0,0,
+// radius R. Cached per size; null until the map has loaded.
+const CRATERS = [ // name, lat, lon, diameter km
+  ["Tycho", -43.3, -11.2, 85], ["Copernicus", 9.6, -20.1, 93], ["Kepler", 8.1, -38.0, 32], ["Aristarchus", 23.7, -47.4, 40],
+  ["Plato", 51.6, -9.4, 101], ["Clavius", -58.4, -14.4, 225], ["Grimaldi", -5.2, -68.3, 173], ["Langrenus", -8.9, 61.0, 132],
+  ["Petavius", -25.3, 60.4, 177], ["Theophilus", -11.4, 26.4, 100], ["Archimedes", 29.7, -4.0, 83], ["Ptolemaeus", -9.3, -1.9, 154],
+];
+const lineCache = new Map();
+export function moonLines(R) {
+  if (!moonReady()) return null;
+  R = Math.max(20, Math.round(R));
+  if (lineCache.has(R)) return lineCache.get(R);
+  const lumAt = (nx, ny) => {
+    const nz = Math.sqrt(Math.max(0, 1 - nx * nx - ny * ny));
+    const lon = Math.atan2(nx, nz), lat = Math.asin(Math.max(-1, Math.min(1, ny)));
+    const u = Math.floor((0.5 + lon / (Math.PI * 2)) * map.w) % map.w;
+    const v = Math.min(map.h - 1, Math.floor((0.5 - lat / Math.PI) * map.h));
+    return map.lum[v * map.w + u];
+  };
+  // a smoothed grid of albedo over the disk
+  const N = 140, val = new Float32Array((N + 1) * (N + 1)), inDisk = [];
+  for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+    const nx = (i / N) * 2 - 1, ny = 1 - (j / N) * 2;
+    let s = 0, n = 0;
+    if (nx * nx + ny * ny < 0.995) {
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = nx + dx * 0.006, y = ny + dy * 0.006; if (x * x + y * y < 1) { s += lumAt(x, y); n++; } }
+    }
+    const v = n ? s / n : 1;
+    val[j * (N + 1) + i] = v; if (n) inDisk.push(v);
+  }
+  inDisk.sort((a, b) => a - b);
+  const q = (p) => inDisk[Math.floor(p * (inDisk.length - 1))];
+  const thr = [q(0.3), q(0.14)];
+  const P = (i, j) => [(i / N) * 2 * R - R, (j / N) * 2 * R - R];
+  // marching squares
+  const contour = (th) => {
+    const path = new Path2D();
+    const at = (i, j) => val[j * (N + 1) + i];
+    const lerpP = (a, b, va, vb) => { const k = (th - va) / (vb - va || 1e-6); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; };
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const v0 = at(i, j), v1 = at(i + 1, j), v2 = at(i + 1, j + 1), v3 = at(i, j + 1);
+      const c = (v0 < th) | ((v1 < th) << 1) | ((v2 < th) << 2) | ((v3 < th) << 3);
+      if (c === 0 || c === 15) continue;
+      const p0 = P(i, j), p1 = P(i + 1, j), p2 = P(i + 1, j + 1), p3 = P(i, j + 1);
+      const e = [lerpP(p0, p1, v0, v1), lerpP(p1, p2, v1, v2), lerpP(p2, p3, v2, v3), lerpP(p3, p0, v3, v0)];
+      const segs = { 1: [[3, 0]], 2: [[0, 1]], 3: [[3, 1]], 4: [[1, 2]], 5: [[3, 0], [1, 2]], 6: [[0, 2]], 7: [[3, 2]], 8: [[2, 3]], 9: [[0, 2]], 10: [[0, 1], [2, 3]], 11: [[1, 2]], 12: [[1, 3]], 13: [[0, 1]], 14: [[0, 3]] }[c];
+      for (const [a, b] of segs) { path.moveTo(e[a][0], e[a][1]); path.lineTo(e[b][0], e[b][1]); }
+    }
+    return path;
+  };
+  // hatching across the seas
+  const hatch = new Path2D(), gap = Math.max(4, R / 34), step = Math.max(1.5, R / 160);
+  for (let d = -2 * R; d < 2 * R; d += gap) {
+    let on = null;
+    for (let s = -1.5 * R; s <= 1.5 * R; s += step) {
+      const x = (s + d) / Math.SQRT2, y = (s - d) / Math.SQRT2, nx = x / R, ny = -y / R;
+      const inside = nx * nx + ny * ny < 0.98 && lumAt(nx, ny) < thr[0];
+      if (inside && !on) on = [x, y];
+      if (!inside && on) { hatch.moveTo(on[0], on[1]); hatch.lineTo(x, y); on = null; }
+    }
+  }
+  // graticule and craters (orthographic)
+  const grid = new Path2D(), craters = new Path2D(), rad = Math.PI / 180;
+  const proj = (lat, lon) => [R * Math.cos(lat) * Math.sin(lon), -R * Math.sin(lat), Math.cos(lat) * Math.cos(lon)];
+  for (let lon = -60; lon <= 60; lon += 30) for (let k = 0; k <= 36; k++) { const [x, y] = proj((-90 + k * 5) * rad, lon * rad); k ? grid.lineTo(x, y) : grid.moveTo(x, y); }
+  for (let lat = -60; lat <= 60; lat += 30) for (let k = 0; k <= 36; k++) { const [x, y] = proj(lat * rad, (-90 + k * 5) * rad); k ? grid.lineTo(x, y) : grid.moveTo(x, y); }
+  for (const [, lat, lon, dkm] of CRATERS) {
+    const [x, y, z] = proj(lat * rad, lon * rad); if (z <= 0.05) continue;
+    const r = (dkm / 2 / 1737.4) * R, ang = Math.atan2(y, x);
+    craters.moveTo(x + Math.cos(ang) * r * z, y + Math.sin(ang) * r * z);
+    craters.ellipse(x, y, r * z, r, ang, 0, Math.PI * 2);
+  }
+  const out = { seas: contour(thr[0]), deep: contour(thr[1]), hatch, grid, craters };
+  lineCache.set(R, out);
+  if (lineCache.size > 6) lineCache.delete(lineCache.keys().next().value);
+  return out;
+}

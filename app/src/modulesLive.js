@@ -3,7 +3,7 @@
 // clock. Like every module they read style from the dialect and draw in
 // their own box; data comes from c.data (see live.js).
 
-import { moonCanvas } from "./moonmap.js";
+import { moonCanvas, moonLines } from "./moonmap.js";
 import { def, say, measure, fit, fitPx, setFont, sayNum, stepT, cross, dotted, tag, LIBRARY_ORDER } from "./modules.js";
 import { THREE, V, polyline, circle, group, drawVector, sceneFor } from "./vector.js";
 import { clamp, hexA, line, easeOut, lerp, hash1 } from "./util.js";
@@ -313,9 +313,29 @@ def("moon", {
     else { g.beginPath(); g.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); g.stroke(); }
     if (t < 0.8) return;
     const a = clamp((t - 0.8) / 0.8);
-    // the real Moon from NASA's lunar map, lit for tonight's phase
+    // the real Moon from NASA's lunar map, lit for tonight's phase: Cathode
+    // prints it as phosphor dither; Mission draws it as linework traced from
+    // the same map (seas, craters, graticule), the dark side faint
     const scl = Math.abs(g.getTransform().a) || 1;
-    const real = moonCanvas(r * 2 * scl, phase, box(c) ? "dither" : "crisp", box(c) ? c.col : P.signal, Math.max(2, Math.round(4 * scl)));
+    const real = box(c) ? moonCanvas(r * 2 * scl, phase, "dither", c.col, Math.max(2, Math.round(4 * scl))) : null;
+    const ml = !box(c) ? moonLines(r) : null;
+    if (ml) {
+      const lit = litPath(cx, cy, r, phase).path;
+      const draw = (alpha) => {
+        g.save(); g.translate(cx, cy);
+        g.lineWidth = D.line.hair;
+        g.strokeStyle = hexA(c.col, 0.22 * alpha); g.stroke(ml.grid);
+        g.strokeStyle = hexA(c.col, 0.45 * alpha); g.stroke(ml.hatch);
+        g.strokeStyle = hexA(c.col, 0.95 * alpha); g.stroke(ml.seas);
+        g.strokeStyle = hexA(c.col, 0.6 * alpha); g.stroke(ml.deep);
+        g.strokeStyle = hexA(c.col, 0.85 * alpha); g.stroke(ml.craters);
+        g.restore();
+      };
+      g.save(); g.clip(lit); draw(a); g.restore();
+      // the night side, faint
+      const night = new Path2D(); night.rect(cx - r - 2, cy - r - 2, r * 2 + 4, r * 2 + 4); night.addPath(lit);
+      g.save(); g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.clip(); g.clip(night, "evenodd"); draw(a * 0.25); g.restore();
+    }
     if (real) {
       g.save();
       // Cathode prints it top to bottom in rows
@@ -325,7 +345,7 @@ def("moon", {
     }
     const { path, k: tk, s } = litPath(cx, cy, r, phase);
     g.save(); g.clip(path);
-    if (real) { /* drawn above */ } else if (box(c)) {
+    if (real || ml) { /* drawn above */ } else if (box(c)) {
       const dots = new Path2D();
       for (let y = cy - r; y < cy + r; y += 9) for (let x = cx - r + ((y / 9) % 2 ? 4.5 : 0); x < cx + r; x += 9) dots.rect(Math.round(x) - 1.5, Math.round(y) - 1.5, 3, 3);
       g.globalAlpha *= a; g.fillStyle = c.col; g.fill(dots);
@@ -347,7 +367,7 @@ def("moon", {
     }
     g.restore();
     // terminator curve (the drawn moon only; the real one shows its own)
-    if (!real) {
+    if (!real && phase > 0.02 && phase < 0.98) {
       g.strokeStyle = hexA(P.mark, 0.8); g.lineWidth = D.line.hair;
       g.beginPath(); g.ellipse(cx, cy, Math.abs(tk) * r, r, 0, -Math.PI / 2, Math.PI / 2, (tk * s) < 0); g.stroke();
     }
