@@ -1076,6 +1076,10 @@ function deviceControls() {
       return b;
     }));
     kids.push(el("div", { class: "row" }, lblTip("Mount", "What the screens are set into"), con));
+    if (!dev.console) kids.push(el("div", { class: "row" }, lblTip("Margin", "How much metal shows round the screens"),
+      choiceButtons({ label: "Margin", options: [["std", "Standard"], ["tight", "Tight"]] }, () => (dev.tight ? "tight" : "std"),
+        (v) => { if (!!dev.tight !== (v === "tight")) applyDevice({ tight: v === "tight" }, v === "tight" ? "Tight margin" : "Standard margin"); },
+        (v) => { if (!!dev.tight !== (v === "tight")) previewChange({ tight: v === "tight" }); else endPreview(); })));
   } else {
     const wrap = el("div", { class: "chips" });
     for (const id of PHOSPHOR_ORDER) {
@@ -1087,6 +1091,9 @@ function deviceControls() {
       wrap.append(b);
     }
     kids.push(el("div", { class: "row" }, lblTip("Phosphor", "The color the tube glows"), wrap));
+    kids.push(el("div", { class: "row" }, lblTip("Backdrop", "Fill: the tube's glass runs to the edges of the frame (best for wallpapers). Black: a dark margin round the tube"),
+      choiceButtons({ label: "Backdrop", options: [["fill", "Fill"], ["black", "Black"]] }, () => dev.backdrop || "fill",
+        (v) => { checkpoint(); dev.backdrop = v; post.resetTrail(); changed(); }, (v) => { dev.backdrop = v; post.resetTrail(); repaint(); })));
   }
   // only when this template has more displays than the device has screens
   const nSets = state.elements.reduce((m, e) => (e.sets && e.sets[d] != null ? Math.max(m, e.sets[d] + 1) : m), 0);

@@ -80,7 +80,13 @@ export function layoutDef(dialect, id) {
 export function deviceScreens(dialect, dev) {
   const D = DEVICES[dialect] || DEVICES.mission;
   const L = layoutDef(dialect, dev && dev.layout);
-  const rects = dev && dev.console && L.con ? L.con : L.rects;
+  let rects = dev && dev.console && L.con ? L.con : L.rects;
+  // Mission's tight margin: the screens spread out to 16 px from the edges
+  // instead of 48 (more screen, less metal), gaps growing with them
+  if (dialect === "mission" && dev && dev.tight && !dev.console && !L.clear) {
+    const sx = (AW - 32) / (AW - 96), sy = (AH - 32) / (AH - 96), q = (v) => Math.round(v / 2) * 2;
+    rects = rects.map(([x, y, w, h]) => [q(16 + (x - 48) * sx), q(16 + (y - 48) * sy), q(w * sx), q(h * sy)]);
+  }
   const own = (dev && dev.screens) || [];
   return rects.map(([x, y, w, h], i) => ({
     i, id: "s" + i, x, y, w, h, clear: !!L.clear,

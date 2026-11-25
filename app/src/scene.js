@@ -302,7 +302,9 @@ export function renderScene(g, project, t, opts) {
   // what the surface pass treats as glass: Mission's screens (each with its
   // own glow), or the whole Cathode tube
   const glassOf = clear ? [{ x: 0, y: 0, w: W, h: H, r: 0, fx: { glow: 1, tube: 1, noise: 1 }, id: "s0" }]
-    : cath ? [{ ...TUBE, r: 0, fx: { glow: 1, tube: 1, noise: 1 }, id: "tube" }]
+    // Cathode "Fill" (the default): the glass runs to the edges of the frame,
+    // so the terminal never floats in black; "Black" keeps the margin dark
+    : cath ? [{ ...(dev.backdrop === "black" ? TUBE : { x: 0, y: 0, w: W, h: H }), r: 0, fx: { glow: 1, tube: 1, noise: 1 }, id: "tube" }]
     : screens.map((s) => ({ x: s.x, y: s.y, w: s.w, h: s.h, r: s.r, fx: { glow: s.glow, tube: 1, noise: 1 }, id: s.id }));
   return { screens: glassOf, device: screens, hiddenIds };
 }
