@@ -21,7 +21,7 @@ const SIREN_HEADS = {
   console: "Flight operations", docking: "Approach control", weather: "Meteorology", iss: "Orbital tracking",
   launches: "Launch control", sky: "Astronomy", quakes: "Seismic watch", mclock: "Mission time",
   dsn: "Deep space network", orrery: "Solar system", spacewx: "Solar activity", passes: "Satellite watch",
-  wall: "Central command", lowerthird: "Operations",
+  wall: "Central command", lowerthird: "Operations", idcheck: "Personnel records",
 };
 export const sirenHead = (id) => SIREN_HEADS[id] || "Operations";
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -160,6 +160,7 @@ function fitSets(T, dialect, sets, screens) {
   // neighbour instead: a heading goes on top of what follows it. A screen
   // freed this way gets an ambient display like any spare screen.
   const designed = ins.length === dIns.length && ins.every((r, i) => Math.abs(r.w - dIns[i].w) < 4 && Math.abs(r.h - dIns[i].h) < 4);
+  let lightRows = null;
   if (!designed) {
     const light = (set, at) => {
       if (!set || !set.length) return false;
@@ -199,11 +200,12 @@ function fitSets(T, dialect, sets, screens) {
     // placeholders kept a designed screen still; with sets merged they would
     // only leave a screen blank, so the screen gets ambient displays instead
     if (merged) for (let j = rows.length - 1; j >= 0; j--) if (!rows[j] || !rows[j].length) { rows.splice(j, 1); origin.splice(j, 1); }
+    lightRows = rows.map((r, j) => light(r, j));
   }
   const setOf = new Map();
   const walk = (x, j) => { if (typeof x === "number") setOf.set(x, j); else if (Array.isArray(x)) x.forEach((y) => walk(y, j)); else if (x && x.col) walk(x.col, j); };
   rows.forEach((r, j) => walk(r, j));
-  return { rows, setOf, origin };
+  return { rows, setOf, origin, light: lightRows };
 }
 
 // Template boxes on any screens: set k goes to screen k % n. Sets that
@@ -236,10 +238,10 @@ const SPARES = [
   ["contour", { label: "SITE 12", levels: 7 }], ["notation", { lines: 14, every: 4 }], ["terrain", { site: "TRAJ 04", speed: 0.4 }],
 ];
 const SQUARE = new Set(["radar", "wireframe", "polar", "orbit", "rings"]);
-function spareFor(dialect, screen, k) {
+function spareFor(dialect, screen, k, rect) {
   const list = (DEVICES[dialect] && DEVICES[dialect].spares) || SPARES;
   const [type, props] = list[k % list.length];
-  const r = innerOf(dialect, screen), sq = SQUARE.has(type);
+  const r = rect || innerOf(dialect, screen), sq = SQUARE.has(type);
   const n = snapOf(dialect), q = n ? (v) => Math.round(v / n) * n : (v) => Math.round(v);
   const side = Math.min(r.w, r.h);
   const b = sq ? { x: r.x + (r.w - side) / 2, y: r.y + (r.h - side) / 2, w: side, h: side } : { x: r.x, y: r.y, w: r.w, h: r.h };
@@ -347,7 +349,27 @@ export function relayout(p, dialect, change, T) {
     const count = Array(N).fill(0);
     sets.rows.forEach((r, k) => { if (r && r.length) count[k % N]++; });
     const base = N * Math.ceil(Math.max(S, N) / N) + N;
-    for (let i = 0; i < N; i++) if (count[i] === 1) p.elements.push(spareFor(dialect, after[i], base + i));
+    for (let i = 0; i < N; i++) if (count[i] === 1) {
+      // a set that still leaves its screen nearly empty (a heading the
+      // layout couldn't put with anything) moves to the top, and an ambient
+      // display fills the rest of the screen with it
+      const k = sets.rows.findIndex((r, j) => r && r.length && j % N === i);
+      if (sets.light && sets.light[k] && designed) {
+        const ids = [...sets.setOf].filter(([ix, j]) => j === k && designed.has(ix)).map(([ix]) => ix);
+        const inn = innerOf(dialect, after[i]);
+        const top = Math.min(...ids.map((ix) => designed.get(ix).y)), bot = Math.max(...ids.map((ix) => designed.get(ix).y + designed.get(ix).h));
+        const y0 = bot - top + inn.y + 32, hh = inn.y + inn.h - y0;
+        if (ids.length && hh >= 160) {
+          for (const ix of ids) { const b = designed.get(ix); designed.set(ix, { ...b, y: b.y - top + inn.y }); }
+          const n = snapOf(dialect) || 1, q = (v) => Math.floor(v / n) * n;
+          const sp = spareFor(dialect, after[i], base + i, { x: inn.x, y: Math.ceil(y0 / n) * n, w: inn.w, h: q(hh) });
+          sp.sets = { [dialect]: k };
+          p.elements.push(sp);
+          continue;
+        }
+      }
+      p.elements.push(spareFor(dialect, after[i], base + i));
+    }
     // the default pace: where the template's own displays already take
     // turns, now and then; where they fit, never, so the template stays as
     // designed until you pick a pace (a pace you picked is kept)

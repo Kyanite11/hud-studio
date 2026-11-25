@@ -67,6 +67,11 @@ export const LAYOUTS = {
     cathode: { layout: "header3", panes: [[[9]], ["Burn", [[1]]], ["Craft", [[3]]], ["Trajectory", [[6], [7], [8]]]] },
     siren: { layout: "windows", panes: [["Unit", [[[10, 4]]]], ["Trajectory", [[6], [7], [8]]], ["Burn", [[9, 1]]]] },
   },
+  idcheck: {
+    mission: { layout: "3", screens: [["deep", [[0], [1], [4], [5]]], ["glass", [[6], [7]]], ["blue", [[8], [9], [10]]]] },
+    cathode: { layout: "header3", panes: [[[0, 2], [1]], ["Digitizer", [[4], [5]]], ["Biometric field model", [[7]]], ["Crew roster", [[9], [10]]]] },
+    siren: { layout: "dash", panes: [["Digitizer", [[4], [5]]], ["Crew roster", [[9]]], ["Field model", [[7]]], ["Log", [[10]]]] },
+  },
   docking: {
     mission: { layout: "12", console: false, screens: [["deep", [[1]]], ["glass", [[3]]], ["violet", [[5], [6]]]] },
     cathode: { layout: "sidebar", panes: [["Approach", [[3], [5], [6]]], [[1]]] },

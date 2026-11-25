@@ -378,7 +378,7 @@ export const MACHINE_TYPES = MACHINES.map((m) => m[0]);
 
 for (const [id, label, build, elev, yaw] of MACHINES) {
   def3d(id, {
-    label, group: "Machines", w: 560, h: 560,
+    label, group: "Machines", w: 560, h: 560, object: true,
     props: { label: "", callouts: false },
     fields: [
       { key: "label", label: "Label" },

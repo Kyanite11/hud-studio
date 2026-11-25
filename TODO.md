@@ -43,6 +43,14 @@ The running list of known problems and ideas. Newest at the top of each list. Mo
 - [x] Aesthetic pass, both views: no outlines on thumbnails, tiles, buttons, inputs or cards; grouping by surface and spacing; selection is a quiet fill plus an accent dot (dialects) or accent ring (template thumbnail); sunken segmented tracks with a raised thumb; step numbers as plain small numerals; radii 6 / 10.
 - [ ] Still worth doing: a closer look at the light theme with the new fills, and a hand check at the user's window size.
 
+## Round 19 (user requests 2026-11-25), done
+
+- Done: every 3D object can become any other. The inspector has one Object picker for all 22 (spacecraft, schematics, the original wireframes, the Machines, the head scan); it keeps the box, label and callouts. Reset swaps it back.
+- Done: Reset put an element at the template's raw coordinates (often on the wrong screen); it now uses the box the template has on the current layout.
+- Done: the remaining sparse panels. A heading the layout can't put with anything moves to the top of its screen and a filler display fills the rest of that screen with it. Screens under 12% covered: 113 at the start of round 18, now 9.
+- Done: Identity check template (film group) and three new Scanners elements: ID photo (the photo in the dialect's own treatment, framed on the face, brackets and face markers from the on-device face model), Head scan (contour-slice head, profile line, landmark points, YAW/ELV readout; also in the Object picker), Match roster (records compared one by one, bars, the match picked out, IDENTITY CONFIRMED plate). Designed for Cathode's Header + 3 columns, Siren's Dashboard and Mission's 3 screens. The sample photo is the user's portfolio headshot (app/assets/sample-face.webp), at their offer.
+- Proposed live screens (not built): asteroid close approaches (NASA/JPL CNEOS close-approach API), air traffic over a city (OpenSky Network), the Sun right now (NASA SDO images through each dialect's treatment), air quality (Open-Meteo), tides (NOAA), volcano alerts (USGS).
+
 ## Round 18 (user requests 2026-11-25), done
 
 - Done: Simple view, Pick a screen. The list's scroll box clipped the cards' hover fill and outline on the left; it now has room for them.

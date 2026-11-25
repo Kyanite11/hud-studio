@@ -5,6 +5,7 @@ import { DIALECTS, DIALECT_ORDER, FONT_LOADS } from "./dialects.js";
 import { MODULES, LIBRARY_ORDER, readableFace } from "./modules.js";
 import "./modules3d.js";
 import "./modulesMachines.js";
+import "./modulesId.js";
 import { TEMPLATES, TEMPLATE_GROUPS, templateById } from "./templates.js";
 import { renderScene, paletteOf, W, H } from "./scene.js";
 import { fromTemplate, enter, commit, elementsOn, relayout, placeNew, blankDevices, templateDevices, DIALECT_IDS, layoutFor, sirenHead } from "./project.js";
@@ -1238,6 +1239,38 @@ function surfaceSection() {
 }
 const SHORTCUTS = "Click to select · Shift-click to add · Double-click text to type · Right-click for actions · Esc deselects · Arrows nudge (Shift ×10) · Alt shows distances · Ctrl+' grid · Ctrl+Z / Shift+Ctrl+Z undo, redo · Ctrl+D duplicate · Del removes · ] [ forward, backward · Sliders: double-click resets, Shift-drag for fine control";
 
+// Every 3D object, in one list, so any one on a screen can become any
+// other: spacecraft, schematics, the original wireframes, the machines.
+function objectChoices() {
+  const out = [];
+  const add = (group, type, key, list) => { if (MODULES[type] && list) for (const [v, l] of list) out.push({ group, type, key, v, l }); };
+  add("Spacecraft", "craft", "kind", MODULES.craft && MODULES.craft.kinds);
+  add("Schematics", "schematic", "kind", MODULES.schematic && MODULES.schematic.kinds);
+  add("Wireframes", "wireframe", "shape", MODULES.wireframe && MODULES.wireframe.fields[0].options);
+  for (const t of LIBRARY_ORDER) if (MODULES[t] && MODULES[t].object) out.push({ group: MODULES[t].group, type: t, key: null, v: t, l: MODULES[t].label });
+  return out;
+}
+const objectOf = (e, list) => list.find((o) => o.type === e.type && (!o.key || (e.props[o.key] ?? MODULES[o.type].props[o.key]) === o.v));
+function objectPicker(e) {
+  const list = objectChoices(), cur = objectOf(e, list);
+  if (!cur) return null;
+  const groups = [...new Set(list.map((o) => o.group))];
+  const sel = el("select", { "aria-label": "Object", onchange: (ev) => swapObject(e, list[+ev.target.value]) },
+    groups.map((gname) => el("optgroup", { label: gname }, list.map((o, i) => o.group === gname ? el("option", { value: String(i), selected: o === cur }, o.l) : null).filter(Boolean))));
+  return { key: cur.key, row: el("div", { class: "row" }, lblTip("Object", "Swap it for any other 3D object; it keeps its place, label and callouts"), el("div", { class: "field" }, sel)) };
+}
+function swapObject(e, o) {
+  if (!o) return;
+  checkpoint();
+  const keep = { label: e.props.label || "" };
+  if ("callouts" in e.props) keep.callouts = !!e.props.callouts;
+  e.type = o.type;
+  e.props = { ...clone(MODULES[o.type].props), ...keep };
+  if (o.key) e.props[o.key] = o.v;
+  delete e.__err;
+  buildInspector(); changed();
+}
+
 function buildInspector() {
   const box = $("#inspector");
   const els = selEls();
@@ -1288,6 +1321,7 @@ function buildInspector() {
     return el("div", { class: "field" }, el("span", { class: "unit" }, k.toUpperCase()), inp);
   };
   const bound = boundFields(e);
+  const obj = objectPicker(e);
   const slot = e.props.slot;
   const slotField = slot && (tpl().fields.find((f) => f.slot === slot) || { key: slot, label: "Image", slot });
   box.replaceChildren(...[
@@ -1295,7 +1329,8 @@ function buildInspector() {
       slotField ? el("div", { class: "drops one" }, dropZone(slotField)) : null,
       bound.length ? el("div", { class: "fields" }, bound.map(fieldInput)) : null) : null,
     m.fields.some((f) => !f.when || f.when(e.props)) ? sect(m.label, null,
-      m.fields.filter((f) => !f.when || f.when(e.props)).map((f) => el("div", { class: "row" + (f.kind === "textarea" ? " top" : "") }, lblTip(f.label, f.tip || f.label),
+      obj ? obj.row : null,
+      m.fields.filter((f) => (!f.when || f.when(e.props)) && !(obj && f.key === obj.key)).map((f) => el("div", { class: "row" + (f.kind === "textarea" ? " top" : "") }, lblTip(f.label, f.tip || f.label),
         fieldControl(f, () => e.props[f.key], (v) => { checkpointSoft(); e.props[f.key] = v; dirty = true; if (!state.playing) prerollTo = state.t; save(); thumbsSoon(); },
           (v) => { e.props[f.key] = v; dirty = true; if (!state.playing) prerollTo = state.t; })))) : null,
     D.swatches.length > 1 && usesColor(e) ? sect("Color", D.name + " palette", el("div", { class: "row" }, lblTip("Ink", "The color this element draws in"), colorChips([e]))) : null,
@@ -1509,13 +1544,29 @@ function reorder(dir) {
   changed(); buildInspector();
   toast(dir > 0 ? "Brought forward" : "Sent backward");
 }
+// the template as it opens, moved onto the current layout
+function laidOut(T) {
+  const d = state.dialect, p = fromTemplate(T, d), dv = state.devices[d];
+  relayout(p, d, { layout: dv.layout, console: !!dv.console }, T);
+  return p.elements;
+}
 function resetSelected() {
   const els = selEls(); if (!els.length) return;
   checkpoint();
   const T = tpl();
   for (const e of els) {
-    const o = e.tplIndex != null && T.elements[e.tplIndex] && T.elements[e.tplIndex].type === e.type ? T.elements[e.tplIndex] : null;
-    if (o) Object.assign(e, { x: o.x, y: o.y, w: o.w, h: o.h, at: o.at, color: o.color, props: clone(o.props) });
+    const t0 = e.tplIndex != null ? T.elements[e.tplIndex] : null;
+    // the same element, or a 3D object swapped for another (it swaps back)
+    const o = t0 && (t0.type === e.type || (objectOf(t0, objectChoices()) && objectOf(e, objectChoices()))) ? t0 : null;
+    if (o) {
+      // its box as the template lays it out on this layout, not the
+      // template's raw coordinates (those belong to no particular device)
+      const f = laidOut(T).find((x) => x.tplIndex === e.tplIndex);
+      const b = f && !f.off ? f : e;
+      Object.assign(e, { type: o.type, x: b.x, y: b.y, w: b.w, h: b.h, at: o.at, color: o.color, props: clone(o.props) });
+      if (e.lay) e.lay[state.dialect] = [e.x, e.y, e.w, e.h];
+      if (e.placed) delete e.placed[state.dialect];
+    }
     else e.props = clone(MODULES[e.type].props);
     delete e.__err;
   }
