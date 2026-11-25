@@ -773,3 +773,30 @@ dialog.help { border: 0; background: var(--bg-panel); }
 .linkrow input { border: 0; background: var(--bg-raised); border-radius: var(--rc); }
 .tip { border-radius: var(--rc); }
 .toast { border: 0; border-radius: var(--rk); box-shadow: 0 12px 32px rgba(0,0,0,.35); }
+.row-note { margin: 0 !important; padding-top: 7px; line-height: 1.5; }
+
+/* ---- Round 13: the artboard toolbar follows the UI; one focus ring ---- */
+.toolbar { background: var(--bg-raised); color: var(--text-mid); box-shadow: 0 10px 30px rgba(0,0,0,.3); padding: 0 4px; height: 42px; }
+.toolbar .tbtn { color: var(--text-mid); border-radius: var(--rc); }
+.toolbar .tbtn:hover:not(:disabled) { background: var(--bg-active); color: var(--text-hi); }
+.toolbar .tbtn.tog[aria-pressed="true"] { background: var(--bg-active); color: var(--accent-text); box-shadow: none; }
+.toolbar .tsep { background: var(--line-strong); height: 18px; margin: 0 4px; }
+.toolbar .num { color: var(--text-lo); }
+.gsize button { color: var(--text-lo); border-radius: 5px; }
+.gsize button:hover { background: var(--bg-active); color: var(--text-hi); }
+.gsize button[aria-pressed="true"] { background: var(--bg-active); color: var(--text-hi); }
+.empty-hint { border: 0; background: var(--bg-raised); color: var(--text-mid); border-radius: var(--rc); }
+.empty-hint b { color: var(--text-hi); }
+.mon-foot .tbtn.on, .tbtn.on { color: var(--accent-text); }
+
+/* focus: the field shows one ring; the text box inside it shows none */
+.input input:focus-visible, .input textarea:focus-visible, .field input:focus-visible, .field select:focus-visible, textarea.area:focus-visible, .slider .val:focus-visible { outline: none; }
+.input:focus-within, .field:focus-within, textarea.area:focus { box-shadow: 0 0 0 1.5px var(--accent-soft); background: var(--bg-raised); }
+.input, .field, .drop { transition: background-color 150ms ease, box-shadow 150ms ease; }
+.drop:hover { box-shadow: none; background: var(--bg-active); color: var(--text-hi); }
+.drop.over { box-shadow: 0 0 0 1.5px var(--accent-soft); }
+.drop:focus-visible { outline: none; box-shadow: 0 0 0 1.5px var(--accent-soft); }
+button:focus-visible { outline-offset: 1px; }
+
+/* live: a soft phosphor lamp, the one retro cue in the chrome */
+.led.on { background: var(--lamp); box-shadow: 0 0 6px var(--lamp); }

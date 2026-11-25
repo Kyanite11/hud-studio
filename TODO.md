@@ -43,6 +43,15 @@ The running list of known problems and ideas. Newest at the top of each list. Mo
 - [x] Aesthetic pass, both views: no outlines on thumbnails, tiles, buttons, inputs or cards; grouping by surface and spacing; selection is a quiet fill plus an accent dot (dialects) or accent ring (template thumbnail); sunken segmented tracks with a raised thumb; step numbers as plain small numerals; radii 6 / 10.
 - [ ] Still worth doing: a closer look at the light theme with the new fills, and a hand check at the user's window size.
 
+## Round 13 (user feedback 2026-11-25), done 2026-11-25
+- [x] Switching on every layout: every screen gets something to take turns with (spare screens two ambient displays; a screen with one template display gets an ambient alternate). Default pace: Now and then where the template's displays already take turns or a wall has spare screens; Never where the template fits, so it stays as designed until a pace is picked. A picked pace is kept. Opening a template runs the same pass.
+- [x] Gallery elements that need data the template doesn't load (weather card etc.) draw from the source's sample.
+- [x] A press on the artboard clears any stuck hover preview (gallery ghost, layout or dialect preview), the likely cause of drags that didn't move. Not reproduced by hand.
+- [x] New layout list: no console variants.
+- [x] One focus ring on fields (the browser's own ring on the inner text box was doubling it); drop zone hover is a fill.
+- [x] Artboard toolbar uses the UI's own surfaces; toggles are a fill with an accent icon, no underline.
+- [x] Colour: one signal orange in both modes; live lamps in phosphor green.
+
 ## How layouts work now (2026-11-25)
 
 Every screen a template was designed with is a **set**: elements that are always shown together. Switching layout never squeezes sets together:

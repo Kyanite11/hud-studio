@@ -199,6 +199,8 @@ export function fromTemplate(T, dialect) {
   });
   const p = { elements, devices };
   enter(p, dialect);
+  // the same pass the studio makes on any layout change: alternates and pace
+  relayout(p, dialect, {}, T);
   return p;
 }
 
@@ -269,7 +271,22 @@ export function relayout(p, dialect, change, T) {
   }
   const designed = sets ? setBoxes(T, dialect, after, sets) : null;
   for (let i = p.elements.length - 1; i >= 0; i--) if (p.elements[i].spare === dialect) p.elements.splice(i, 1);
-  if (sets) for (let k = sets.rows.length; k < after.length; k++) p.elements.push(spareFor(dialect, after[k], k));
+  // Every screen can take turns. Spare screens get two ambient displays; a
+  // screen with only one of the template's displays gets an ambient one to
+  // alternate with. Set k shows on screen k % n (setsOnScreen), so extra
+  // sets are numbered from the next multiple of n.
+  if (sets) {
+    const N = after.length, S = sets.rows.length;
+    for (let k = S; k < N; k++) p.elements.push(spareFor(dialect, after[k], k), spareFor(dialect, after[k], k + N));
+    const count = Array(N).fill(0);
+    sets.rows.forEach((r, k) => { if (r && r.length) count[k % N]++; });
+    const base = N * Math.ceil(Math.max(S, N) / N) + N;
+    for (let i = 0; i < N; i++) if (count[i] === 1) p.elements.push(spareFor(dialect, after[i], base + i));
+    // the default pace: where the template's own displays already take
+    // turns, now and then; where they fit, never, so the template stays as
+    // designed until you pick a pace (a pace you picked is kept)
+    if (!dev.holdPicked) next.hold = count.some((c) => c > 1) || S < N ? 60 : 0;
+  }
   let moved = 0;
   for (const e of p.elements) {
     if (e.off || e.spare) continue;

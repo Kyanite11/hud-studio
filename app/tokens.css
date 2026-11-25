@@ -82,7 +82,8 @@
   --text-lo: #6e706f;
   --text-faint: #47494b;
   --warn: #ffb020;        /* errors use amber so they never read as the accent */
-  --accent: #ff4527;      /* vermilion */
+  --accent: #ff5b1a;      /* signal orange, the same in both modes */
+  --lamp: #6fe3a1;        /* phosphor green: live lamps only */
   --accent-ink: #120a08;  /* text on accent fills */
   --acc-l-min: 0.68;      /* accent text is kept at least this light */
   --acc-l-max: 1;
@@ -103,6 +104,7 @@
   --text-faint: #a2a8b0;
   --warn: #9a5b00;
   --accent: #ff5b1a;      /* signal orange */
+  --lamp: #1f9a5b;
   --accent-ink: #16171a;
   --acc-l-min: 0;
   --acc-l-max: 0.6;

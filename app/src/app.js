@@ -103,6 +103,15 @@ function startData() {
     state.liveState[name] = st; updateFieldStatus(); dirty = true; if (st !== "loading") thumbsSoon();
   });
 }
+// Elements added from the gallery may need data the template doesn't load
+// (a weather card in a countdown): they get each source's sample, so every
+// element always draws. The template's own sources stay live.
+const fallback = {}, merged = {};
+function dataFor() {
+  for (const n in SOURCES) if (!state.data[n] && !(n in fallback)) { try { fallback[n] = SOURCES[n].sample(state.fields); } catch { fallback[n] = null; } }
+  for (const n in SOURCES) merged[n] = state.data[n] || fallback[n];
+  return merged;
+}
 // A changed place name: show sample data at once, fetch after typing stops.
 function dataFieldChanged() { clearTimeout(liveTimer); liveTimer = setTimeout(() => live && live.refresh(true), 900); }
 // Thumbnails of other live templates draw from their sample data.
@@ -127,7 +136,7 @@ const post = createPost(screen, { srcW: W, srcH: H, onReady: () => { dirty = tru
 function sceneOpts(dialect, t, forExport) {
   const T = tpl();
   return {
-    dialect, fields: state.fields, data: state.data, images: state.images,
+    dialect, fields: state.fields, data: dataFor(), images: state.images,
     wall: T.live && !forExport ? (Date.now() - state.epoch) / 1000 : null,
     // held live: power-off only at the end of a "play once" video
     outro: forExport && state.recording && state.recording.once, duration: T.duration, title: T.name, build: state.build,
@@ -800,7 +809,17 @@ const toCanvas = (ev) => {
 // hidden and locked layers can't be picked on the artboard (use the layers list)
 const hitTest = (x, y) => { for (let i = state.elements.length - 1; i >= 0; i--) { const q = state.elements[i]; if (q.off || q.__preview || q.hidden || q.locked || notShowing.has(q.id)) continue; if (x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h) return q; } return null; };
 
+// Hover previews (a gallery ghost, a layout or dialect preview) end when the
+// pointer leaves their button; if that never fired, a press on the artboard
+// clears them, so a drag always moves what you see.
+function clearPreviews() {
+  if (state.elements.some((e) => e.__preview)) state.elements = state.elements.filter((e) => !e.__preview);
+  if (state.preview) { state.preview = null; post.resetTrail(); }
+  if (state.previewDialect) { state.previewDialect = null; updateMonitorLabels(); }
+  dirty = true;
+}
 overlay.addEventListener("pointerdown", (ev) => {
+  clearPreviews();
   const [x, y] = toCanvas(ev);
   const handle = ev.target.dataset && ev.target.dataset.h;
   const add = ev.shiftKey || ev.ctrlKey || ev.metaKey;
@@ -1147,15 +1166,17 @@ function deviceControls(part) {
       choiceButtons({ label: "Backdrop", options: [["fill", "Fill"], ["black", "Black"]] }, () => dev.backdrop || "fill",
         (v) => { checkpoint(); dev.backdrop = v; post.resetTrail(); changed(); }, (v) => { dev.backdrop = v; post.resetTrail(); repaint(); })));
   }
-  // only when this template has more displays than the device has screens
-  const nSets = state.elements.reduce((m, e) => (e.sets && e.sets[d] != null ? Math.max(m, e.sets[d] + 1) : m), 0);
-  if (nSets > screensNow().length) {
-    more.push(el("div", { class: "row" }, lblTip("Switching", `How often each ${unitName().toLowerCase()} changes to its next display. Each one keeps its own timing, so they never change together`),
-      choiceButtons({ label: "Switching", options: HOLDS.map(([v, l]) => [String(v), l]) },
-        () => String(dev.hold ?? HOLD_DEFAULT),
-        (v) => { checkpoint(); dev.hold = +v; changed(); },
-        (v) => { dev.hold = +v; repaint(); })));
-  }
+  // Switching is always offered. It says so when nothing on this layout
+  // takes turns (every screen has exactly one display).
+  const n = screensNow().length, per = Array.from({ length: n }, () => new Set());
+  for (const e of state.elements) { const k = e.sets && e.sets[d]; if (k != null && !e.off) per[k % n].add(k); }
+  const turns = per.some((x) => x.size > 1);
+  more.push(el("div", { class: "row" }, lblTip("Switching", `How often each ${unitName().toLowerCase()} changes to its next display. Each one keeps its own timing, so they never change together`),
+    turns ? choiceButtons({ label: "Switching", options: HOLDS.map(([v, l]) => [String(v), l]) },
+      () => String(dev.hold ?? HOLD_DEFAULT),
+      (v) => { checkpoint(); dev.hold = +v; dev.holdPicked = true; changed(); },
+      (v) => { dev.hold = +v; repaint(); })
+    : el("p", { class: "hint row-note" }, `Each ${unitName().toLowerCase()} has one display on this layout, so nothing switches. Fewer ${unitName().toLowerCase()}s, or a wall, gives them turns.`)));
   return part === "main" ? kids : part === "more" ? more : [...kids, ...more];
 }
 function buildDeviceRow() {
@@ -1611,7 +1632,7 @@ function drawGalleryThumbs(force) {
       // render at full size on one shared canvas, then fit the element's box into the tile
       galCv ||= Object.assign(document.createElement("canvas"), { width: W, height: H });
       const gg = galCv.getContext("2d");
-      try { renderScene(gg, { elements: [e] }, 5, { dialect: state.dialect, device: { layout: "overlay", phosphor: state.devices.cathode.phosphor }, noPower: true, fields: state.fields, data: state.data, images: state.images, duration: 12, title: "" }); } catch {}
+      try { renderScene(gg, { elements: [e] }, 5, { dialect: state.dialect, device: { layout: "overlay", phosphor: state.devices.cathode.phosphor }, noPower: true, fields: state.fields, data: dataFor(), images: state.images, duration: 12, title: "" }); } catch {}
       const bw = e.w + 48, bh = e.h + 48, k = Math.min(c.width / bw, c.height / bh);
       const tg = c.getContext("2d");
       tg.fillStyle = DIALECTS[state.dialect].palette.bg; tg.fillRect(0, 0, c.width, c.height);
@@ -1630,7 +1651,7 @@ function buildLibrary() {
   const blank = el("div", { class: "group newlayout" },
     el("div", { class: "group-head legend" }, "New layout"),
     el("p", { class: "hint" }, `Start blank on the ${dv.name}. Replaces the current screen (Ctrl+Z undoes it).`),
-    el("div", { class: "layouts" }, dv.order.flatMap((id) => (mis ? [false, true] : [false]).map((con) => el("button", { class: "lay", "data-tip": `${dv.layouts[id].name}${con ? " in the console" : ""}, empty`, onclick: () => newLayout(id, con) },
+    el("div", { class: "layouts" }, dv.order.flatMap((id) => [false].map((con) => el("button", { class: "lay", "data-tip": `${dv.layouts[id].name}${con ? " in the console" : ""}, empty`, onclick: () => newLayout(id, con) },
       layoutPic(state.dialect, id, con), el("span", {}, dv.layouts[id].name + (con ? " +C" : "")))))));
   $("#library").replaceChildren(blank, ...Object.entries(groups).map(([g, mods]) => el("div", { class: "group" },
     el("div", { class: "group-head legend" }, g),
@@ -1640,6 +1661,7 @@ function buildLibrary() {
       b.addEventListener("pointerenter", () => {
         const g = galleryElement(m.type);
         const si = state.selScreen ?? (selEl() ? (ownerOf(screensNow(), selEl()) || {}).i : 0) ?? 0;
+        state.elements = state.elements.filter((q) => !q.__preview);
         ghost = { ...clone(g), id: "preview", __preview: true, ...placeNew(state, state.dialect, m.w, m.h, si || 0), at: -2 };
         state.elements.push(ghost); repaint();
       });
