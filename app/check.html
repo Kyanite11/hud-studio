@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Self-check · HUD Studio</title>
+<link href="https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@200..500&family=Michroma&family=Share+Tech+Mono&family=Sixtyfour&family=VT323&display=swap" rel="stylesheet">
+<style>
+  body { margin: 0; padding: 16px; background: #111; color: #ccc; font: 12px/1.5 ui-monospace, monospace; }
+  h1 { font-size: 14px; margin: 0 0 8px; }
+  .bad { color: #ff6b5b; } .ok { color: #7dffc0; }
+  pre { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Self-check: every template × dialect × layout × mount</h1>
+<pre id="out">Running…</pre>
+<script type="module">
+// Run before every commit and before adding a dialect. It builds every
+// template on every device layout the way the studio does (fresh, and after
+// switching through another layout), renders it, and flags:
+//   error    an element threw while drawing
+//   out      an element sticks out of its screen
+//   overlap  two content elements on one screen cover each other
+//   squeezed an element placed at under 40% of its designed size
+//   stretch  a shape-locked element pulled past 1.25x its shape
+//   empty    a screen showing nothing
+//   drift    switching away and back doesn't give the same boxes
+// ?only=ids  ?d=mission|cathode  ?t=seconds (default 15)
+import { FONT_LOADS } from "./src/dialects.js";
+import { MODULES } from "./src/modules.js";
+import "./src/modules3d.js";
+import "./src/modulesLive.js";
+import "./src/modulesSpace.js";
+import { TEMPLATES } from "./src/templates.js";
+import { renderScene } from "./src/scene.js";
+import { fromTemplate, relayout } from "./src/project.js";
+import { DEVICES, deviceScreens, ownerOf, innerOf } from "./src/devices.js";
+import { SOURCES } from "./src/live.js";
+import { LAYOUTS } from "./src/layouts.js";
+
+const q = new URLSearchParams(location.search);
+const ds = q.get("d") ? [q.get("d")] : ["mission", "cathode"];
+const tAt = +q.get("t") || 15;
+const list = q.get("only") ? TEMPLATES.filter((T) => q.get("only").split(",").includes(T.id)) : TEMPLATES.filter((T) => T.id !== "blank");
+await Promise.all(FONT_LOADS.map((f) => document.fonts.load(f))).catch(() => {});
+const cv = Object.assign(document.createElement("canvas"), { width: 480, height: 270 });
+const g = cv.getContext("2d");
+const BACK = new Set(["pane", "plate", "marks"]);
+const SHAPE = new Set(["radar", "earth", "moon", "craft", "wireframe", "aurora", "skydome"]);
+const issues = [];
+let combos = 0;
+const flag = (kind, where, what) => issues.push({ kind, where, what });
+const area = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+const boxes = (p) => p.elements.filter((e) => !e.off).map((e) => `${e.tplIndex ?? e.type}:${Math.round(e.x)},${Math.round(e.y)},${Math.round(e.w)},${Math.round(e.h)}`).sort().join("|");
+
+for (const T of list) for (const d of ds) {
+  const fields = Object.fromEntries(T.fields.map((f) => [f.key, f.value]));
+  const data = Object.fromEntries((T.data || []).filter((n) => SOURCES[n]).map((n) => [n, SOURCES[n].sample(fields)]));
+  // overlay templates (lower third) sit on no screens; they keep their own device
+  if ((LAYOUTS[T.id] || {})[d] && LAYOUTS[T.id][d].abs) continue;
+  const mounts = d === "mission" ? [false, true] : [false];
+  for (const con of mounts) for (const lay of DEVICES[d].order) {
+    combos++;
+    const where = `${T.id} · ${d} · ${lay}${con ? " · console" : ""}`;
+    const p = fromTemplate(T, d);
+    relayout(p, d, { layout: lay, console: con }, T);
+    // drift: go through another layout and back
+    const other = DEVICES[d].order.find((x) => x !== lay);
+    const p2 = fromTemplate(T, d);
+    relayout(p2, d, { layout: other, console: con }, T); relayout(p2, d, { layout: lay, console: con }, T);
+    if (boxes(p) !== boxes(p2)) flag("drift", where, `via ${other}`);
+    let r;
+    for (const e of p.elements) delete e.__err;
+    try { r = renderScene(g, { elements: p.elements }, tAt, { dialect: d, device: p.devices[d], fields, data, images: {}, duration: T.duration, title: T.name, scale: 0.25, noPower: true }); }
+    catch (err) { flag("error", where, String(err)); continue; }
+    const scr = deviceScreens(d, p.devices[d]);
+    const vis = p.elements.filter((e) => !e.off && !e.hidden && MODULES[e.type] && !r.hiddenIds.has(e.id));
+    for (const e of vis) if (e.__err) flag("error", where, e.type);
+    const per = new Map(scr.map((s) => [s.i, []]));
+    for (const e of vis) { const s = ownerOf(scr, e); if (s) per.get(s.i).push(e); }
+    for (const s of scr) {
+      const els = per.get(s.i);
+      if (!s.clear && !els.some((e) => !BACK.has(e.type))) flag("empty", where, s.name || "screen " + (s.i + 1));
+      for (const e of els) {
+        const name = `${e.type}${e.props.label ? " " + e.props.label : ""}`;
+        if (!s.clear && (e.x < s.x - 2 || e.y < s.y - 2 || e.x + e.w > s.x + s.w + 2 || e.y + e.h > s.y + s.h + 2)) flag("out", where, name);
+        const t0 = e.tplIndex != null ? T.elements[e.tplIndex] : null;
+        // squeezed by crowding: well under the size it would get alone on
+        // this screen (a small screen on its own is not a fault)
+        if (t0 && !BACK.has(e.type)) {
+          const inn = innerOf(d, s), TXT = e.type === "text" || e.type === "terminal";
+          const alone = TXT ? Math.min(1, inn.h / t0.h) : Math.min(1, inn.w / t0.w, inn.h / t0.h);
+          const got = TXT ? e.h / t0.h : Math.min(e.w / t0.w, e.h / t0.h);
+          if (got < alone * 0.55) flag("squeezed", where, `${name} ${Math.round(e.w)}×${Math.round(e.h)} of ${t0.w}×${t0.h}`);
+        }
+        if (t0 && SHAPE.has(e.type)) { const k = (e.w / e.h) / (t0.w / t0.h); if (k > 1.25 || k < 0.8) flag("stretch", where, `${name} ${k.toFixed(2)}x`); }
+      }
+      const fg = els.filter((e) => !BACK.has(e.type));
+      for (let i = 0; i < fg.length; i++) for (let j = i + 1; j < fg.length; j++) {
+        const a = fg[i], b = fg[j], o = area(a, b), m = Math.min(a.w * a.h, b.w * b.h);
+        // identical boxes are a deliberate overlay (a lock over its map)
+        const same = Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.w - b.w) + Math.abs(a.h - b.h) < 4;
+        if (m && !same && o / m > 0.12) flag("overlap", where, `${a.type} / ${b.type} ${Math.round(o / m * 100)}%`);
+      }
+    }
+  }
+}
+// what's expected in a template's own design is not a bug: compare against
+// the template's designed layout and only report what layouts add
+const designed = new Set();
+for (const T of list) for (const d of ds) {
+  const p = fromTemplate(T, d);
+  const lay = p.devices[d].layout, con = !!p.devices[d].console;
+  for (const it of issues) if (it.where === `${T.id} · ${d} · ${lay}${con ? " · console" : ""}` && it.kind === "overlap") designed.add(`${T.id}|${d}|${it.what.replace(/ \d+%$/, "")}`);
+}
+const real = issues.filter((it) => !(it.kind === "overlap" && designed.has(`${it.where.split(" · ")[0]}|${it.where.split(" · ")[1]}|${it.what.replace(/ \d+%$/, "")}`)));
+const byKind = {};
+for (const it of real) (byKind[it.kind] ||= []).push(it);
+const lines = [`${combos} combinations, ${real.length} issues (${issues.length - real.length} overlaps that are in the template's own design are ignored)`];
+for (const k of Object.keys(byKind)) { lines.push(`\n${k}: ${byKind[k].length}`); for (const it of byKind[k]) lines.push(`  ${it.where}: ${it.what}`); }
+document.getElementById("out").innerHTML = lines.join("\n").replace(/^(\d+ combinations, )(\d+)/, (m, a, n) => `${a}<span class="${+n ? "bad" : "ok"}">${n}</span>`);
+window.__check = { combos, issues: real };
+document.body.dataset.done = "1";
+</script>
+</body>
+</html>

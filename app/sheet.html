@@ -23,7 +23,7 @@ import "./src/modulesLive.js";
 import "./src/modulesSpace.js";
 import { TEMPLATES } from "./src/templates.js";
 import { renderScene, W } from "./src/scene.js";
-import { fromTemplate } from "./src/project.js";
+import { fromTemplate, relayout } from "./src/project.js";
 import { SOURCES } from "./src/live.js";
 const q = new URLSearchParams(location.search);
 const CW = +q.get("w") || 480; // render width (1920 for full-size checks)
@@ -33,6 +33,8 @@ await Promise.all(FONT_LOADS.map((f) => document.fonts.load(f))).catch(() => {})
 const list = q.get("only") ? TEMPLATES.filter((T) => q.get("only").split(",").includes(T.id)) : TEMPLATES;
 for (const T of list) for (const d of ds) {
   const p = fromTemplate(T, d);
+  // ?lay=wall8 (and &con=1): switch to that layout the way the studio does
+  if (q.get("lay")) relayout(p, d, { layout: q.get("lay"), console: !!q.get("con") }, T);
   const fields = Object.fromEntries(T.fields.map((f) => [f.key, f.value]));
   const data = Object.fromEntries((T.data || []).filter((n) => SOURCES[n]).map((n) => [n, SOURCES[n].sample(fields)]));
   const cv = Object.assign(document.createElement("canvas"), { width: CW, height: Math.round(CW * 9 / 16) });

@@ -448,10 +448,10 @@ def("gauge", {
       }
       g.stroke();
       g.strokeStyle = hexA(P.dim, 0.35); g.lineWidth = D.shape.gauge === "blocks" ? 14 : 4;
-      g.beginPath(); g.arc(cx, cy, r - 8, a0, a1); g.stroke();
+      g.beginPath(); g.arc(cx, cy, Math.max(1, r - 8), a0, a1); g.stroke();
       g.strokeStyle = c.col; g.lineWidth = D.shape.gauge === "blocks" ? 14 : 6;
       if (D.shape.gauge === "blocks") g.setLineDash([10, 5]);
-      g.beginPath(); g.arc(cx, cy, r - 8, a0, lerp(a0, a1, v)); g.stroke();
+      g.beginPath(); g.arc(cx, cy, Math.max(1, r - 8), a0, lerp(a0, a1, v)); g.stroke();
       g.setLineDash([]);
       const vs = fmtNum(v * 100, 0);
       const size = r * 0.42;

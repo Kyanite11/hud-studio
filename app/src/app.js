@@ -7,6 +7,7 @@ import "./modules3d.js";
 import { TEMPLATES, TEMPLATE_GROUPS, templateById } from "./templates.js";
 import { renderScene, paletteOf, W, H } from "./scene.js";
 import { fromTemplate, enter, commit, elementsOn, relayout, placeNew, blankDevices, templateDevices } from "./project.js";
+import { LAYOUTS } from "./layouts.js";
 import { DEVICES, deviceScreens, ownerOf, innerOf, PHOSPHORS, PHOSPHOR_ORDER, HOLDS, HOLD_DEFAULT } from "./devices.js";
 import { startLive, SOURCES } from "./live.js";
 import "./modulesLive.js";
@@ -864,11 +865,13 @@ function settleInScreens(els, orig) {
     e.x = q(lim(e.x, s.x, s.w, e.w)); e.y = q(lim(e.y, s.y, s.h, e.h));
   }
 }
+// an element moved or resized by hand keeps its place when the layout changes
+const markPlaced = (e) => { (e.placed ||= {})[state.dialect] = true; };
 const endDrag = () => {
   const d = drag; drag = null;
   overlay.classList.remove("drag"); showGuides([], []);
   if (d && d.marquee) { $("#marquee").hidden = true; if (d.boxed) selectMany(state.sel); }
-  else if (d && d.moved) { if (!d.handle) settleInScreens(d.orig.map((o) => o.e), d.orig); positionSel(); buildInspector(); changed(); }
+  else if (d && d.moved) { if (!d.handle) settleInScreens(d.orig.map((o) => o.e), d.orig); d.orig.forEach((o) => markPlaced(o.e)); positionSel(); buildInspector(); changed(); }
   else positionSel();
 };
 overlay.addEventListener("pointerup", endDrag);
@@ -1052,6 +1055,8 @@ function applyDevice(change, msg) {
 }
 function deviceControls() {
   const d = state.dialect, dev = state.devices[d], DV = DEVICES[d];
+  // overlays (the lower third) float over your video: no screens to arrange
+  if (((LAYOUTS[state.templateId] || {})[d] || {}).abs) return [el("p", { class: "hint" }, "This one floats over your video, so it has no screens to arrange. Turn on Transparent background to export it as an overlay.")];
   const tiles = el("div", { class: "layouts" }, DV.order.map((id) => {
     const b = el("button", { class: "lay", "aria-pressed": String(dev.layout === id), "data-tip": `${DV.layouts[id].name}: hover to preview, click to use` },
       layoutPic(d, id, dev.console), el("span", {}, DV.layouts[id].name));
@@ -1173,7 +1178,7 @@ function buildInspector() {
   const gField = (k) => {
     const off = k === "x" ? own.x : k === "y" ? own.y : 0;
     const inp = el("input", { class: "num", type: "number", value: Math.round(e[k] - off), step: 1, "aria-label": k.toUpperCase(),
-      oninput: (ev) => { const v = parseFloat(ev.target.value); if (!isNaN(v)) { checkpointSoft(); e[k] = k === "w" || k === "h" ? Math.max(8, v) : v + off; dirty = true; positionSel(); save(); } },
+      oninput: (ev) => { const v = parseFloat(ev.target.value); if (!isNaN(v)) { checkpointSoft(); e[k] = k === "w" || k === "h" ? Math.max(8, v) : v + off; markPlaced(e); dirty = true; positionSel(); save(); } },
       onchange: () => changed() });
     geom[k] = inp; inp.dataset.off = off;
     return el("div", { class: "field" }, el("span", { class: "unit" }, k.toUpperCase()), inp);

@@ -5,7 +5,7 @@
 // box is also mirrored in x, y, w, h, which is what the editor moves.
 
 import { LAYOUTS } from "./layouts.js";
-import { DEVICES, deviceScreens, flowScreens, ownerOf, remapBox, innerOf } from "./devices.js";
+import { DEVICES, deviceScreens, flowScreens, ownerOf, remapBox, innerOf, layoutDef } from "./devices.js";
 import { nextId } from "./util.js";
 import { DIALECTS } from "./dialects.js";
 
@@ -51,6 +51,64 @@ export function templateSets(T, dialect) {
   const walk = (x, k) => { if (typeof x === "number") setOf.set(x, k); else if (Array.isArray(x)) x.forEach((y) => walk(y, k)); else if (x && x.col) walk(x.col, k); };
   rows.forEach((r, k) => walk(r, k));
   return { rows, setOf };
+}
+
+// On much smaller screens than a set was designed for (a full screen moved
+// onto a wall of eight, say), a set is split into its pieces instead of being
+// shrunk: each content row becomes a set of its own, with the text lines
+// above it, and a row of several cards splits into its cards. The pieces
+// then fill the screens and take turns like any other sets.
+// -> { rows, setOf, origin (designed set of each new set) }
+const TEXTY = new Set(["text"]);
+function fitSets(T, dialect, sets, screens) {
+  const L = (LAYOUTS[T.id] || {})[dialect];
+  if (!sets || !L || L.abs || !screens.length) return sets && { ...sets, origin: sets.rows.map((_, k) => k) };
+  const isText = (c) => typeof c === "number" ? TEXTY.has(T.elements[c].type) : Array.isArray(c) ? c.every(isText) : c && c.col ? c.col.every((r) => (Array.isArray(r) ? r : [r]).every(isText)) : false;
+  const cellsOf = (r) => (Array.isArray(r) ? r : [r]);
+  const size = (c) => {
+    if (typeof c === "number") return [T.elements[c].w, T.elements[c].h];
+    if (Array.isArray(c)) { const z = c.map(size); return [Math.max(...z.map((q) => q[0])), Math.max(...z.map((q) => q[1]))]; }
+    const z = c.col.map(rowSize); return [Math.max(...z.map((q) => q[0])), z.reduce((a, q) => a + q[1], 0) + 24 * (z.length - 1)];
+  };
+  const rowSize = (r) => { const z = cellsOf(r).map(size); return [z.reduce((a, q) => a + q[0], 0) + 24 * (z.length - 1), Math.max(...z.map((q) => q[1]))]; };
+  const width = (c) => size(c)[0];
+  // the smallest screen's content area
+  const ins = screens.map((s) => innerOf(dialect, s));
+  const iw = Math.min(...ins.map((r) => r.w)), ih = Math.min(...ins.map((r) => r.h)), sw = iw;
+  // text lines fit their type to the width, so only their height counts
+  const fits = (set) => { const z = set.map(rowSize); const w = Math.max(1, ...z.map((q, i) => (isText(set[i]) ? 0 : q[0]))), h = z.reduce((a, q) => a + q[1], 0) + 24 * (z.length - 1); return Math.min(iw / w, ih / h) >= 0.65; };
+  const rows = [], origin = [];
+  sets.rows.forEach((set, k) => {
+    if (!set || !set.length || fits(set)) { rows.push(set); origin.push(k); return; }
+    // greedy: fill a piece while it still fits at half size or more; a
+    // title line (text) that would end a piece moves to the next one, so
+    // it stays with what it labels
+    const emit = (x) => { rows.push(x); origin.push(k); };
+    let cur = [];
+    for (const row of set) {
+      const cells = cellsOf(row);
+      if (!fits([row]) && cells.length > 1) {
+        if (cur.length) emit(cur); cur = [];
+        cells.forEach((c) => emit([[c]]));
+        continue;
+      }
+      if (!cur.length || fits([...cur, row])) { cur.push(row); continue; }
+      let n = cur.length; while (n > 1 && isText(cur[n - 1])) n--;
+      let carry = cur.slice(n), keep = cur.slice(0, n);
+      // text that can't go with what follows stays with what came before
+      if (carry.length && !fits([...carry, row]) && fits([...keep, ...carry])) { keep = [...keep, ...carry]; carry = []; }
+      emit(keep);
+      cur = fits([...carry, row]) ? [...carry, row] : (carry.length && emit(carry), [row]);
+    }
+    // a last piece of only text joins the piece before when it fits
+    const prev = rows.length && origin[origin.length - 1] === k ? rows[rows.length - 1] : null;
+    if (cur.length && cur.every(isText) && prev && fits([...prev, ...cur])) rows[rows.length - 1] = [...prev, ...cur];
+    else if (cur.length) emit(cur);
+  });
+  const setOf = new Map();
+  const walk = (x, j) => { if (typeof x === "number") setOf.set(x, j); else if (Array.isArray(x)) x.forEach((y) => walk(y, j)); else if (x && x.col) walk(x.col, j); };
+  rows.forEach((r, j) => walk(r, j));
+  return { rows, setOf, origin };
 }
 
 // Template boxes on any screens: set k goes to screen k % n. Sets that
@@ -160,12 +218,22 @@ export function relayout(p, dialect, change, T) {
   const before = deviceScreens(dialect, dev);
   const next = { ...dev, ...change };
   const n = DEVICES[dialect].layouts[next.layout].rects.length;
-  next.screens = Array.from({ length: n }, (_, i) => dev.screens[i] || { tone: TONES[i % TONES.length], glow: 1, title: "" });
+  // screens beyond this layout's count are kept (unused), so going to fewer
+  // screens and back restores their glass and titles
+  next.screens = Array.from({ length: Math.max(n, dev.screens.length) }, (_, i) => dev.screens[i] || { tone: TONES[i % TONES.length], glow: 1, title: "" });
   const after = deviceScreens(dialect, next);
   // Template elements are re-flowed from the template's own design, set by
   // set, so switching layouts never compounds and never squeezes two
   // screens' worth into one: extra sets take turns on the screens.
-  const sets = T ? templateSets(T, dialect) : null;
+  const sets = T ? fitSets(T, dialect, templateSets(T, dialect), after) : null;
+  if (sets) {
+    // a split set keeps its designed glass (Mission) or pane title (Cathode)
+    const base = templateDevices(T)[dialect];
+    // the first piece of a split set keeps its glass; the others vary, so a
+    // wall isn't one colour
+    if (base.setTones) { const seen = {}; next.setTones = sets.origin.map((k, j) => { const n = seen[k] = (seen[k] ?? -1) + 1; const b = base.setTones[k]; return n === 0 ? b : TONES.filter((t) => t !== b)[(k * 3 + n * 2) % (TONES.length - 1)]; }); }
+    if (base.setTitles) next.setTitles = sets.origin.map((k) => base.setTitles[k]);
+  }
   const designed = sets ? setBoxes(T, dialect, after, sets) : null;
   for (let i = p.elements.length - 1; i >= 0; i--) if (p.elements[i].spare === dialect) p.elements.splice(i, 1);
   if (sets) for (let k = sets.rows.length; k < after.length; k++) p.elements.push(spareFor(dialect, after[k], k));
@@ -174,6 +242,15 @@ export function relayout(p, dialect, change, T) {
     if (e.off || e.spare) continue;
     if (designed && e.tplIndex != null && designed.has(e.tplIndex)) {
       const b = designed.get(e.tplIndex);
+      (e.sets ||= {})[dialect] = sets.setOf.get(e.tplIndex);
+      // placed by hand: keep its place, moved into the screen its set is on
+      if (e.placed && e.placed[dialect]) {
+        const src = ownerOf(before, e) || before[0], dst = ownerOf(after, b) || after[0];
+        const nb = remapBox(e, src, dst, dialect);
+        Object.assign(e, { x: nb.x, y: nb.y, w: nb.w, h: nb.h });
+        e.lay[dialect] = [e.x, e.y, e.w, e.h];
+        continue;
+      }
       Object.assign(e, { x: b.x, y: b.y, w: b.w, h: b.h });
       e.lay[dialect] = [e.x, e.y, e.w, e.h];
       continue;

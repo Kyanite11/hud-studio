@@ -195,7 +195,16 @@ export function flowScreens(dialect, screens, spec, els) {
     let g = gap;
     const total = sum + g * (rows.length - 1);
     let top = y;
-    if (total > h) { const k = (h - g * (rows.length - 1)) / sum; for (let i = 0; i < hs.length; i++) hs[i] *= k; }
+    if (total > h) {
+      // too tall: text lines keep their height (their type doesn't shrink
+      // with the box, so a squashed box would make lines collide); the
+      // other rows give up the space, unless that leaves them under 30%
+      const txt = rows.map((r) => cellsOf(r).every((c) => typeof c === "number" && els[c].type === "text"));
+      const tH = hs.reduce((a, v, i) => a + (txt[i] ? v : 0), 0), oH = sum - tH;
+      const room = h - g * (rows.length - 1) - tH;
+      if (oH > 0 && tH > 0 && room >= oH * 0.2) { const k = room / oH; for (let i = 0; i < hs.length; i++) if (!txt[i]) hs[i] *= k; }
+      else { const k = (h - g * (rows.length - 1)) / sum; for (let i = 0; i < hs.length; i++) hs[i] *= k; }
+    }
     else {
       let extra = h - total;
       const grow = hs.map((v) => v >= 200);
