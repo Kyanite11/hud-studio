@@ -923,3 +923,24 @@ button:focus-visible { outline-offset: 1px; }
 .deck .recipes .tgroup-list { margin-inline: -6px; }
 .deck .tgroup-head { padding-inline: 0; }
 .deck .style .dcards { margin: -6px 0 0 -6px; }
+
+/* ==========================================================================
+   One gutter (round 15): 24px from every outer edge, in every panel. Hover
+   fills bleed outward so content, not its padding, sits on the gutter.
+   ========================================================================== */
+.topbar { padding: 0 24px; }
+.dock { padding: 0 24px; }
+.lib-tabs { padding: 16px 24px; }
+.lib-tabs::after { inset: 16px 24px; }
+#libTemplates { padding: 16px 14px 16px 24px; } /* + the 10px scrollbar = 24 */
+#libTemplates .tgroup-list { margin-inline: -8px; }
+#libTemplates .tgroup-head { padding: 0 0 6px; }
+/* the right panel's title band matches the artboard's bar beside it */
+.insp-title { height: 36px; min-height: 36px; }
+#library .group-head { padding: 4px 24px 8px; }
+#library .group > .hint { padding-inline: 24px; margin-inline: 0; }
+#library .layouts { padding: 0 14px 8px 24px; }
+#library .tiles { padding: 0 8px 8px 18px; } /* tile padding 6: thumbnails start on the gutter */
+.lhead { padding: 0 24px; }
+.layer { padding: 0 20px 0 36px; } /* names indent one step under their pane; icons end on the gutter */
+.layer .ln span { font-size: 12px; }

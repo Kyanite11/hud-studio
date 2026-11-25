@@ -46,7 +46,7 @@ The running list of known problems and ideas. Newest at the top of each list. Mo
 ## Round 15 (user request 2026-11-24)
 - [x] Typography pass: one family at normal width for words, mono only for numbers; three sizes (15 / 13 / 12) and two weights; section headings small semibold sentence case (no capitals, tracking or wide cut); words that were in mono (save state, artboard name, inspector id, drop hint, dialect tags, export line) back in the sans. Help panel: one card for the open template without dialect tags, plain step numbers, steady FAQ weight. Dialect tags hidden in the deck and dock.
 - [x] Alignment, Simple view: image drops are labelled fields (label on the line of the other labels, box from the first input's top to the last one's bottom); thumbnails, group heads and dialect cards line up with the step titles' left edge and the first row's top.
-- [ ] Same alignment audit on the Advanced right panel and library (not done yet).
+- [x] Alignment, Advanced: one 24px gutter on every outer edge (top bar, library tabs, template list, gallery groups, layers, right panel, play bar, dialect dock), measured in the browser; hover fills bleed outward so the content sits on the gutter; the right panel's title band matches the artboard bar beside it.
 
 ## Round 14 (user request 2026-11-24)
 - [x] Help button right of "Made with HUD Studio": a panel slides in from the right (scrim click, Esc or ✕ slides it out), shows the open template with what it's good for, a quick start, the tour, an FAQ accordion (what it is, who it's for, uses, export, dialects, switching, live data, privacy, simple vs advanced, commercial use) and the shortcuts.
