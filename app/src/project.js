@@ -84,14 +84,29 @@ function fitSets(T, dialect, sets, screens) {
   };
   const rowSize = (r) => { const z = cellsOf(r).map(size); return [z.reduce((a, q) => a + q[0], 0) + 24 * (z.length - 1), Math.max(...z.map((q) => q[1]))]; };
   const width = (c) => size(c)[0];
-  // the smallest screen's content area
+  // each set is judged against the screen it will land on (set j goes to
+  // screen j % n), so a set designed for the big screen of a 1+2 stays whole
   const ins = screens.map((s) => innerOf(dialect, s));
-  const iw = Math.min(...ins.map((r) => r.w)), ih = Math.min(...ins.map((r) => r.h)), sw = iw;
-  // text lines fit their type to the width, so only their height counts
-  const fits = (set) => { const z = set.map(rowSize); const w = Math.max(1, ...z.map((q, i) => (isText(set[i]) ? 0 : q[0]))), h = z.reduce((a, q) => a + q[1], 0) + 24 * (z.length - 1); return Math.min(iw / w, ih / h) >= 0.65; };
   const rows = [], origin = [];
+  // a set landing on a screen about as big as the one it was designed for is
+  // never split: the template's own layout always opens as designed
+  const dIns = deviceScreens(dialect, templateDevices(T)[dialect]).map((s) => innerOf(dialect, s));
+  const roomy = (k, at) => { const d = dIns[k % dIns.length], r = ins[at % ins.length]; return !!d && r.w >= d.w * 0.9 && r.h >= d.h * 0.9; };
+  // text lines fit their type to the width, so only their height counts
+  // (flowRows keeps text at its height and shrinks the rest), so what must
+  // hold is the scale left for the other rows
+  const fits = (set, at = rows.length) => {
+    const r = ins[at % ins.length], z = set.map(rowSize);
+    const w = Math.max(1, ...z.map((q, i) => (isText(set[i]) ? 0 : q[0])));
+    const th = z.reduce((a, q, i) => a + (isText(set[i]) ? q[1] : 0), 0), oh = z.reduce((a, q, i) => a + (isText(set[i]) ? 0 : q[1]), 0);
+    const free = r.h - th - 24 * (z.length - 1);
+    return Math.min(r.w / w, oh ? free / oh : free >= 0 ? 1 : 0) >= 0.65;
+  };
   sets.rows.forEach((set, k) => {
-    if (!set || !set.length || fits(set)) { rows.push(set); origin.push(k); return; }
+    // an empty set is a placeholder that keeps a designed screen from
+    // switching; on any other number of screens it would be an empty screen
+    if ((!set || !set.length) && screens.length !== dIns.length) return;
+    if (!set || !set.length || roomy(k, rows.length) || fits(set)) { rows.push(set); origin.push(k); return; }
     // greedy: fill a piece while it still fits at half size or more; a
     // title line (text) that would end a piece moves to the next one, so
     // it stays with what it labels
@@ -106,15 +121,18 @@ function fitSets(T, dialect, sets, screens) {
       }
       if (!cur.length || fits([...cur, row])) { cur.push(row); continue; }
       let n = cur.length; while (n > 1 && isText(cur[n - 1])) n--;
+      // a piece of only text stays whole (a title block), it doesn't hand
+      // its lines on one by one
+      if (cur.slice(0, n).every(isText)) n = cur.length;
       let carry = cur.slice(n), keep = cur.slice(0, n);
       // text that can't go with what follows stays with what came before
-      if (carry.length && !fits([...carry, row]) && fits([...keep, ...carry])) { keep = [...keep, ...carry]; carry = []; }
+      if (carry.length && !fits([...carry, row], rows.length + 1) && fits([...keep, ...carry])) { keep = [...keep, ...carry]; carry = []; }
       emit(keep);
       cur = fits([...carry, row]) ? [...carry, row] : (carry.length && emit(carry), [row]);
     }
     // a last piece of only text joins the piece before when it fits
     const prev = rows.length && origin[origin.length - 1] === k ? rows[rows.length - 1] : null;
-    if (cur.length && cur.every(isText) && prev && fits([...prev, ...cur])) rows[rows.length - 1] = [...prev, ...cur];
+    if (cur.length && cur.every(isText) && prev && fits([...prev, ...cur], rows.length - 1)) rows[rows.length - 1] = [...prev, ...cur];
     else if (cur.length) emit(cur);
   });
   const setOf = new Map();
@@ -140,7 +158,8 @@ function templateBoxes(T, dialect, dev) {
   const out = new Map();
   if (!L) return out;
   if (L.abs) { for (const i of L.abs) { const e = T.elements[i]; out.set(i, { x: e.x, y: e.y, w: e.w, h: e.h }); } return out; }
-  return setBoxes(T, dialect, deviceScreens(dialect, dev), templateSets(T, dialect));
+  const scr = deviceScreens(dialect, dev);
+  return setBoxes(T, dialect, scr, fitSets(T, dialect, templateSets(T, dialect), scr));
 }
 
 // Spare screens (more screens than the template has sets) get a quiet
@@ -167,7 +186,7 @@ function spareFor(dialect, screen, k) {
 export function fromTemplate(T, dialect) {
   const devices = templateDevices(T);
   const boxes = Object.fromEntries(DIALECT_IDS.map((d) => [d, templateBoxes(T, d, devices[d])]));
-  const tsets = Object.fromEntries(DIALECT_IDS.map((d) => [d, templateSets(T, d)]));
+  const tsets = Object.fromEntries(DIALECT_IDS.map((d) => [d, fitSets(T, d, templateSets(T, d), deviceScreens(d, devices[d]))]));
   const elements = [];
   T.elements.forEach((e, i) => {
     if (!DIALECT_IDS.some((d) => boxes[d].has(i))) return; // screens are hardware now

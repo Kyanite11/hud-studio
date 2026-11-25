@@ -90,6 +90,7 @@
         </div>
       </div>
       <div class="ws-foot">
+        <div class="dbar adv-only" id="dialectBar" role="group" aria-label="Dialect"></div>
         <div class="empty-hint" id="emptyHint" hidden><b>Empty</b><span id="emptyText">Add elements from the gallery. They go into the selected screen.</span></div>
         <div class="toolbar" role="toolbar" aria-label="Artboard tools">
           <button class="tbtn" id="undoBtn" data-tip="Undo" data-kbd="Ctrl+Z" aria-label="Undo" disabled><svg class="icon"><use href="#i-undo"/></svg></button>
@@ -129,8 +130,10 @@
       <div class="style">
         <div class="dcards" id="dialects"></div>
         <div class="device-row" id="deviceRow"></div>
-        <label class="check"><button class="toggle" id="alphaBtn" aria-pressed="false" aria-label="Transparent background" data-tip="Export with alpha, for overlays: only the screens' content"></button><span>Transparent background</span></label>
-        <div class="export-meta num" id="exportMeta">WebM · 1920×1080 · 60 fps</div>
+        <div class="export-line">
+          <label class="check"><button class="toggle" id="alphaBtn" aria-pressed="false" aria-label="Transparent background" data-tip="Export with alpha, for overlays: only the screens' content"></button><span>Transparent background</span></label>
+          <div class="export-meta num" id="exportMeta">WebM · 1920×1080 · 60 fps</div>
+        </div>
       </div>
     </div>
   </section>

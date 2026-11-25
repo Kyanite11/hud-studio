@@ -178,7 +178,7 @@ function drawSites(c, list, proj) {
     const [x, y] = r;
     g.strokeStyle = i === 0 ? P.mark : hexA(c.col, 0.8); g.lineWidth = i === 0 ? D.line.mark : D.line.hair;
     g.beginPath(); cross(g, x, y, i === 0 ? 11 : 6, i === 0 ? "x" : "+"); g.stroke();
-    if (i === 0) say(c, String(l.site || "").toUpperCase().slice(0, 28), x + 16, y - 12, { size: 13, color: P.mark });
+    if (i === 0) { const rt = x > c.w * 0.5; say(c, String(l.site || "").toUpperCase().slice(0, 28), rt ? x - 16 : x + 16, y - 12, { size: 13, color: P.mark, align: rt ? "right" : "left" }); }
   });
 }
 
@@ -271,7 +271,7 @@ def("earth", {
         // a leader down to the ground point
         const [gx, gy] = proj(q.lon, q.lat, 1);
         g.strokeStyle = hexA(P.mark, 0.6); g.lineWidth = D.line.hair; line(g, x, y, gx, gy);
-        say(c, "STATION", x + 18, y - 12, { size: 14, color: P.mark });
+        say(c, "STATION", x > w * 0.6 ? x - 18 : x + 18, y - 12, { size: 14, color: P.mark, align: x > w * 0.6 ? "right" : "left" });
       }
     }
     if (p.layer === "quakes" && c.data.quakes) drawQuakes(c, c.data.quakes.list, t - 0.4, (lo, la) => proj(lo, la));
@@ -321,9 +321,14 @@ def("moon", {
     const ml = !box(c) ? moonLines(r) : null;
     if (ml) {
       const lit = litPath(cx, cy, r, phase).path;
+      // under the linework, the real Moon faintly shaded (seas dark,
+      // highlands pale, tonight's terminator), so it reads as the Moon
+      const shade = moonCanvas(Math.min(640, Math.round(r * 2 * scl / 16) * 16), phase, "shade", c.col);
+      if (shade) { g.save(); g.globalAlpha *= a * 0.42; g.globalCompositeOperation = "screen"; g.drawImage(shade, cx - r, cy - r, r * 2, r * 2); g.restore(); }
       const draw = (alpha) => {
         g.save(); g.translate(cx, cy);
         g.lineWidth = D.line.hair;
+        g.strokeStyle = hexA(c.col, 0.32 * alpha); g.stroke(ml.rays);
         g.strokeStyle = hexA(c.col, 0.22 * alpha); g.stroke(ml.grid);
         g.strokeStyle = hexA(c.col, 0.45 * alpha); g.stroke(ml.hatch);
         g.strokeStyle = hexA(c.col, 0.95 * alpha); g.stroke(ml.seas);
@@ -335,6 +340,14 @@ def("moon", {
       // the night side, faint
       const night = new Path2D(); night.rect(cx - r - 2, cy - r - 2, r * 2 + 4, r * 2 + 4); night.addPath(lit);
       g.save(); g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.clip(); g.clip(night, "evenodd"); draw(a * 0.25); g.restore();
+      // the seas' names, typed in one by one on a big enough moon
+      if (r > 150 && t > 2) {
+        const nShow = Math.min(ml.labels.length, Math.floor((t - 2) * 2));
+        ml.labels.slice(0, nShow).forEach(([nm, x, y]) => {
+          g.fillStyle = hexA(c.col, 0.9); g.fillRect(cx + x - 1.5, cy + y - 1.5, 3, 3);
+          say(c, nm, cx + x + 7, cy + y + 4, { size: Math.max(9, r / 26), color: c.col, alpha: 0.8 * a });
+        });
+      }
     }
     if (real) {
       g.save();

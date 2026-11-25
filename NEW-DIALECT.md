@@ -5,6 +5,7 @@ A dialect is a device with its own look, not a skin. Each step below says what t
 ## 1. The look: `app/src/dialects.js`
 
 Add one entry to `DIALECTS` and add its id to `DIALECT_ORDER`. The entry declares:
+- **name and tag:** the tag is the one-word character shown under its card in the simple view, such as Restrained or Heavy. Both views pick up a new dialect on their own: the cards in step 3 and the bar under the artboard.
 - **fonts:** `display` and `data`. Open-licensed fonts only. Add each one to `FONT_LOADS` and to the Google Fonts link in every HTML page.
 - **type:** scales, tracking, case, number face, weights, and rules such as Mission's `oneAsI`.
 - **palette:** `signal`, `vector`, `dim`, `faint`, `mark`, `alert`, `lamp`, and the field and bezel colors.

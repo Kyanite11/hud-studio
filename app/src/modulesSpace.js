@@ -40,10 +40,14 @@ def("dsn", {
     const { g, w, h, P, D, lt } = c;
     const t = stepT(c, lt), d = c.data.dsn;
     if (!d) return;
-    const cols = d.sites.length || 3, cw = w / cols;
-    d.sites.forEach((site, i) => {
-      const x0 = i * cw + (i ? 24 : 0), x1 = (i + 1) * cw - 24;
-      const k = clamp((t - i * 0.25) / 0.6);
+    // on a narrow screen, one ground station at a time, taking turns
+    const narrow = w / (d.sites.length || 3) < 420, CYC = 9;
+    const shown = narrow ? [d.sites[Math.floor(t / CYC) % d.sites.length]] : d.sites;
+    const tt = narrow ? (t < CYC ? t : t % CYC) : t;
+    const cols = shown.length || 3, cw = w / cols;
+    shown.forEach((site, i) => {
+      const x0 = i * cw + (i ? 24 : 0), x1 = (i + 1) * cw - (narrow ? 0 : 24);
+      const k = clamp((tt - i * 0.25) / 0.6);
       if (k <= 0) return;
       const nameW = say(c, site.name.toUpperCase(), x0, 30, { role: "display", size: fit(c, site.name.toUpperCase(), "display", 26, x1 - x0), color: c.col });
       const ll = `${Math.abs(site.lat).toFixed(1)}°${site.lat >= 0 ? "N" : "S"} ${Math.abs(site.lon).toFixed(1)}°${site.lon >= 0 ? "E" : "W"}`;
@@ -52,7 +56,7 @@ def("dsn", {
       if (box(c)) dotted(g, P.dim, x0, 48, x1, 48); else { g.strokeStyle = hexA(P.dim, 0.6); g.lineWidth = D.line.hair; g.beginPath(); g.moveTo(x0, 48.5); g.lineTo(x0 + (x1 - x0) * easeOut(k), 48.5); g.stroke(); }
       const rows = site.dishes.slice(0, 5), rh = Math.min(96, (h - 70) / 5);
       rows.forEach((dish, j) => {
-        if (t < 0.4 + i * 0.25 + j * 0.12) return;
+        if (tt < 0.4 + i * 0.25 + j * 0.12) return;
         const y = 70 + j * rh, on = !!dish.target;
         const col = on ? c.col : hexA(P.dim, 0.7);
         dishGlyph(g, x0 + 22, y + rh * 0.36, 34, dish.el || 90, col, D.line.stroke);
@@ -115,20 +119,49 @@ def("orrery", {
     const [ex, ey] = pos(Pl.Earth), [mx, my] = pos(Pl.Mars);
     g.strokeStyle = hexA(P.mark, 0.7); g.lineWidth = D.line.hair; g.setLineDash([6, 6]);
     g.beginPath(); g.moveTo(ex, ey); g.lineTo(mx, my); g.stroke(); g.setLineDash([]);
+    // a slow sweep from the Sun; planets brighten as it passes
+    const sweep = (t * 0.25) % TAU;
+    if (!box(c)) {
+      const gr = g.createConicGradient ? g.createConicGradient(-sweep, cx, cy) : null;
+      if (gr) { gr.addColorStop(0, hexA(c.col, 0.16)); gr.addColorStop(0.08, hexA(c.col, 0)); gr.addColorStop(1, hexA(c.col, 0)); g.fillStyle = gr; g.beginPath(); g.ellipse(cx, cy, R, R * ty, 0, 0, TAU); g.fill(); }
+    }
+    g.strokeStyle = hexA(c.col, 0.55); g.lineWidth = D.line.hair;
+    g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(-sweep) * R, cy + Math.sin(-sweep) * R * ty); g.stroke();
+    // one planet at a time gets a callout, taking turns
+    const CYC = 6, fi = Math.floor(t / CYC) % names.length, ft = t % CYC;
+    const big = Math.min(w, h) > 520 ? 1 : 0.8;
     names.forEach((n, i) => {
       if (t < 1.2 + i * 0.1) return;
       const p = Pl[n], [x, y] = pos(p), earth = n === "Earth";
-      const s = earth ? 7 : 5 + Math.min(4, Math.sqrt(p.a));
+      // the last 40 days of travel, as a fading trail along its orbit
+      const a0 = Math.atan2(p.y, p.x), rr = sc(p.r), da = (40 / 365.25) * TAU / Math.pow(p.a, 1.5);
+      g.strokeStyle = hexA(earth ? P.mark : c.col, 0.7); g.lineWidth = D.line.stroke;
+      g.beginPath(); for (let q = 0; q <= 12; q++) { const aa = a0 - da * q / 12; const X = cx + Math.cos(aa) * rr, Y = cy - Math.sin(aa) * rr * ty; if (q) g.lineTo(X, Y); else g.moveTo(X, Y); } g.stroke();
+      const near = Math.abs(((Math.atan2(-(y - cy) / ty, x - cx) + sweep + TAU * 2) % TAU)) < 0.35 ? 1.6 : 1;
+      const s = (earth ? 11 : 8 + Math.min(6, Math.sqrt(p.a) * 1.4)) * big * near;
       if (box(c)) { g.fillStyle = earth ? P.mark : c.col; g.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s, s); }
       else { g.fillStyle = earth ? P.mark : c.col; g.beginPath(); g.arc(x, y, s / 2, 0, TAU); g.fill(); }
-      say(c, n.toUpperCase(), x + 10, y - 8, { size: 12, color: earth ? P.mark : P.signal });
-      if (!earth && t > 2) say(c, `${p.dist.toFixed(2)} AU`, x + 10, y + 8, { size: 10, color: P.dim });
+      const rt = x > cx + R * 0.55;
+      say(c, n.toUpperCase(), rt ? x - 14 : x + 14, y - 10, { size: 17 * big, color: earth ? P.mark : P.signal, align: rt ? "right" : "left" });
+      if (!earth && t > 2) say(c, `${p.dist.toFixed(2)} AU`, rt ? x - 14 : x + 14, y + 12, { size: 13 * big, color: P.dim, align: rt ? "right" : "left" });
+      if (i === fi && t > 2.5) {
+        // focus ring and a callout that types out in the top-left corner
+        const k = easeOut(clamp(ft / 0.5));
+        g.strokeStyle = P.mark; g.lineWidth = D.line.mark;
+        if (box(c)) g.strokeRect(x - 16, y - 16, 32, 32); else { g.beginPath(); g.arc(x, y, 14 + (1 - k) * 30, 0, TAU); g.stroke(); }
+        const lines = [n.toUpperCase(), `FROM SUN    ${p.r.toFixed(2)} AU`, earth ? "HOME" : `FROM EARTH  ${p.dist.toFixed(2)} AU`, `LIGHT TIME  ${earth ? "0 MIN" : p.light < 60 ? p.light.toFixed(1) + " MIN" : (p.light / 60).toFixed(2) + " H"}`, `YEAR  ${(Math.pow(p.a, 1.5)).toFixed(2)} Y`];
+        const cs = Math.max(0, (ft - 0.3) * 40);
+        let used = 0;
+        lines.forEach((L, j) => { const shown = L.slice(0, Math.max(0, Math.floor(cs - used))); used += L.length; if (shown) say(c, shown, 0, 40 + j * 30 * big + (j ? 14 : 0), { size: (j ? 15 : 30) * big, role: j ? "data" : "display", color: j ? P.signal : P.mark }); });
+        g.strokeStyle = hexA(P.mark, 0.5 * k); g.lineWidth = D.line.hair; g.setLineDash([4, 6]);
+        g.beginPath(); g.moveTo(x, y); g.lineTo(lerp(x, 160, k), lerp(y, 52, k)); g.stroke(); g.setLineDash([]);
+      }
     });
     // vernal equinox direction and the date
     g.strokeStyle = hexA(P.dim, 0.7); g.lineWidth = D.line.hair;
-    g.beginPath(); g.moveTo(cx + R + 6, cy); g.lineTo(cx + R + 24, cy); g.stroke();
-    say(c, "EQX 0°", cx + R + 28, cy + 4, { size: 11, color: P.dim });
-    say(c, "HELIOCENTRIC  ·  " + d.date, 0, h - 8, { size: 12, color: P.dim });
+    g.beginPath(); g.moveTo(cx + R - 18, cy); g.lineTo(cx + R + 6, cy); g.stroke();
+    say(c, "EQX 0°", cx + R + 6, cy - 10, { size: 13, color: P.dim, align: "right" });
+    say(c, "HELIOCENTRIC  ·  " + d.date, 0, h - 8, { size: 14, color: P.dim });
   },
 });
 

@@ -25,6 +25,7 @@
 //   stretch  a shape-locked element pulled past 1.25x its shape
 //   empty    a screen showing nothing
 //   drift    switching away and back doesn't give the same boxes
+//   spill    text running past the edge of its screen
 // ?only=ids  ?d=mission|cathode  ?t=seconds (default 15)
 import { FONT_LOADS } from "./src/dialects.js";
 import { MODULES } from "./src/modules.js";
@@ -34,7 +35,7 @@ import "./src/modulesSpace.js";
 import "./src/modulesFilm.js";
 import { TEMPLATES } from "./src/templates.js";
 import { renderScene } from "./src/scene.js";
-import { fromTemplate, relayout } from "./src/project.js";
+import { fromTemplate, relayout, templateSets } from "./src/project.js";
 import { DEVICES, deviceScreens, ownerOf, innerOf } from "./src/devices.js";
 import { SOURCES } from "./src/live.js";
 import { LAYOUTS } from "./src/layouts.js";
@@ -47,12 +48,25 @@ await Promise.all(FONT_LOADS.map((f) => document.fonts.load(f))).catch(() => {})
 const cv = Object.assign(document.createElement("canvas"), { width: 480, height: 270 });
 const g = cv.getContext("2d");
 const BACK = new Set(["pane", "plate", "marks"]);
+// text that starts inside a screen and runs past its edge (clipped text)
+let spill = [], rects = [];
+const fill0 = g.fillText.bind(g);
+g.fillText = function (s, x, y, mw) {
+  try {
+    const m = g.getTransform(), wd = g.measureText(s).width, al = g.textAlign;
+    const x0 = al === "right" || al === "end" ? x - wd : al === "center" ? x - wd / 2 : x;
+    const a = m.transformPoint({ x: x0, y }), b = m.transformPoint({ x: x0 + wd, y });
+    const L = Math.min(a.x, b.x), R = Math.max(a.x, b.x), Y = a.y;
+    for (const r of rects) if (L >= r.x - 1 && L <= r.x + r.w && Y >= r.y && Y <= r.y + r.h && R > r.x + r.w + 3) { spill.push(String(s).slice(0, 30)); break; }
+  } catch {}
+  return fill0(s, x, y, mw);
+};
 const SHAPE = new Set(["radar", "earth", "moon", "craft", "wireframe", "aurora", "skydome"]);
 const issues = [];
 let combos = 0;
 const flag = (kind, where, what) => issues.push({ kind, where, what });
 const area = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
-const boxes = (p) => p.elements.filter((e) => !e.off).map((e) => `${e.tplIndex ?? e.type}:${Math.round(e.x)},${Math.round(e.y)},${Math.round(e.w)},${Math.round(e.h)}`).sort().join("|");
+const boxes = (p, d) => p.elements.filter((e) => !e.off).map((e) => `${e.tplIndex ?? e.type}:${Math.round(e.x)},${Math.round(e.y)},${Math.round(e.w)},${Math.round(e.h)}@${(e.sets || {})[d] ?? "-"}`).sort().join("|");
 
 for (const T of list) for (const d of ds) {
   const fields = Object.fromEntries(T.fields.map((f) => [f.key, f.value]));
@@ -65,15 +79,30 @@ for (const T of list) for (const d of ds) {
     const where = `${T.id} · ${d} · ${lay}${con ? " · console" : ""}`;
     const p = fromTemplate(T, d);
     relayout(p, d, { layout: lay, console: con }, T);
-    // drift: go through another layout and back
-    const other = DEVICES[d].order.find((x) => x !== lay);
-    const p2 = fromTemplate(T, d);
-    relayout(p2, d, { layout: other, console: con }, T); relayout(p2, d, { layout: lay, console: con }, T);
-    if (boxes(p) !== boxes(p2)) flag("drift", where, `via ${other}`);
+    // drift: the studio's real path. Open the template, go to any other
+    // layout (and console setting), come back: same boxes, same sets. On the
+    // designed layout that must also equal the template as it opened.
+    const fresh = fromTemplate(T, d), dd = fresh.devices[d];
+    const ref = dd.layout === lay && !!dd.console === con ? boxes(fresh, d) : boxes(p, d);
+    if (boxes(p, d) !== ref) flag("drift", where, "not as the template opened");
+    // a template must never be cut into pieces on the layout it was designed for
+    if (dd.layout === lay && !!dd.console === con) {
+      const ts = templateSets(T, d), got = new Set(fresh.elements.filter((e) => !e.spare && e.sets && e.sets[d] != null).map((e) => e.sets[d])).size;
+      if (ts && got !== ts.rows.filter((r) => r && r.length).length) flag("drift", where, `designed layout split into ${got} sets, designed ${ts.rows.length}`);
+    }
+    for (const other of DEVICES[d].order) for (const oc of mounts) {
+      if (other === lay && oc === con) continue;
+      const p2 = fromTemplate(T, d);
+      relayout(p2, d, { layout: lay, console: con }, T);
+      relayout(p2, d, { layout: other, console: oc }, T); relayout(p2, d, { layout: lay, console: con }, T);
+      if (boxes(p2, d) !== ref) { flag("drift", where, `via ${other}${oc ? " console" : ""}`); break; }
+    }
     let r;
     for (const e of p.elements) delete e.__err;
+    rects = deviceScreens(d, p.devices[d]).map((s) => ({ x: s.x * 0.25, y: s.y * 0.25, w: s.w * 0.25, h: s.h * 0.25 })); spill = [];
     try { r = renderScene(g, { elements: p.elements }, tAt, { dialect: d, device: p.devices[d], fields, data, images: {}, duration: T.duration, title: T.name, scale: 0.25, noPower: true }); }
     catch (err) { flag("error", where, String(err)); continue; }
+    for (const x of new Set(spill)) flag("spill", where, x);
     const scr = deviceScreens(d, p.devices[d]);
     const vis = p.elements.filter((e) => !e.off && !e.hidden && MODULES[e.type] && !r.hiddenIds.has(e.id));
     for (const e of vis) if (e.__err) flag("error", where, e.type);

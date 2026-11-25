@@ -12,7 +12,21 @@ The running list of known problems and ideas. Newest at the top of each list. Mo
 6. (Done 2026-11-25: own glass palette per template; contact sheets of both dialects reviewed; crowded screens now split on small layouts.) **Final pass on every template** in both dialects with the new Mission look: varied glass colours instead of the same few, recheck crowded screens (Scan, Incoming message, Live weather), photo and duotone elements on deepened glass, Cathode's sparse panes.
 7. (Done 2026-11-25: labels wrap, wider gallery panel, copy no longer says looping, SPEC.md updated. Cold-cache incognito check still to do by hand.) **UI polish and docs:** inspector labels that don't fit, more room in the Advanced left panel, update sheet.html, SPEC.md and DESIGN-SYSTEM.md, cold-cache check.
 8. (Done 2026-11-25: NEW-DIALECT.md is the contract; a dialect without hand layouts borrows Mission's sets via layoutFor. Splitting dialects.js into one file per dialect left for when the third one arrives.) **Ready for new dialects:** one contract file per dialect, layouts per device in one place, first-run walkthrough.
-9. **Later:** real screensaver packaging (.scr / .saver).
+9. (Done 2026-11-25: Windows .scr in screensaver/. macOS .saver not built.) **Screensaver packaging.**
+
+## Round 10 (user feedback 2026-11-25), done 2026-11-25
+- [x] Mission glass colour can be changed again (a picked glass now wins over the template's per-set glass).
+- [x] Sun and moon round trip: sets were judged against the smallest screen, so the big screen's set got cut up. Now each set is judged against the screen it lands on, never split on a screen as big as its designed one, and text lines are counted at their real height. check.html now tests the studio's real path: open the template, go to every other layout and console setting, come back, and compare with the template as it opened.
+- [x] Simple view: step 3 shows Layout and Mount only; Margin, Backdrop and Switching moved to the right panel. Fits its column.
+- [x] Live weather: card captions sit inside the card's box now, so stacked cards never crowd.
+- [x] Launch watch / any text off the edge: text that would run past its screen shrinks to fit (say() in modules.js); tables fit their width; map labels flip side. check.html flags "spill".
+- [x] Advanced mode: dialect chips in a bar under the artboard, above the timeline; removed from the right panel.
+- [x] Static live templates switch now and then: each 1+2 live template has a related second display on its two small screens (orbit, polar, rings, bars, contour, notation), with a title line. An empty set in a layout keeps a designed screen from switching.
+- [x] Orrery: bigger labels and planets, a slow sweep, 40-day travel trails, a callout that types out each planet in turn.
+- [x] Deep Space Network on narrow screens: one ground station at a time.
+- [x] Moon: the real map faintly shaded under the linework, Tycho and Copernicus rays, the seas' names typed in.
+- [x] Screensaver: screensaver/HUD Studio.scr (see screensaver/README.md).
+- [ ] Still open: 6 borderline "squeezed" cases on screens the templates weren't designed for (Incoming message on Wall of 8 and 2 stacked + console; Station tracker's paired readouts). macOS .saver.
 
 ## How layouts work now (2026-11-25)
 

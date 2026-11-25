@@ -198,18 +198,19 @@ export function renderScene(g, project, t, opts) {
   // with that set's own glass (Mission) or title (Cathode).
   const setOf = (e) => (e.sets && e.sets[opts.dialect] != null ? e.sets[opts.dialect] : null);
   const nSets = clear ? 0 : els.reduce((m, e) => (setOf(e) != null ? Math.max(m, setOf(e) + 1) : m), 0);
-  // what each set shows, so two screens never show the same kind at once
+  // what each set shows, so two screens never show the same kind at once.
+  // An empty set (a layout's placeholder) is skipped: that screen stays put.
   // (title cards never clash: their words differ)
   const kinds = Array.from({ length: nSets }, () => []);
   for (const e of els) { const k = setOf(e); if (k != null && k < nSets) kinds[k].push(e.type === "titlecard" ? "*" + e.id : e.type + ":" + (e.props.shape || e.props.kind || "")); }
   const kindOf = kinds.map((a) => (a.some((x) => x[0] === "*") ? null : a.sort().join("+")));
-  const tn = nSets ? turns(screens.map((s, i) => setsOnScreen(nSets, screens.length, i)), kindOf, t, dev.hold ?? HOLD_DEFAULT) : [];
+  const tn = nSets ? turns(screens.map((s, i) => { const l = setsOnScreen(nSets, screens.length, i); const f = l.filter((k) => kinds[k].length); return f.length ? f : l; }), kindOf, t, dev.hold ?? HOLD_DEFAULT) : [];
   const sh = screens.map((s, i) => (!nSets ? null
     : opts.pin && opts.pin[i] != null ? { set: opts.pin[i], since: null, k: 1, count: 2, turn: tn[i].turn }
     : tn[i]));
   screens.forEach((s, i) => {
     const q = sh[i]; if (!q || q.set < 0) return;
-    if (!cath && dev.setTones && dev.setTones[q.set]) s.tone = dev.setTones[q.set];
+    if (!cath && !(dev.screens[i] || {}).picked && dev.setTones && dev.setTones[q.set]) s.tone = dev.setTones[q.set];
     if (cath && dev.setTitles && q.count > 1) s.title = dev.setTitles[q.set] || "";
     if (q.k < 1) pw[i] = { ...pw[i], h: Math.min(pw[i].h, q.k * q.k), swap: true };
   });
@@ -294,6 +295,9 @@ export function renderScene(g, project, t, opts) {
       g, D, P, el, w: el.w, h: el.h, lt, t, a, seed, turn: q ? q.turn || 0 : 0, ts: mod.scaleText ? Math.max(0.55, Math.min(1, el.w / mod.w, el.h / mod.h)) : 1,
       wall: opts.wall, data: opts.data, txt, image,
       col: P[el.color] || P[mod.color] || P.signal,
+      // the screen's left and right edge in the element's own units: text
+      // that would run past them shrinks to fit (see say in modules.js)
+      room: clear ? null : { lo: own.x - el.x + 6, hi: own.x + own.w - el.x - 6, base: g.getTransform() },
     };
     try { mod.draw(c); } catch (e) { if (!el.__err) { el.__err = 1; console.error(el.type, e); } }
     g.restore();

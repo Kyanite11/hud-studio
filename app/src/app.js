@@ -207,7 +207,7 @@ let thumbsDialect = null;
 function renderThumbs(currentOnly) {
   if (thumbsDialect !== state.dialect) { currentOnly = false; thumbsDialect = state.dialect; }
   document.querySelectorAll("#templates canvas, #libTemplates canvas").forEach((c) => { if (!currentOnly || c.dataset.t === state.templateId) thumb(c, c.dataset.t, state.dialect); });
-  document.querySelectorAll("#dialects canvas").forEach((c) => thumb(c, state.templateId, c.dataset.d));
+  document.querySelectorAll("#dialects canvas, #dialectBar canvas").forEach((c) => thumb(c, state.templateId, c.dataset.d));
 }
 
 // ------------------------------------------------------------ simple view
@@ -279,15 +279,19 @@ function setImage(slot, file) {
   img.src = URL.createObjectURL(file);
 }
 
+// the dialect cards: big in the simple view's step 3, a small bar under the
+// artboard in the advanced view
 function buildDialects() {
-  $("#dialects").replaceChildren(...DIALECT_ORDER.map((id) => {
+  const card = (id, small) => {
     const D = DIALECTS[id];
-    return el("button", { class: "dcard", "aria-pressed": String(id === state.dialect), "data-tip": D.blurb + " Hover to preview.",
+    return el("button", { class: small ? "dchip" : "dcard", "aria-pressed": String(id === state.dialect), "data-tip": D.blurb + " Hover to preview.",
       onclick: () => setDialect(id),
       onpointerenter: () => { if (id !== state.dialect) { state.previewDialect = id; dirty = true; updateMonitorLabels(); } },
       onpointerleave: () => { if (state.previewDialect) { state.previewDialect = null; dirty = true; updateMonitorLabels(); } },
-    }, el("canvas", { width: 320, height: 180, "data-d": id }), el("span", { class: "nm" }, D.name, el("span", { class: "num" }, id === "mission" ? "Restrained" : "Heavy")));
-  }));
+    }, el("canvas", { width: small ? 96 : 320, height: small ? 54 : 180, "data-d": id }), el("span", { class: "nm" }, D.name, small ? null : el("span", { class: "num" }, D.tag || "")));
+  };
+  $("#dialects").replaceChildren(...DIALECT_ORDER.map((id) => card(id)));
+  $("#dialectBar").replaceChildren(...DIALECT_ORDER.map((id) => card(id, true)));
 }
 
 function setDialect(id) {
@@ -301,7 +305,7 @@ function setDialect(id) {
   }
   state.previewDialect = null; dirty = true;
   if (!state.playing) prerollTo = state.t;
-  document.querySelectorAll(".dcard").forEach((b) => b.setAttribute("aria-pressed", String(b.querySelector("canvas").dataset.d === id)));
+  document.querySelectorAll(".dcard, .dchip").forEach((b) => b.setAttribute("aria-pressed", String(b.querySelector("canvas").dataset.d === id)));
   updateMonitorLabels(); renderThumbs(); save();
   positionSel(); buildInspector(); buildDeviceRow(); buildLanes();
   drawGalleryThumbs(); if (state.view === "advanced") buildLibrary();
@@ -1054,10 +1058,13 @@ function applyDevice(change, msg) {
   post.resetTrail(); positionSel(); changed(); buildInspector(); buildDeviceRow();
   toast(moved ? `${msg}. ${moved} element${moved > 1 ? "s" : ""} moved into ${unitName()} ${screensNow().length}. Ctrl+Z undoes it.` : msg + ".");
 }
-function deviceControls() {
+// part: "main" (layout, mount, phosphor), "more" (margin, backdrop,
+// switching) or everything. The simple view shows main in step 3 and more
+// in the right panel, so step 3 fits its column.
+function deviceControls(part) {
   const d = state.dialect, dev = state.devices[d], DV = DEVICES[d];
   // overlays (the lower third) float over your video: no screens to arrange
-  if (((LAYOUTS[state.templateId] || {})[d] || {}).abs) return [el("p", { class: "hint" }, "This one floats over your video, so it has no screens to arrange. Turn on Transparent background to export it as an overlay.")];
+  if (((LAYOUTS[state.templateId] || {})[d] || {}).abs) return part === "more" ? [] : [el("p", { class: "hint" }, "This one floats over your video, so it has no screens to arrange. Turn on Transparent background to export it as an overlay.")];
   const tiles = el("div", { class: "layouts" }, DV.order.map((id) => {
     const b = el("button", { class: "lay", "aria-pressed": String(dev.layout === id), "data-tip": `${DV.layouts[id].name}: hover to preview, click to use` },
       layoutPic(d, id, dev.console), el("span", {}, DV.layouts[id].name));
@@ -1066,6 +1073,7 @@ function deviceControls() {
     b.addEventListener("click", () => { if (dev.layout !== id) applyDevice({ layout: id }, DV.layouts[id].name); });
     return b;
   }));
+  const more = [];
   const kids = [el("div", { class: "row top" }, lblTip("Layout", `How the ${DV.units.toLowerCase()} are arranged on this device`), tiles)];
   if (d === "mission") {
     const con = el("div", { class: "seg fill", role: "group", "aria-label": "Console" }, [[false, "Housing"], [true, "Console"]].map(([v, l]) => {
@@ -1076,7 +1084,7 @@ function deviceControls() {
       return b;
     }));
     kids.push(el("div", { class: "row" }, lblTip("Mount", "What the screens are set into"), con));
-    if (!dev.console) kids.push(el("div", { class: "row" }, lblTip("Margin", "How much metal shows round the screens"),
+    if (!dev.console) more.push(el("div", { class: "row" }, lblTip("Margin", "How much metal shows round the screens"),
       choiceButtons({ label: "Margin", options: [["std", "Standard"], ["tight", "Tight"]] }, () => (dev.tight ? "tight" : "std"),
         (v) => { if (!!dev.tight !== (v === "tight")) applyDevice({ tight: v === "tight" }, v === "tight" ? "Tight margin" : "Standard margin"); },
         (v) => { if (!!dev.tight !== (v === "tight")) previewChange({ tight: v === "tight" }); else endPreview(); })));
@@ -1091,24 +1099,24 @@ function deviceControls() {
       wrap.append(b);
     }
     kids.push(el("div", { class: "row" }, lblTip("Phosphor", "The color the tube glows"), wrap));
-    kids.push(el("div", { class: "row" }, lblTip("Backdrop", "Fill: the tube's glass runs to the edges of the frame (best for wallpapers). Black: a dark margin round the tube"),
+    more.push(el("div", { class: "row" }, lblTip("Backdrop", "Fill: the tube's glass runs to the edges of the frame (best for wallpapers). Black: a dark margin round the tube"),
       choiceButtons({ label: "Backdrop", options: [["fill", "Fill"], ["black", "Black"]] }, () => dev.backdrop || "fill",
         (v) => { checkpoint(); dev.backdrop = v; post.resetTrail(); changed(); }, (v) => { dev.backdrop = v; post.resetTrail(); repaint(); })));
   }
   // only when this template has more displays than the device has screens
   const nSets = state.elements.reduce((m, e) => (e.sets && e.sets[d] != null ? Math.max(m, e.sets[d] + 1) : m), 0);
   if (nSets > screensNow().length) {
-    kids.push(el("div", { class: "row" }, lblTip("Switching", `How often each ${unitName().toLowerCase()} changes to its next display. Each one keeps its own timing, so they never change together`),
+    more.push(el("div", { class: "row" }, lblTip("Switching", `How often each ${unitName().toLowerCase()} changes to its next display. Each one keeps its own timing, so they never change together`),
       choiceButtons({ label: "Switching", options: HOLDS.map(([v, l]) => [String(v), l]) },
         () => String(dev.hold ?? HOLD_DEFAULT),
         (v) => { checkpoint(); dev.hold = +v; changed(); },
         (v) => { dev.hold = +v; repaint(); })));
   }
-  return kids;
+  return part === "main" ? kids : part === "more" ? more : [...kids, ...more];
 }
 function buildDeviceRow() {
   const box = $("#deviceRow"); if (!box) return;
-  box.replaceChildren(...deviceControls());
+  box.replaceChildren(...deviceControls("main"));
 }
 
 // Build: how the screen comes on after power-on. It then holds live.
@@ -1161,16 +1169,9 @@ function buildInspector() {
     const adv = state.view === "advanced";
     box.replaceChildren(...[
       adv ? sect("Content", tpl().source ? "Live" : null, ...contentNodes()) : null,
-      adv ? sect("Dialect", null,
-        el("div", { class: "seg fill" }, DIALECT_ORDER.map((id) => {
-          const b = el("button", { "aria-pressed": String(id === d), "data-tip": DIALECTS[id].blurb }, DIALECTS[id].name);
-          b.addEventListener("pointerenter", () => { if (id !== state.dialect) { state.previewDialect = id; repaint(); updateMonitorLabels(); } });
-          b.addEventListener("pointerleave", () => { if (state.previewDialect) { state.previewDialect = null; repaint(); updateMonitorLabels(); } });
-          b.addEventListener("click", () => setDialect(id));
-          return b;
-        }))) : null,
       adv ? sect("Device", DEVICES[d].name, ...deviceControls())
         : sect("Edit", null, el("p", {}, `Click anything on the artboard to edit it: an element, or the empty glass of a ${unitName().toLowerCase()}. Double-click text to type. The device layout is in step 3 below.`)),
+      !adv && deviceControls("more").length ? sect("Device", DEVICES[d].name, ...deviceControls("more")) : null,
       buildSection(),
       surfaceSection(),
       sect("Shortcuts", null, el("p", { class: "keys" }, SHORTCUTS)),
@@ -1219,15 +1220,20 @@ function buildInspector() {
   updateFieldStatus();
 }
 
+// the glass a Mission screen shows: the one picked for it, else its set's
+function shownTone(i) {
+  const dev = state.devices.mission, own = dev.screens[i] || {};
+  return own.picked ? own.tone : (dev.setTones && dev.setTones[i]) || own.tone || screensNow()[i].tone;
+}
 // ---- a screen's (Mission) or pane's (Cathode) inspector
 function buildScreenInspector(box, i) {
   const d = state.dialect, s = screensNow()[i], own = state.devices[d].screens[i] ||= {};
   const inside = state.elements.filter((q) => !q.off && !q.__preview && (ownerOf(screensNow(), q) || {}).i === i);
   $("#inspTitle").textContent = s.name;
-  $("#inspId").textContent = d === "mission" ? GLASS_NAMES[s.tone] || "" : "";
+  $("#inspId").textContent = d === "mission" ? GLASS_NAMES[shownTone(i)] || "" : "";
   box.replaceChildren(...[
     d === "mission" ? sect("Glass", null,
-      glassSwatches(GLASS, () => own.tone || s.tone, (v) => { checkpoint(); own.tone = v; $("#inspId").textContent = GLASS_NAMES[v] || ""; changed(); }, (v) => { own.tone = v; })) : null,
+      glassSwatches(GLASS, () => shownTone(i), (v) => { checkpoint(); Object.assign(own, { tone: v, picked: true }); $("#inspId").textContent = GLASS_NAMES[v] || ""; changed(); }, (v) => { Object.assign(own, { tone: v, picked: true }); })) : null,
     d === "mission" ? sect("Surface", null, el("div", { class: "row" }, lblTip("Glow", "Glow on this screen only (1 = as the dialect)"),
       slider({ label: "Glow", min: 0, max: 2, step: 0.05, def: 1, get: () => own.glow ?? 1, set: (v) => { checkpointSoft(); own.glow = v; repaint(); save(); } }))) : null,
     sect(s.name, null,
@@ -1518,7 +1524,7 @@ overlay.addEventListener("contextmenu", (ev) => {
     openMenu(ev, [
       el("div", { class: "mh" }, sc ? sc.name : DEVICES[state.dialect].name),
       sc && state.dialect === "mission" ? el("div", { class: "mlbl" }, "Glass") : null,
-      sc && state.dialect === "mission" ? el("div", { class: "mrow" }, glassSwatches(GLASS, () => sc.tone, (v) => { checkpoint(); state.devices.mission.screens[si].tone = v; changed(); buildInspector(); closeMenu(); }, (v) => { state.devices.mission.screens[si].tone = v; })) : null,
+      sc && state.dialect === "mission" ? el("div", { class: "mrow" }, glassSwatches(GLASS, () => shownTone(si), (v) => { checkpoint(); Object.assign(state.devices.mission.screens[si], { tone: v, picked: true }); changed(); buildInspector(); closeMenu(); }, (v) => { Object.assign(state.devices.mission.screens[si], { tone: v, picked: true }); })) : null,
       menuItem(sc ? `Add an element to ${sc.name}` : "Add an element", null, () => { if (state.view !== "advanced") setView("advanced"); libTab("gallery"); }),
       state.dialect === "mission" ? menuItem(state.devices.mission.console ? "Console off" : "Console on", null, () => applyDevice({ console: !state.devices.mission.console }, state.devices.mission.console ? "Console off" : "Console on")) : null,
       menuItem("Select all", "Ctrl+A", () => selectMany(state.elements.filter((q) => !q.off).map((q) => q.id))),

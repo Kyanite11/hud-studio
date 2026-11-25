@@ -8,7 +8,7 @@ export const DIALECTS = {
   // red registration marks, thin rules, tiny labels, wide extended type for
   // the few big words. Calm and precise: one hero visual per screen.
   mission: {
-    name: "Mission",
+    name: "Mission", tag: "Restrained",
     blurb: "Flat coloured glass, thin white linework, quiet notation. Calm and precise.",
     world: "Flight-dynamics console, deep-space transfer vehicle. Engineers, not pilots.",
     fonts: { display: "Michroma", data: "Azeret Mono" },
@@ -71,7 +71,7 @@ export const DIALECTS = {
   // and moves in mechanical 1/12 s steps. Industrial, not cosy: no rounded
   // bezels, no amber, no friendly icons.
   cathode: {
-    name: "Cathode",
+    name: "Cathode", tag: "Heavy",
     blurb: "Cold mainframe terminal. Blocky type, dotted rules, sparse and mechanical.",
     world: "Engineering deck mainframe of a deep-space tug. INTERFACE 2037.",
     fonts: { display: "Sixtyfour", data: "VT323" },

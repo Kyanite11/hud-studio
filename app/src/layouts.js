@@ -60,43 +60,43 @@ export const LAYOUTS = {
     cathode: { layout: "sidebar", panes: [["Approach", [[3], [6]]], [[1]]] },
   },
   weather: {
-    mission: { layout: "12", screens: [["glass", [[0], [1], [{ col: [[4], [5]] }, 7], [6]]], ["periwinkle", [[2], [9]]], ["deep", [[11], [12], [13]]]] },
+    mission: { layout: "12", screens: [["glass", [[0], [1], [{ col: [[4], [5]] }, 7], [6]]], ["periwinkle", [[2], [9]]], ["deep", [[11], [12], [13]]], ["deep", []], ["jade", [[14], [15]]], ["lilac", [[16], [17]]]] },
     cathode: { layout: "header3", panes: [[[0], [1]], ["Now", [[4], [5], [6]]], ["Stations", [[2], [9]]], ["Cities", [[11], [12], [13]]]] },
   },
   iss: {
-    mission: { layout: "12", screens: [["deep", [[0], [1], [4]]], ["jade", [[6]]], ["blue", [[2], [7], [8, 9]]]] },
+    mission: { layout: "12", screens: [["deep", [[0], [1], [4]]], ["jade", [[6]]], ["blue", [[2], [7], [8, 9]]], ["deep", []], ["violet", [[11], [12]]], ["periwinkle", [[13], [14]]]] },
     cathode: { layout: "sidebar", panes: [["Position", [[2], [7], [8], [9]]], [[0], [1], [4]]] },
   },
   launches: {
-    mission: { layout: "12", screens: [["violet", [[0], [1], [2], [3], [4], [5], [6]]], ["deep", [[10]]], ["blue", [[11], [8]]]] },
+    mission: { layout: "12", screens: [["violet", [[0], [1], [2], [3], [4], [5], [6]]], ["deep", [[10]]], ["blue", [[11], [8]]], ["deep", []], ["jade", [[13], [14]]], ["lilac", [[15], [16]]]] },
     cathode: { layout: "sidebar", panes: [["Next launch", [[2], [3], [4], [5]]], [[0], [1], [6], [8]]] },
   },
   sky: {
-    mission: { layout: "12", screens: [["deep", [[0, 2], [1], [4], [5]]], ["vermilion", [[7]]], ["glass", [[8, 9], [10]]]] },
+    mission: { layout: "12", screens: [["deep", [[0, 2], [1], [4], [5]]], ["vermilion", [[7]]], ["glass", [[8, 9], [10]]], ["deep", []], ["violet", [[11], [12]]], ["periwinkle", [[13], [14]]]] },
     cathode: { layout: "header3", panes: [[[0, 2], [1]], ["Moon", [[5]]], ["Sun", [[7]]], ["Tables", [[8], [9]]]] },
   },
   quakes: {
-    mission: { layout: "12", screens: [["deep", [[0], [1], [3]]], ["jade", [[5]]], ["periwinkle", [[6, 7], [8], [9]]]] },
+    mission: { layout: "12", screens: [["deep", [[0], [1], [3]]], ["jade", [[5]]], ["periwinkle", [[6, 7], [8], [9]]], ["deep", []], ["vermilion", [[10], [11]]], ["blue", [[12], [13]]]] },
     cathode: { layout: "sidebar", panes: [["Largest", [[6], [7], [8], [9]]], [[0], [1], [5]]] },
   },
   mclock: {
-    mission: { layout: "2s", screens: [["lilac", [[0], [1], [3]]], ["deep", [[5]]]] },
+    mission: { layout: "2s", screens: [["lilac", [[0], [1], [3]]], ["deep", [[5]]], ["deep", []], ["violet", [[6], [7]]]] },
     cathode: { layout: "full", panes: [[[0], [1], [3], [5]]] },
   },
   dsn: {
-    mission: { layout: "12", screens: [["deep", [[0], [1], [3]]], ["blue", [[5], [6]]], ["glass", [[8], [9], [10]]]] },
+    mission: { layout: "12", screens: [["deep", [[0], [1], [3]]], ["blue", [[5], [6]]], ["glass", [[8], [9], [10]]], ["deep", []], ["jade", [[11], [12]]], ["lilac", [[13], [14]]]] },
     cathode: { layout: "sidebar", panes: [["Links", [[5], [6], [8], [9], [10]]], [[0], [1], [3]]] },
   },
   orrery: {
-    mission: { layout: "12", screens: [["deep", [[0], [1], [3]]], ["violet", [[5], [6], [7]]], ["glass", [[9]]]] },
+    mission: { layout: "12", screens: [["deep", [[0], [1], [3]]], ["violet", [[5], [6], [7]]], ["glass", [[9]]], ["deep", []], ["jade", [[10], [11]]], ["lilac", [[12], [13]]]] },
     cathode: { layout: "sidebar", panes: [["Mars", [[5], [6], [7], [9]]], [[0], [1], [3]]] },
   },
   spacewx: {
-    mission: { layout: "12", screens: [["deep", [[0], [1], [3], [4]]], ["blue", [[6]]], ["lilac", [[7, 8, 9], [10], [11], [12]]]] },
+    mission: { layout: "12", screens: [["deep", [[0], [1], [3], [4]]], ["blue", [[6]]], ["lilac", [[7, 8, 9], [10], [11], [12]]], ["deep", []], ["violet", [[13], [14]]], ["jade", [[15], [16]]]] },
     cathode: { layout: "header3", panes: [[[0], [1], [10]], ["Aurora", [[4]]], ["Kp", [[6], [11]]], ["Wind", [[7], [8], [9], [12]]]] },
   },
   passes: {
-    mission: { layout: "12", screens: [["deep", [[0, 2], [1], [4]]], ["periwinkle", [[6], [7], [8], [9]]], ["glass", [[11]]]] },
+    mission: { layout: "12", screens: [["deep", [[0, 2], [1], [4]]], ["periwinkle", [[6], [7], [8], [9]]], ["glass", [[11]]], ["deep", []], ["lilac", [[12], [13]]], ["jade", [[14], [15]]]] },
     cathode: { layout: "header3", panes: [[[0, 2], [1]], ["Sky", [[4]]], ["Next pass", [[6], [7], [8], [9]]], ["Passes", [[11]]]] },
   },
 };

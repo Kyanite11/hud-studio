@@ -125,7 +125,7 @@ button { cursor: pointer; }
 .loopctl { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding-right: var(--s-6); color: var(--text-mid); font: var(--type-label); }
 
 /* ---------- Simple: deck ---------- */
-.deck { grid-area: deck; display: grid; grid-template-columns: 1.25fr 1.1fr 0.9fr; }
+.deck { grid-area: deck; display: grid; grid-template-columns: 1.15fr 0.85fr 1.2fr; }
 .step { padding: 16px var(--s-7); display: grid; grid-template-rows: 26px minmax(0, 1fr); gap: 12px; min-width: 0; min-height: 0; }
 .step + .step { border-left: var(--hair) solid var(--line); }
 .step-head { display: flex; align-items: center; gap: var(--s-4); min-width: 0; }
@@ -171,7 +171,9 @@ button { cursor: pointer; }
 .input .st { font: var(--type-num); color: var(--text-lo); white-space: nowrap; }
 .input .st.live { color: var(--accent-text); }
 
-.style { display: grid; gap: 12px; align-content: start; }
+.style { display: grid; gap: 12px; align-content: start; min-height: 0; overflow-y: auto; }
+.deck .device-row .layouts { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); }
+.export-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .dcards { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s-4); }
 .dcard { display: grid; gap: 8px; padding: 0; background: transparent; border: 0; text-align: left; color: var(--text-mid); min-width: 0; }
 .dcard canvas { width: 100%; aspect-ratio: 16 / 9; display: block; border-radius: var(--r-2); background: #000; outline: var(--hair) solid var(--line-strong); outline-offset: -1px; transition: outline-color var(--dur-quick) var(--ease-precise); }
@@ -399,7 +401,12 @@ kbd { font: var(--type-num); font-size: 10px; color: var(--text-lo); }
 .topbar .export { height: 32px; padding: 0 var(--s-5); font-size: 13px; gap: 8px; flex: none; }
 .topbar .btn { height: 32px; flex: none; }
 
-.ws-foot { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 40px; flex: none; max-width: 100%; }
+.dbar { position: absolute; left: 0; display: flex; gap: 6px; }
+.dchip { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px 0 4px; border-radius: var(--r-2); background: oklch(0.2 0 0 / .92); border: 1px solid oklch(1 0 0 / .12); color: oklch(1 0 0 / .6); font: var(--type-label); }
+.dchip canvas { width: 48px; height: 27px; border-radius: 3px; background: #000; display: block; }
+.dchip:hover { color: oklch(1 0 0 / .9); border-color: oklch(1 0 0 / .25); }
+.dchip[aria-pressed="true"] { color: oklch(1 0 0 / .95); border-color: var(--accent-soft); }
+.ws-foot { position: relative; align-self: stretch; display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 40px; flex: none; max-width: 100%; }
 .toolbar { display: flex; align-items: center; gap: 2px; height: 40px; padding: 0 6px; border-radius: var(--r-2); background: oklch(0.2 0 0 / .92); border: 1px solid oklch(1 0 0 / .12); color: oklch(1 0 0 / .7); box-shadow: 0 8px 24px rgba(0,0,0,.3); }
 .toolbar .tbtn { width: 32px; height: 32px; color: oklch(1 0 0 / .7); }
 .toolbar .tbtn:hover:not(:disabled) { background: oklch(1 0 0 / .1); color: #fff; }
@@ -506,3 +513,5 @@ kbd { font: var(--type-num); font-size: 10px; color: var(--text-lo); }
 html.ambient .amb-exit { display: block; position: fixed; top: 20px; right: 20px; z-index: 60; height: 32px; padding: 0 14px; border-radius: var(--r-1); border: 1px solid oklch(1 0 0 / .25); background: oklch(0 0 0 / .55); color: #e8eef0; font: var(--type-label); cursor: pointer; transition: opacity .3s; }
 html.ambient .amb-exit:hover { background: oklch(0 0 0 / .8); border-color: oklch(1 0 0 / .5); }
 html.ambient.idle .amb-exit { opacity: 0; pointer-events: none; }
+/* step 3: dialect cards stay small so the device controls fit below */
+.deck .dcards { grid-template-columns: repeat(auto-fill, minmax(0, 150px)); }

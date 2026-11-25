@@ -163,7 +163,23 @@ export function moonLines(R) {
     craters.moveTo(x + Math.cos(ang) * r * z, y + Math.sin(ang) * r * z);
     craters.ellipse(x, y, r * z, r, ang, 0, Math.PI * 2);
   }
-  const out = { seas: contour(thr[0]), deep: contour(thr[1]), hatch, grid, craters };
+  // ray systems: Tycho's and Copernicus's bright rays, the Moon's signature
+  const rays = new Path2D();
+  for (const [lat, lon, n, len] of [[-43.3, -11.2, 14, 0.75], [9.6, -20.1, 11, 0.38], [8.1, -38.0, 7, 0.22]]) {
+    const [x, y] = proj(lat * rad, lon * rad);
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 + Math.sin(k * 7.3) * 0.18, L = R * len * (0.45 + 0.55 * Math.abs(Math.sin(k * 3.7 + lat)));
+      const r0 = R * 0.035;
+      let X = x + Math.cos(a) * L, Y = y + Math.sin(a) * L;
+      const d = Math.hypot(X, Y); if (d > R * 0.97) { X *= R * 0.97 / d; Y *= R * 0.97 / d; }
+      rays.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0); rays.lineTo(X, Y);
+    }
+  }
+  // the seas' names, for an instrument read-out look
+  const labels = [["MARE IMBRIUM", 34, -16], ["MARE SERENITATIS", 28, 17.5], ["MARE TRANQUILLITATIS", 8.5, 31], ["MARE CRISIUM", 17, 59],
+    ["OCEANUS PROCELLARUM", 20, -57], ["MARE NUBIUM", -21, -17], ["MARE FECUNDITATIS", -8, 51], ["TYCHO", -43.3, -11.2], ["COPERNICUS", 9.6, -20.1]]
+    .map(([nm, lat, lon]) => { const [x, y] = proj(lat * rad, lon * rad); return [nm, x, y]; });
+  const out = { seas: contour(thr[0]), deep: contour(thr[1]), hatch, grid, craters, rays, labels };
   lineCache.set(R, out);
   if (lineCache.size > 6) lineCache.delete(lineCache.keys().next().value);
   return out;

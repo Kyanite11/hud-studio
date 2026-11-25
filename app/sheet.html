@@ -26,11 +26,14 @@ import { TEMPLATES } from "./src/templates.js";
 import { renderScene, W } from "./src/scene.js";
 import { fromTemplate, relayout } from "./src/project.js";
 import { SOURCES } from "./src/live.js";
+import { moonReady } from "./src/moonmap.js";
 const q = new URLSearchParams(location.search);
 const CW = +q.get("w") || 480; // render width (1920 for full-size checks)
 const ds = q.get("d") ? [q.get("d")] : ["mission", "cathode"];
 document.body.style.setProperty("--cols", q.get("cols") || 4);
 await Promise.all(FONT_LOADS.map((f) => document.fonts.load(f))).catch(() => {});
+// the lunar map loads on first use; wait for it (up to 3 s)
+for (let i = 0; i < 30 && !moonReady(); i++) await new Promise((r) => setTimeout(r, 100));
 const list = q.get("only") ? TEMPLATES.filter((T) => q.get("only").split(",").includes(T.id)) : TEMPLATES;
 for (const T of list) for (const d of ds) {
   const p = fromTemplate(T, d);

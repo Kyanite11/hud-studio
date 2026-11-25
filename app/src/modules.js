@@ -28,8 +28,9 @@ export function setFont(c, role, size) {
 export function say(c, s, x, y, o = {}) {
   const { g } = c;
   const role = o.role || "data";
-  const { tr } = setFont(c, role, o.size || 16);
+  let { tr } = setFont(c, role, o.size || 16);
   s = glyphs(c, s, role);
+  if (c.room && s) ({ tr } = roomFor(c, s, x, role, o, tr));
   g.textAlign = o.align || "left";
   g.textBaseline = o.baseline || "alphabetic";
   g.fillStyle = o.color || c.col;
@@ -39,6 +40,21 @@ export function say(c, s, x, y, o = {}) {
   g.fillText(s, x + dx, y);
   g.globalAlpha = a;
   return g.measureText(s).width - tr;
+}
+// Shrink text that would run past its screen's edge. Only for plain
+// (unrotated) drawing; the element's base transform maps local units.
+function roomFor(c, s, x, role, o, tr) {
+  const { g, room } = c, m = g.getTransform(), b = room.base;
+  if (m.b || m.c || !b.a) return { tr };
+  const wd = g.measureText(s).width - tr;
+  if (wd <= 0) return { tr };
+  const ax = (m.a * x + m.e - b.e) / b.a, sw = wd * m.a / b.a;
+  const L = o.align === "right" ? ax - sw : o.align === "center" ? ax - sw / 2 : ax, R = L + sw;
+  if (L >= room.lo - 1 && R <= room.hi + 1) return { tr };
+  if (ax < room.lo - 2 || ax > room.hi + 2) return { tr }; // drawn off its screen on purpose
+  const side = o.align === "right" ? ax - room.lo : o.align === "center" ? 2 * Math.min(ax - room.lo, room.hi - ax) : room.hi - ax;
+  const k = Math.max(0.45, Math.min(1, side / sw));
+  return setFont(c, role, (o.size || 16) * k);
 }
 // The film's data type prints "1" as "I"
 function glyphs(c, s, role) {
@@ -427,7 +443,7 @@ def("gauge", {
     const v = clamp(target * settle + live);
     const label = c.txt(p.label);
     if (p.kind === "ring") {
-      const r = Math.min(w, h) / 2 - 18, cx = w / 2, cy = h / 2 + r * 0.08;
+      const r = Math.max(2, Math.min(w, h) / 2 - 18), cx = w / 2, cy = h / 2 + r * 0.08;
       const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;
       if (D.shape.gauge === "blocks") {
         const n = 28, on = new Path2D(), off = new Path2D(), sz = Math.max(7, r * 0.08);
@@ -738,7 +754,12 @@ def("table", {
     // shrink to fit the box, so dialects with larger data faces still fit
     const header = c.txt(p.header);
     const need = (rows.length + (header ? 1.4 : 0.2)) * 17 * D.type.dataScale * 1.45;
-    const size = need > c.h ? Math.max(10, (17 * c.h) / need) : 17;
+    let size = need > c.h ? Math.max(10, (17 * c.h) / need) : 17;
+    // and to its width: long live names (rockets, payloads) never run out
+    const ncol0 = Math.max(...rows.map((r) => r.length));
+    const wAt = (sz) => { const ws = Array(ncol0).fill(0); for (const r of rows) r.forEach((s, i) => (ws[i] = Math.max(ws[i], measure(c, s, "data", sz)))); return ws.reduce((a, b) => a + b, 0) + 16 * Math.max(0, ncol0 - 1); };
+    const wide = wAt(size);
+    if (wide > w) size = Math.max(7, size * w / wide);
     const { px } = setFont(c, "data", size);
     const lh = px * 1.45;
     let y = 0;
@@ -1191,7 +1212,7 @@ function weatherGlyph(c, kind, x, y, s) {
 }
 
 def("weather", {
-  label: "Weather card", group: "Data", w: 540, h: 150, color: "signal",
+  label: "Weather card", group: "Data", w: 540, h: 180, color: "signal",
   props: { slot: 0, caption: "ORIGIN", highlight: false },
   fields: [
     { key: "caption", label: "Caption" },
@@ -1199,12 +1220,18 @@ def("weather", {
     { key: "highlight", label: "Highlight", kind: "toggle" },
   ],
   draw(c) {
-    const { g, el, w, h, P, D, lt } = c, p = el.props;
+    const { g, el, w, P, D, lt } = c, p = el.props;
+    // the caption sits inside the box, on its own line above the card, so
+    // stacked cards never crowd each other's captions
+    const cap = c.txt(p.caption || ""), top = cap ? Math.min(30, c.h * 0.2) : 0, h = c.h - top;
     const wd = weatherFor(c, p.slot) || {};
     const t = stepT(c, lt);
     const hl = !!p.highlight;
     const box = D.shape.pane === "box";
-    say(c, c.txt(p.caption), 0, -12, { size: 14, color: hl ? c.col : P.dim });
+    if (cap) say(c, cap, 0, top - 10, { size: 14, color: hl ? c.col : P.dim });
+    g.save(); g.translate(0, top);
+    try { drawCard(); } finally { g.restore(); }
+    function drawCard() {
     const ink = hl && !box ? P.fieldInk : c.col;
     const left = Math.min(220, w * 0.38);
     if (hl && !box) { g.fillStyle = P.fieldHi; rrect(g, 0, 0, left, h, 6); g.fill(); }
@@ -1215,8 +1242,8 @@ def("weather", {
     const ns = fit(c, name, "display", 22, left - 36);
     const cc = { ...c, col: ink };
     say(cc, typed(c, name, t, 0), 18, h * 0.44, { role: "display", size: ns });
-    say(cc, (wd.country || "").toUpperCase(), 18, h * 0.44 + 32, { size: 15, alpha: 0.75 });
-    if (wd.live === false) say(cc, "SAMPLE DATA", 18, h - 14, { size: 11, alpha: 0.6 });
+    say(cc, (wd.country || "").toUpperCase(), 18, h * 0.44 + Math.min(32, h * 0.24), { size: Math.min(15, h * 0.11), alpha: 0.75 });
+    if (wd.live === false && h > 130) say(cc, "SAMPLE DATA", 18, h - 14, { size: 11, alpha: 0.6 });
     if (t < 0.3) return;
     const [kind, desc] = WMO(wd.code);
     weatherGlyph(c, kind, left + h * 0.42, h * 0.46, h * 0.5);
@@ -1233,6 +1260,7 @@ def("weather", {
     say(c, "DAY", tx, h * 0.26, { size: 11, color: P.dim });
     say(c, "NIGHT", lx, h * 0.26, { size: 11, color: P.dim });
     say(c, c.txt(desc), tx, h * 0.86, { size: 14, color: P.dim });
+    }
   },
 });
 
