@@ -19,22 +19,20 @@ function metalCanvas(P) {
   if (metal && metal.key === P.panel) return metal.cv;
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   const g = cv.getContext("2d");
+  // even brushed metal: one flat tone, a very slight top-to-bottom falloff, fine streaks spread over the whole width
   const bg = g.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, P.panelHi); bg.addColorStop(0.45, P.panel); bg.addColorStop(1, "#060808");
+  bg.addColorStop(0, P.panelHi); bg.addColorStop(1, P.panel);
   g.fillStyle = bg; g.fillRect(0, 0, W, H);
   // streaks: two batched passes (light and dark), not one call per line
-  for (const [col, n] of [["rgba(190,215,225,0.022)", 900], ["rgba(0,0,0,0.12)", 700]]) {
+  for (const [col, n] of [["rgba(190,215,225,0.02)", 1100], ["rgba(0,0,0,0.1)", 900]]) {
     const p = new Path2D();
     for (let i = 0; i < n; i++) {
-      const y = hash1(i * 3.1 + n) * H, x = hash1(i * 7.3 + n) * W * 0.8 - W * 0.1, len = 200 + hash1(i * 1.7 + n) * 900;
+      const len = 200 + hash1(i * 1.7 + n) * 900;
+      const y = hash1(i * 3.1 + n) * H, x = hash1(i * 7.3 + n) * (W + len) - len;
       p.rect(x, y, len, 1);
     }
     g.fillStyle = col; g.fill(p);
   }
-  // reflection: a soft vertical sheen down the middle
-  const sh = g.createLinearGradient(W * 0.38, 0, W * 0.62, 0);
-  sh.addColorStop(0, "rgba(120,170,190,0)"); sh.addColorStop(0.5, "rgba(120,170,190,0.05)"); sh.addColorStop(1, "rgba(120,170,190,0)");
-  g.fillStyle = sh; g.fillRect(0, 0, W, H * 0.55);
   metal = { key: P.panel, cv };
   return cv;
 }

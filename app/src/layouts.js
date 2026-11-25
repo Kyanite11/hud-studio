@@ -33,9 +33,10 @@ export const LAYOUTS = {
     cathode: { layout: "overlay", abs: [0] },
   },
   wall: {
-    // 16 sets on 8 screens: each screen alternates between two displays
+    // 24 sets on 8 screens: each screen takes turns with three displays
     mission: { layout: "wall8", screens: [["blue", [[0]]], ["cyan", [[1]]], ["lilac", [[2]]], ["vermilion", [[3]]], ["violet", [[4]]], ["field", [[5]]], ["deep", [[6]]], ["glass", [[7]]],
-      ["vermilion", [[8]]], ["violet", [[9]]], ["blue", [[10]]], ["jade", [[11]]], ["deep", [[12]]], ["glass", [[13]]], ["rose", [[14]]], ["periwinkle", [[15]]]] },
+      ["vermilion", [[8]]], ["violet", [[9]]], ["blue", [[10]]], ["jade", [[11]]], ["deep", [[12]]], ["glass", [[13]]], ["rose", [[14]]], ["periwinkle", [[15]]],
+      ["blue", [[16]]], ["deep", [[17]]], ["glass", [[18]]], ["lilac", [[19]]], ["vermilion", [[20]]], ["jade", [[21]]], ["violet", [[22]]], ["cyan", [[23]]]] },
     cathode: { layout: "header3", panes: [[[3]], [[1]], [[2]], [[4]], [[8]], [[10]], [[13]], [[15]]] },
   },
   soon: {

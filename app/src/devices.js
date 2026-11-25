@@ -222,22 +222,54 @@ export function flowScreens(dialect, screens, spec, els) {
 
 // ---- taking turns: set k lives on screen k % n. A screen with more than
 // one set holds each for a long while and switches rarely: every screen has
-// its own period (40 to 80 s) and its own phase, so switches are irregular
-// and never come in sequence. Nothing switches in the first 20 s.
+// its own period (hold to 2 x hold seconds) and its own phase, so switches
+// are irregular and never come in sequence. Nothing switches in the first
+// 20 s. When a screen switches it skips any display another screen is
+// already showing (same kind), so the wall never shows two alike.
 export const SWAP = 0.3;
+export const HOLDS = [[0, "Never"], [150, "Rarely"], [60, "Now and then"], [25, "Often"]];
+export const HOLD_DEFAULT = 60;
 const hashN = (x) => { const v = Math.sin(x * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 export function setsOnScreen(nSets, n, i) {
   const out = [];
   for (let k = i; k < nSets; k += n) out.push(k);
   return out;
 }
-// -> { set, since (s since this set came on, or null before the first
-// switch), k (0..1, the raster height during a switch) }
-export function showingSet(nSets, n, i, t) {
-  const L = setsOnScreen(nSets, n, i);
-  if (L.length <= 1) return { set: L.length ? L[0] : -1, since: null, k: 1, count: L.length };
-  const P = 40 + 40 * hashN(i + 1), off = (P - 20) * hashN(i + 7.3);
-  const u = Math.max(0, t) + off, cyc = Math.floor(u / P), since = u - cyc * P;
-  const k = Math.min(1, (P - since) / SWAP, cyc ? since / SWAP : 1);
-  return { set: L[cyc % L.length], since: cyc ? since : null, k, count: L.length };
+// lists[i]: the sets screen i takes turns with; kinds[set]: what it shows
+// (null never clashes). -> per screen { set, since (s since it came on, or
+// null before the first switch), k (0..1, raster height during a switch),
+// count, turn (how many times this screen has switched) }
+let memo = null;
+export function turns(lists, kinds, t, hold = HOLD_DEFAULT) {
+  t = Math.max(0, t);
+  const n = lists.length, key = JSON.stringify(lists) + "|" + kinds.join(",") + "|" + hold;
+  const P = lists.map((_, i) => (hold > 0 ? hold * (1 + hashN(i + 1)) : Infinity));
+  const off = P.map((p, i) => (isFinite(p) ? Math.max(0, p - 20) * hashN(i + 7.3) : 0));
+  const at = (i, c) => c * P[i] - off[i];
+  const clash = (ptr, i, s) => kinds[s] != null && lists.some((L, j) => j !== i && ptr[j] != null && kinds[L[ptr[j]]] === kinds[s]);
+  if (!memo || memo.key !== key || memo.t > t) {
+    const ptr = lists.map(() => null);
+    lists.forEach((L, i) => { if (L.length) { const d = L.findIndex((s) => !clash(ptr, i, s)); ptr[i] = d < 0 ? 0 : d; } });
+    memo = { key, t: 0, ptr, last: lists.map(() => null), turn: lists.map(() => 0), next: lists.map(() => 1) };
+  }
+  const m = memo;
+  for (;;) {
+    let bi = -1, bt = Infinity;
+    for (let i = 0; i < n; i++) if (lists[i].length > 1) { const T = at(i, m.next[i]); if (T < bt) { bt = T; bi = i; } }
+    if (bi < 0 || bt > t) break;
+    // the next display nobody else is showing; if there is none, hold on
+    const L = lists[bi]; let p = -1;
+    for (let d = 1; d < L.length; d++) { const q = (m.ptr[bi] + d) % L.length; if (!clash(m.ptr, bi, L[q])) { p = q; break; } }
+    m.next[bi]++;
+    if (p >= 0) { m.ptr[bi] = p; m.last[bi] = bt; m.turn[bi]++; }
+  }
+  m.t = t;
+  return lists.map((L, i) => {
+    if (!L.length) return { set: -1, since: null, k: 1, count: 0, turn: 0 };
+    if (L.length < 2) return { set: L[0], since: null, k: 1, count: 1, turn: 0 };
+    const since = m.last[i] == null ? null : t - m.last[i];
+    const goes = L.some((s, q) => q !== m.ptr[i] && !clash(m.ptr, i, s));
+    const k = Math.min(1, goes ? (at(i, m.next[i]) - t) / SWAP : 1, since == null ? 1 : since / SWAP);
+    return { set: L[m.ptr[i]], since, k, count: L.length, turn: m.turn[i] };
+  });
 }

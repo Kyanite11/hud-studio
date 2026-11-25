@@ -298,17 +298,28 @@ LIBRARY_ORDER.push("dsn", "orrery", "aurora", "kpbars", "skydome");
 // One big wide word on the glass with a small code above it, like the
 // lettered screens on the ship's computer wall ("MRN: 80-EJ" over "ATM").
 // Useful as a stream card: BRB, LIVE, a channel tag.
+// a code in the film's manner: three letters, two figures, two letters
+const LET = "ABCDEFGHJKLMNPRSTUVWXZ";
+function madeCode(n) {
+  const r = (i) => hash1(n * 1.31 + i * 9.7);
+  const L = (i) => LET[Math.floor(r(i) * LET.length)];
+  return `${L(1)}${L(2)}${L(3)}: ${10 + Math.floor(r(4) * 89)}-${L(5)}${L(6)}`;
+}
 def("titlecard", {
   label: "Title card", group: "Text", w: 600, h: 600, color: "signal",
   props: { word: "ATM", code: "MRN: 80-EJ" },
   fields: [
-    { key: "word", label: "Word" },
-    { key: "code", label: "Code above" },
+    { key: "word", label: "Word", tip: "Several words separated by spaces take turns: a new one each time the card comes up" },
+    { key: "code", label: "Code above", tip: "Leave blank for a made-up code; several codes separated by commas go with the words in order" },
   ],
   draw(c) {
-    const { w, h, P, el, lt } = c, p = el.props;
+    const { w, h, P, el, lt, seed } = c, p = el.props;
     const t = stepT(c, lt);
-    const word = String(c.txt(p.word) || "").toUpperCase(), code = String(c.txt(p.code) || "").toUpperCase();
+    const words = String(c.txt(p.word) || "").toUpperCase().split(/[\s,]+/).filter(Boolean);
+    const pick = words.length > 1 ? Math.floor(hash1(seed * 0.013 + (c.turn || 0) * 7.77) * words.length) : 0;
+    const word = words[pick] || "";
+    const codes = String(c.txt(p.code) || "").toUpperCase().split(",").map((x) => x.trim()).filter(Boolean);
+    const code = codes.length ? codes[pick % codes.length] : madeCode(seed + pick * 31 + (c.turn || 0));
     const x = w * 0.1, size = fit(c, word, "display", h * 0.42, w * 0.8);
     const base = h * 0.5 + size * 0.36;
     if (code && t > 0.05) {

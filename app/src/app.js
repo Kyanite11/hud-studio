@@ -7,7 +7,7 @@ import "./modules3d.js";
 import { TEMPLATES, TEMPLATE_GROUPS, templateById } from "./templates.js";
 import { renderScene, paletteOf, W, H } from "./scene.js";
 import { fromTemplate, enter, commit, elementsOn, relayout, placeNew, blankDevices, templateDevices } from "./project.js";
-import { DEVICES, deviceScreens, ownerOf, innerOf, PHOSPHORS, PHOSPHOR_ORDER } from "./devices.js";
+import { DEVICES, deviceScreens, ownerOf, innerOf, PHOSPHORS, PHOSPHOR_ORDER, HOLDS, HOLD_DEFAULT } from "./devices.js";
 import { startLive, SOURCES } from "./live.js";
 import "./modulesLive.js";
 import "./modulesSpace.js";
@@ -1084,6 +1084,15 @@ function deviceControls() {
       wrap.append(b);
     }
     kids.push(el("div", { class: "row" }, lblTip("Phosphor", "The color the tube glows"), wrap));
+  }
+  // only when this template has more displays than the device has screens
+  const nSets = state.elements.reduce((m, e) => (e.sets && e.sets[d] != null ? Math.max(m, e.sets[d] + 1) : m), 0);
+  if (nSets > screensNow().length) {
+    kids.push(el("div", { class: "row" }, lblTip("Switching", `How often each ${unitName().toLowerCase()} changes to its next display. Each one keeps its own timing, so they never change together`),
+      choiceButtons({ label: "Switching", options: HOLDS.map(([v, l]) => [String(v), l]) },
+        () => String(dev.hold ?? HOLD_DEFAULT),
+        (v) => { checkpoint(); dev.hold = +v; changed(); },
+        (v) => { dev.hold = +v; repaint(); })));
   }
   return kids;
 }

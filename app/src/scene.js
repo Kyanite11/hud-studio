@@ -12,7 +12,7 @@ import { MODULES, say, measure, dotted, glassFace, cornerOf } from "./modules.js
 import { DIALECTS } from "./dialects.js";
 import { hash1, hexA, pad, rrect } from "./util.js";
 import { consoleChrome, housing } from "./console.js";
-import { deviceScreens, ownerOf, PHOSPHORS, showingSet } from "./devices.js";
+import { deviceScreens, ownerOf, PHOSPHORS, turns, setsOnScreen, HOLD_DEFAULT } from "./devices.js";
 
 export const W = 1920, H = 1080;
 
@@ -182,9 +182,15 @@ export function renderScene(g, project, t, opts) {
   // with that set's own glass (Mission) or title (Cathode).
   const setOf = (e) => (e.sets && e.sets[opts.dialect] != null ? e.sets[opts.dialect] : null);
   const nSets = clear ? 0 : els.reduce((m, e) => (setOf(e) != null ? Math.max(m, setOf(e) + 1) : m), 0);
+  // what each set shows, so two screens never show the same kind at once
+  // (title cards never clash: their words differ)
+  const kinds = Array.from({ length: nSets }, () => []);
+  for (const e of els) { const k = setOf(e); if (k != null && k < nSets) kinds[k].push(e.type === "titlecard" ? "*" + e.id : e.type + ":" + (e.props.shape || e.props.kind || "")); }
+  const kindOf = kinds.map((a) => (a.some((x) => x[0] === "*") ? null : a.sort().join("+")));
+  const tn = nSets ? turns(screens.map((s, i) => setsOnScreen(nSets, screens.length, i)), kindOf, t, dev.hold ?? HOLD_DEFAULT) : [];
   const sh = screens.map((s, i) => (!nSets ? null
-    : opts.pin && opts.pin[i] != null ? { set: opts.pin[i], since: null, k: 1, count: 2 }
-    : showingSet(nSets, screens.length, i, t)));
+    : opts.pin && opts.pin[i] != null ? { set: opts.pin[i], since: null, k: 1, count: 2, turn: tn[i].turn }
+    : tn[i]));
   screens.forEach((s, i) => {
     const q = sh[i]; if (!q || q.set < 0) return;
     if (!cath && dev.setTones && dev.setTones[q.set]) s.tone = dev.setTones[q.set];
@@ -269,7 +275,7 @@ export function renderScene(g, project, t, opts) {
     g.lineCap = "butt"; g.lineJoin = "miter";
     const c = {
       // dense elements (scaleText) shrink their type when placed smaller than designed
-      g, D, P, el, w: el.w, h: el.h, lt, t, a, seed, ts: mod.scaleText ? Math.max(0.55, Math.min(1, el.w / mod.w, el.h / mod.h)) : 1,
+      g, D, P, el, w: el.w, h: el.h, lt, t, a, seed, turn: q ? q.turn || 0 : 0, ts: mod.scaleText ? Math.max(0.55, Math.min(1, el.w / mod.w, el.h / mod.h)) : 1,
       wall: opts.wall, data: opts.data, txt, image,
       col: P[el.color] || P[mod.color] || P.signal,
     };

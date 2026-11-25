@@ -5,13 +5,15 @@ The running list of known problems and ideas. Newest at the top of each list. Mo
 ## How layouts work now (2026-11-25)
 
 Every screen a template was designed with is a **set**: elements that are always shown together. Switching layout never squeezes sets together:
-- **More sets than screens:** screens take turns. Set k lives on screen k % n, and each screen holds a set for its own 40–80 s, switching rarely and irregularly with a quick CRT collapse; nothing switches in the first 20 s (`showingSet` in devices.js).
+- **More sets than screens:** screens take turns. Set k lives on screen k % n. Each screen holds a set for its own hold to 2× hold seconds (Device > Switching: Never, Rarely 150 s, Now and then 60 s (default), Often 25 s), irregularly, with a quick CRT collapse; nothing switches in the first 20 s. A switching screen skips any display of the same kind another screen is showing, so two alike never show at once; title cards never clash (`turns` in devices.js).
 - **More screens than sets:** each spare screen gets one quiet ambient display (`SPARES` in project.js). They are replaced on every layout change.
 - **Selecting** an element (canvas or Layers) brings its set up on its screen while it is selected.
 - Elements you add yourself belong to no set and always show.
-- Screen wall has 16 sets on 8 screens, so every screen alternates.
+- Screen wall has 24 sets on 8 screens (three each). Title cards take a list of words and pick a new one, with a made-up code, each time they come up.
 
-To do: a small "1/2" indicator and next/previous on a screen that takes turns; a per-template or per-screen hold time; keep hand-placed boxes on layout switch.
+To do: a small "1/2" indicator and next/previous on a screen that takes turns; keep hand-placed boxes on layout switch.
+
+Next for the wall (from the user's 2001 references, not built yet): polar plot with degree ring (AE-35 style), orbit chart (thin ellipses, lettered points, × marks), notation generator for code lines, more wall layouts (12 and 16 screens, groups of four, a HAL-style row).
 
 ## Mission pass (2026-11-25)
 
