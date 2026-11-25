@@ -303,6 +303,10 @@ def3d("craft", {
           const wv = local.clone().applyMatrix4(craft.matrixWorld);
           const [x, y, , vis] = project(wv);
           if (!vis && c.D.shape.pane === "box") return;
+          // on the far side of the craft right now: no callout to a hidden part
+          cam.updateMatrixWorld();
+          const az = wv.clone().applyMatrix4(cam.matrixWorldInverse).z, cz = V(0, 0, 0).applyMatrix4(cam.matrixWorldInverse).z;
+          if (az < cz - 0.3) return;
           const right = x > w / 2;
           const ty = 40 + i * 34;
           callout(c, x, y, right ? w - 6 : 6, ty, name, { right: right });
