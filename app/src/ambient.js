@@ -12,6 +12,7 @@ import { DIALECTS, FONT_LOADS } from "./dialects.js";
 import "./modules3d.js";
 import "./modulesLive.js";
 import "./modulesSpace.js";
+import "./modulesFilm.js";
 import { templateById } from "./templates.js";
 import { renderScene, W, H } from "./scene.js";
 import { decodeShare } from "./share.js";

@@ -134,19 +134,21 @@ function templateBoxes(T, dialect, dev) {
 // Spare screens (more screens than the template has sets) get a quiet
 // ambient display each, so a wall is never half empty.
 const SPARES = [
-  ["numtable", { rows: 18 }], ["radar", { label: "", range: "", blips: 5 }], ["titlecard", { word: "COM", code: "CM4: 21-RX" }],
-  ["graph", { label: "BL78", kind: "line" }], ["wireframe", { shape: "globe" }], ["titlecard", { word: "NAV", code: "LIN: 86-QW" }],
-  ["terrain", { site: "TRAJ 04", speed: 0.4 }], ["numtable", { rows: 22 }],
+  ["numtable", { rows: 18 }], ["polar", { label: "AE-35", lobes: 3 }], ["titlecard", { word: "COM NAV AUX EXT", code: "" }],
+  ["orbit", { label: "TRAJ 7", craft: 3 }], ["wireframe", { shape: "globe" }], ["bars", { rows: 9, label: "" }],
+  ["rings", { label: "SEQ 4", speed: 1 }], ["titlecard", { word: "PWR OXY CRY HIB", code: "" }],
+  ["contour", { label: "SITE 12", levels: 7 }], ["notation", { lines: 14, every: 4 }], ["terrain", { site: "TRAJ 04", speed: 0.4 }],
 ];
+const SQUARE = new Set(["radar", "wireframe", "polar", "orbit", "rings"]);
 function spareFor(dialect, screen, k) {
   const [type, props] = SPARES[k % SPARES.length];
-  const r = innerOf(dialect, screen), sq = type === "radar" || type === "wireframe";
+  const r = innerOf(dialect, screen), sq = SQUARE.has(type);
   const q = dialect === "cathode" ? (v) => Math.round(v / 12) * 12 : (v) => Math.round(v);
   const side = Math.min(r.w, r.h);
   const b = sq ? { x: r.x + (r.w - side) / 2, y: r.y + (r.h - side) / 2, w: side, h: side } : { x: r.x, y: r.y, w: r.w, h: r.h };
   const lay = Object.fromEntries(DIALECT_IDS.map((d) => [d, null]));
   lay[dialect] = [q(b.x), q(b.y), q(b.w), q(b.h)];
-  return { type, at: 0.3 + (k % 4) * 0.15, color: sq ? "vector" : "signal", props: clone(props), id: nextId(type.slice(0, 3)), spare: dialect, sets: { [dialect]: k }, lay, x: lay[dialect][0], y: lay[dialect][1], w: lay[dialect][2], h: lay[dialect][3] };
+  return { type, at: 0.3 + (k % 4) * 0.15, color: sq || type === "contour" ? "vector" : "signal", props: clone(props), id: nextId(type.slice(0, 3)), spare: dialect, sets: { [dialect]: k }, lay, x: lay[dialect][0], y: lay[dialect][1], w: lay[dialect][2], h: lay[dialect][3] };
 }
 
 // A fresh project from a template: elements with a box per dialect

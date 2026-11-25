@@ -12,6 +12,7 @@ import { DEVICES, deviceScreens, ownerOf, innerOf, PHOSPHORS, PHOSPHOR_ORDER, HO
 import { startLive, SOURCES } from "./live.js";
 import "./modulesLive.js";
 import "./modulesSpace.js";
+import "./modulesFilm.js";
 import { clamp, nextId } from "./util.js";
 import { ambientUrl } from "./share.js";
 

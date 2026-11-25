@@ -8,6 +8,7 @@ import { DIALECTS, FONT_LOADS } from "./dialects.js";
 import "./modules3d.js";
 import "./modulesLive.js";
 import "./modulesSpace.js";
+import "./modulesFilm.js";
 import { TEMPLATES } from "./templates.js";
 import { renderScene, W } from "./scene.js";
 import { startLive } from "./live.js";
