@@ -273,8 +273,8 @@ function dropZone(f) {
     ondrop: (e) => { e.preventDefault(); z.classList.remove("over"); const file = e.dataTransfer.files[0]; if (file) setImage(slot, file); },
   });
   if (img) z.append(el("img", { src: img.src, alt: "" }), el("span", { class: "file" }, el("span", {}, f.label), el("span", { role: "button", onclick: (e) => { e.stopPropagation(); delete state.images[slot]; dirty = true; buildContent(); buildInspector(); thumbsSoon(); } }, "Clear")));
-  else z.append(el("span", { class: "empty" }, icon("i-frame"), el("span", {}, f.label), el("span", { class: "num" }, "Drop or click")));
-  return z;
+  else z.append(el("span", { class: "empty" }, icon("i-frame"), el("span", {}, "Drop or click")));
+  return el("div", { class: "fld img-fld" }, el("label", {}, f.label), z);
 }
 
 let pickSlot = "image";
