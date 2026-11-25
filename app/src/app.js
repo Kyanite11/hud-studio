@@ -403,15 +403,15 @@ function exportVideo() {
     download(new Blob(chunks, { type: "video/webm" }), fileBase() + ".webm");
     post.setFixedSize(null);
     state.recording = null; state.t = 0; state.playing = true; dirty = true;
-    $("#exportVideo").disabled = false; $("#exportPng").disabled = false;
-    $("#exportLbl").textContent = "Export video";
+    $("#exportVideo").disabled = false;
+    $("#exportLbl").textContent = "Export";
     updatePlay(); toast("Video saved: " + fileBase() + ".webm");
   };
   const once = state.clip === "once";
   state.recording = { rec, start: performance.now(), dur: once ? tpl().duration : 30, once };
   state.t = 0;
   rec.start(250);
-  $("#exportVideo").disabled = true; $("#exportPng").disabled = true;
+  $("#exportVideo").disabled = true;
   updatePlay();
 }
 
@@ -436,8 +436,25 @@ function syncAlpha() {
   $("#exportMeta").textContent = state.transparent ? "WebM with alpha · PNG with alpha · 1920×1080 · 60 fps" : "WebM · 1920×1080 · 60 fps";
 }
 $("#alphaBtn").addEventListener("click", () => { state.transparent = !state.transparent; syncAlpha(); post.resetTrail(); dirty = true; save(); });
-$("#exportVideo").addEventListener("click", exportVideo);
-$("#exportPng").addEventListener("click", exportPng);
+// one Export button; everything that leaves the studio is in its menu
+$("#exportVideo").addEventListener("click", (ev) => {
+  const r = ev.currentTarget.getBoundingClientRect();
+  const at = { clientX: r.right - 260, clientY: r.bottom + 8 };
+  const vid = (clip) => () => { state.clip = clip; save(); exportVideo(); };
+  openMenu(at, [
+    el("div", { class: "mh" }, "Video"),
+    menuItem("Play once", "WebM", vid("once")),
+    menuItem("Held for 30 seconds", "WebM", vid("hold")),
+    el("div", { class: "msep" }),
+    el("div", { class: "mh" }, "Picture"),
+    menuItem("This frame", "PNG", exportPng),
+    el("div", { class: "msep" }),
+    el("div", { class: "mh" }, "Live"),
+    menuItem("Screensaver…", null, openSaver),
+    menuItem("Wallpaper or stream link…", null, openHelp),
+  ]);
+  menu.classList.add("export-menu");
+});
 
 // ---------------------------------------------------- ambient and sharing
 
@@ -471,7 +488,7 @@ async function openHelp() {
   $("#shareUrl").value = url; $("#openLink").href = url;
   $("#helpDlg").showModal();
 }
-$("#helpBtn").addEventListener("click", openHelp);
+
 
 // ---- Screensaver: a Windows .scr made for this screen, or the Mac route.
 // The .scr is one prebuilt program (assets/hud-studio.scr); the screen's
@@ -494,7 +511,7 @@ async function downloadSaver() {
   } catch (e) { toast("The screensaver file couldn't be made. Try again."); }
   finally { btn.disabled = false; }
 }
-$("#saverBtn").addEventListener("click", openSaver);
+
 $("#saverClose").addEventListener("click", () => $("#saverDlg").close());
 $("#saverWin").addEventListener("click", downloadSaver);
 $("#saverCopy").addEventListener("click", async () => { try { await navigator.clipboard.writeText(await ambientUrl(project(), tpl())); toast("Link copied. Paste it into WebViewScreenSaver's options."); } catch { toast("Couldn't copy. Use Wallpaper and OBS to copy the link."); } });
@@ -1153,10 +1170,7 @@ function buildSection() {
     choiceButtons({ label, options }, () => b[key], (v) => { checkpoint(); b[key] = v; replayBuild(); save(); }, (v) => { b[key] = v; }));
   return sect("Build", "then holds live",
     opt("speed", "Speed", "How quickly the elements come on", [["fast", "Fast"], ["normal", "Normal"], ["slow", "Slow"]]),
-    opt("order", "Order", "The order elements come on in. As designed uses each element's Starts at", [["design", "As designed"], ["rows", "Top to bottom"], ["screens", "By screen"], ["together", "All at once"]]),
-    el("div", { class: "row" }, lblTip("Video", "What Export video records"),
-      choiceButtons({ label: "Video", options: [["once", "Play once"], ["hold", "Held, 30 s"]] }, () => state.clip, (v) => { state.clip = v; save(); }, (v) => { state.clip = v; })),
-    el("p", { class: "hint" }, "Play once powers on, holds, then powers off: for intros, outros and lower thirds. Held records 30 s with no power-off."));
+    opt("order", "Order", "The order elements come on in. As designed uses each element's Starts at", [["design", "As designed"], ["rows", "Top to bottom"], ["screens", "By screen"], ["together", "All at once"]]));
 }
 function replayBuild() { seek(0); state.playing = true; post.resetTrail(); updatePlay(); }
 

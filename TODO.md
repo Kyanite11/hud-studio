@@ -38,6 +38,11 @@ The running list of known problems and ideas. Newest at the top of each list. Mo
 - [x] New logo: a CRT screen with an orbit ring and a satellite, wordmark in Michroma; favicon.
 - [ ] Hand check in the studio at the user's own window size.
 
+## Round 12 (user feedback 2026-11-25), done 2026-11-25
+- [x] One Export button with a menu: video (play once, held 30 s), PNG frame, screensaver, wallpaper/stream link. Top bar: brand, project, view, light/dark icons, Export. The Wallpaper button and Build's Video row are gone (both live in the menu).
+- [x] Aesthetic pass, both views: no outlines on thumbnails, tiles, buttons, inputs or cards; grouping by surface and spacing; selection is a quiet fill plus an accent dot (dialects) or accent ring (template thumbnail); sunken segmented tracks with a raised thumb; step numbers as plain small numerals; radii 6 / 10.
+- [ ] Still worth doing: a closer look at the light theme with the new fills, and a hand check at the user's window size.
+
 ## How layouts work now (2026-11-25)
 
 Every screen a template was designed with is a **set**: elements that are always shown together. Switching layout never squeezes sets together:

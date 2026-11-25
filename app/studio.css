@@ -630,3 +630,146 @@ dialog.help[open] { animation: dlg-in 220ms var(--ease-out); }
 .deck .style { overflow-x: hidden; }
 @media (max-width: 1400px) { .deck .style { grid-template-columns: 116px minmax(0, 1fr); column-gap: 20px; } }
 @media (max-width: 1240px) { .toplink { display: none; } }
+
+/* ==========================================================================
+   Aesthetic pass (round 12). Surfaces and spacing do the grouping; lines
+   only where two surfaces meet. Nothing gets an outline just to exist.
+   Selection is a quiet fill, never a ring. Radii: 6 controls, 10 cards.
+   ========================================================================== */
+:root { --rc: 6px; --rk: 10px; }
+
+/* top bar: brand, project, view, mode, one Export */
+.topbar { gap: 16px; padding: 0 16px 0 20px; }
+.topbar .vsep { display: none; }
+.project .num { font-size: 11px; }
+.toplink { color: var(--text-lo); font-size: 12px; }
+.seg.icons button { width: 32px; padding: 0; display: grid; place-items: center; }
+.seg.icons .icon { width: 15px; height: 15px; }
+.export { border-radius: var(--rc); }
+.topbar .export { height: 34px; padding: 0 12px 0 16px; gap: 8px; }
+.export .chev { width: 14px; height: 14px; margin-left: 2px; opacity: .8; }
+.ctxmenu.export-menu { min-width: 260px; padding: 6px; border-radius: var(--rk); border-color: var(--line); }
+.ctxmenu .mi { height: 32px; border-radius: var(--rc); }
+
+/* segmented controls: a sunken track with a raised thumb, no rules */
+.seg { border: 0; background: var(--bg-app); padding: 3px; gap: 2px; border-radius: 8px; height: 34px; }
+.topbar .seg { height: 34px; }
+.seg button { border-radius: 5px; color: var(--text-lo); }
+.seg button:hover { color: var(--text-hi); }
+.seg button[aria-pressed="true"] { background: var(--bg-active); color: var(--text-hi); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.seg button[aria-pressed="true"]::after { content: none; }
+.lib-tabs { padding: 16px; border-bottom: 0; }
+.lib-tabs { background: transparent; }
+.lib-tabs > button { height: 34px; border-radius: 5px; color: var(--text-lo); }
+.lib-tabs { gap: 2px; }
+.lib-tabs > button[aria-selected="true"] { background: var(--bg-active); color: var(--text-hi); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.lib-tabs > button[aria-selected="true"]::after { content: none; }
+.library .lib-tabs { margin: 0; }
+.lib-tabs { position: relative; }
+.lib-tabs::after { content: ""; position: absolute; inset: 16px; border-radius: 8px; background: var(--bg-app); z-index: -1; }
+.library { isolation: isolate; }
+
+/* buttons: filled, no outline */
+.btn { border: 0; background: var(--bg-raised); border-radius: var(--rc); color: var(--text-hi); }
+.btn:hover { background: var(--bg-active); }
+.btn.primary { background: var(--accent-wash); color: var(--accent-text); border: 0; }
+.btn.primary:hover { background: oklch(from var(--accent-soft) l c h / 0.22); }
+.mon-bar .btn.sm { border: 0; background: oklch(1 0 0 / .07); border-radius: var(--rc); }
+.choices button { border: 0; background: var(--bg-raised); color: var(--text-mid); border-radius: var(--rc); }
+.choices button:hover { background: var(--bg-active); color: var(--text-hi); }
+.choices button[aria-pressed="true"] { background: var(--accent-wash); color: var(--accent-text); border: 0; }
+
+/* inputs: a soft fill; the focus ring is the only edge */
+.input, .field, textarea.area { border: 0; background: var(--bg-raised); border-radius: var(--rc); box-shadow: none; }
+.input:hover, .field:hover { background: var(--bg-active); }
+.input:focus-within, .field:focus-within, textarea.area:focus { box-shadow: 0 0 0 2px var(--accent-line); }
+.input { height: 40px; }
+.drop { border: 0; background: var(--bg-raised); border-radius: var(--rk); }
+.drop:hover, .drop.over { box-shadow: 0 0 0 2px var(--accent-line); }
+.chip { border: 0; background: var(--bg-raised); border-radius: var(--rc); }
+.chip[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent-soft); }
+
+/* thumbnails: rounded, no outline */
+.recipe canvas, .tile canvas, .dcard canvas, .dchip canvas { outline: 0 !important; border-radius: var(--rc); }
+.recipe { border-radius: 8px; padding: 6px; gap: 14px; }
+.recipe canvas { width: 80px; height: 45px; }
+.recipe .rt { flex: 1; min-width: 0; }
+.recipe .rn { font-weight: 500; color: var(--text-hi); }
+.recipe .ru { color: var(--text-lo); }
+.recipe:hover { background: var(--bg-raised); }
+.recipe[aria-pressed="true"] { background: var(--bg-raised); }
+.recipe[aria-pressed="true"] .rn { color: var(--accent-text); font-weight: 600; }
+.recipe[aria-pressed="true"] canvas { outline: 0; box-shadow: 0 0 0 2px var(--accent-soft); }
+.tgroup-head { font: var(--type-legend); font-variation-settings: "wdth" 118; letter-spacing: var(--type-legend-track); color: var(--text-lo); padding: 0 6px 4px; }
+.tile { border: 0; border-radius: 8px; }
+.tile:hover { background: var(--bg-raised); }
+
+/* layout tiles: a picture and a name, a fill when chosen */
+.lay { border: 0; background: transparent; border-radius: 8px; padding: 10px 4px 8px; gap: 8px; color: var(--text-lo); }
+.lay:hover { background: var(--bg-raised); color: var(--text-hi); }
+.lay[aria-pressed="true"] { background: var(--accent-wash); color: var(--accent-text); border: 0; }
+.lay-pic { outline: 0; background: transparent; width: 52px; height: 29px; }
+.lay-pic i { background: var(--line-strong); border-radius: 3px; }
+.lay:hover .lay-pic i { background: var(--text-lo); }
+.lay[aria-pressed="true"] .lay-pic i { background: var(--accent-soft); }
+
+/* ---- simple view: three calm steps ---- */
+.deck { grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 0; }
+.step { padding: 24px 28px 16px; gap: 16px; grid-template-rows: auto minmax(0, 1fr); }
+.step + .step { border-left: 0; box-shadow: inset 1px 0 0 var(--line); }
+.step-head { gap: 10px; }
+.step-no { width: auto; height: auto; border: 0; border-radius: 0; font: 500 11px/1 var(--font-mono); color: var(--text-lo); letter-spacing: .04em; }
+.step-head h2 { font: 600 14px/20px var(--font-sans); }
+.step-head .hint { font-size: 12px; }
+.recipes { gap: 20px; padding-right: 12px; }
+.tgroup-list { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 2px 12px; }
+.fld { gap: 6px; }
+.fld label { color: var(--text-lo); font-size: 12px; }
+
+/* step 3: dialect cards beside the layouts */
+.deck .style { grid-template-columns: 148px minmax(0, 1fr); column-gap: 28px; row-gap: 20px; }
+.deck .style .dcards { gap: 8px; }
+.dcard { gap: 8px; padding: 6px 6px 10px; border-radius: var(--rk); }
+.dcard canvas { transition: opacity 150ms ease; }
+.dcard:hover { background: var(--bg-raised); }
+.dcard:hover canvas { outline: 0; }
+.dcard[aria-pressed="true"] { background: var(--bg-raised); }
+.dcard[aria-pressed="true"] canvas { outline: 0; box-shadow: none; }
+.dcard .nm { padding: 0 2px; gap: 6px; color: var(--text-lo); font-size: 13px; }
+.dcard .nm .num { font-size: 10px; color: var(--text-lo); }
+.dcard[aria-pressed="true"] .nm { color: var(--text-hi); font-weight: 600; }
+.dcard[aria-pressed="true"] .nm::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-soft); align-self: center; }
+.deck .device-row .layouts { gap: 4px; }
+.deck .device-row .row > .lbl { font: var(--type-legend); font-variation-settings: "wdth" 118; letter-spacing: var(--type-legend-track); text-transform: uppercase; color: var(--text-lo); }
+.export-line { padding-top: 4px; }
+.export-meta { font-size: 10px; }
+
+/* ---- right panel ---- */
+.insp-title { border-bottom: 0; }
+.inspector .sect { border-bottom: 0; padding: 20px 24px 24px; }
+.inspector .sect + .sect { box-shadow: inset 0 1px 0 var(--line); }
+.sect-head .legend, .sect-head h3 { color: var(--text-lo); }
+
+/* ---- library ---- */
+.group + .group { border-top: 0; }
+.panel-head { border-bottom: 0; }
+.lgroup + .lgroup { border-top: 0; }
+
+/* ---- monitor and play bar ---- */
+.mon-bar { gap: 12px; }
+.play { border: 0; background: var(--bg-raised); border-radius: 50%; width: 40px; height: 40px; }
+.play:hover { background: var(--bg-active); }
+.toolbar { border: 0; border-radius: 10px; background: oklch(0.22 0 0 / .94); box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+
+/* ---- dialect dock ---- */
+.dchip { border: 0; background: transparent; border-radius: var(--rk); padding: 0 14px 0 6px; height: 46px; color: var(--text-lo); }
+.dchip:hover { background: var(--bg-raised); color: var(--text-hi); }
+.dchip[aria-pressed="true"] { background: var(--bg-raised); color: var(--text-hi); }
+.dchip[aria-pressed="true"] .nm::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent-soft); align-self: center; }
+
+/* dialogs */
+dialog.help { border: 0; background: var(--bg-panel); }
+.saver-card { border: 0; background: var(--bg-raised); }
+.linkrow input { border: 0; background: var(--bg-raised); border-radius: var(--rc); }
+.tip { border-radius: var(--rc); }
+.toast { border: 0; border-radius: var(--rk); box-shadow: 0 12px 32px rgba(0,0,0,.35); }
