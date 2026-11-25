@@ -43,6 +43,15 @@ The running list of known problems and ideas. Newest at the top of each list. Mo
 - [x] Aesthetic pass, both views: no outlines on thumbnails, tiles, buttons, inputs or cards; grouping by surface and spacing; selection is a quiet fill plus an accent dot (dialects) or accent ring (template thumbnail); sunken segmented tracks with a raised thumb; step numbers as plain small numerals; radii 6 / 10.
 - [ ] Still worth doing: a closer look at the light theme with the new fills, and a hand check at the user's window size.
 
+## Round 21: tie the bow (user request 2026-11-25), done
+
+The user's call: no fourth dialect (three is enough; Star Wars or 90s Trek would read as copies); finish it and hand off to the portfolio chat. The repo stays private for now.
+- Done: Help no longer links "Made with HUD Studio"; showcase.html stays as a source for case-study mock-ups, and its film-set scene now shows Siren (all three dialects appear).
+- Done: Credits corrected (Sun images and X-ray flux are NOAA SWPC GOES SUVI, asteroids NASA NeoWs).
+- Done: phones (under 760 px) get a player instead of the broken studio: finished screens playing live in the ambient player, a look switch, next/previous, a "made for a computer" note and "Open the studio anyway" (src/phone.js; index.html picks phone.js or app.js).
+- Done: README.md; case-study/BRIEF.md (story, numbers, shot list, mock-up ideas including the game screenshot, credits, what not to publish); case-study/stills: 1920×1080 PNGs of 12 templates in all three dialects, exported by the studio (not committed; regenerate with Export > This frame).
+- Not done, by choice: a fourth dialect, going public (when it does: a clean first commit without refs/), macOS .saver, the 9 squeezes, the remaining sparse screens, the short flux plot on crowded screens.
+
 ## Round 20 (user requests 2026-11-25), done
 
 - Done: the Head scan is a real human head. Contours measured offline from "Infinite, 3D Head Scan" by Lee Perry-Smith (CC BY 3.0, via the three.js examples): 30 slices, 16 meridians, the face profile and six landmarks, shipped as src/headData.js (15 KB). The model itself isn't shipped. Credit in Help, Credits.

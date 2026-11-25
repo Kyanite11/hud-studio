@@ -40,7 +40,7 @@ function project(id, dialect) {
 const CASES = [
   { key: "intro", id: "boot", dialect: "mission", draw: drawPlayer },
   { key: "soon", id: "soon", dialect: "cathode", draw: drawPlain },
-  { key: "set", id: "console", dialect: "mission", draw: drawSet },
+  { key: "set", id: "console", dialect: "siren", draw: drawSet },
   { key: "desk", id: "weather", dialect: "cathode", draw: drawPlain },
   { key: "wall2", id: "iss", dialect: "mission", draw: drawPlain },
   { key: "dual", id: "quakes", dialect: "mission", draw: drawDual },
@@ -104,7 +104,7 @@ function drawSet(c, img, t) {
   g.save();
   g.globalCompositeOperation = "lighter";
   let sp = g.createRadialGradient(mx + mw / 2, my + mh / 2, 40, mx + mw / 2, my + mh / 2, 760);
-  sp.addColorStop(0, "rgba(40,130,160,0.3)"); sp.addColorStop(1, "rgba(40,130,160,0)");
+  sp.addColorStop(0, "rgba(190,90,30,0.3)"); sp.addColorStop(1, "rgba(190,90,30,0)");
   g.fillStyle = sp; g.fillRect(0, 0, w, h);
   g.restore();
   // desk
@@ -133,12 +133,12 @@ function drawSet(c, img, t) {
   g.save();
   g.globalCompositeOperation = "lighter";
   sp = g.createRadialGradient(mx + mw / 2, deskY + 10, 10, mx + mw / 2, deskY + 10, 520);
-  sp.addColorStop(0, "rgba(60,160,190,0.18)"); sp.addColorStop(1, "rgba(60,160,190,0)");
+  sp.addColorStop(0, "rgba(210,110,40,0.18)"); sp.addColorStop(1, "rgba(210,110,40,0)");
   g.fillStyle = sp; g.fillRect(0, deskY, w, h - deskY);
   g.restore();
   // mug on the desk
   g.fillStyle = "#07090a"; g.fillRect(120, deskY - 62, 52, 66);
-  g.fillStyle = "rgba(120,190,210,0.25)"; g.fillRect(120, deskY - 62, 52, 2); g.fillRect(120, deskY - 62, 3, 66);
+  g.fillStyle = "rgba(230,140,70,0.25)"; g.fillRect(120, deskY - 62, 52, 2); g.fillRect(120, deskY - 62, 3, 66);
   // chair back in the foreground, out of focus
   g.save();
   g.filter = "blur(6px)";
@@ -256,7 +256,7 @@ function frame(now) {
     // persistence off: the trail buffer is shared between the four scenes
     const surface = { ...SURFACE_DEFAULTS, ...DIALECTS[c.dialect].surface, persistence: 0 };
     post.resetTrail();
-    const ok = post.ready && post.render(src, surface, tt, { mask: r && r.screens && r.screens.map((s) => ({ ...s, x: s.x * SW / W, y: s.y * SW / W, w: s.w * SW / W, h: s.h * SW / W, r: s.r * SW / W })) });
+    const ok = post.ready && post.render(src, surface, tt, { mask: r && r.screens && r.screens.map((s) => ({ ...s, x: s.x * SW / W, y: s.y * SW / W, w: s.w * SW / W, h: s.h * SW / W, r: (s.r || 0) * SW / W })) });
     c.draw(c, ok && post.canvas ? post.canvas : src, tt);
   }
 }

@@ -201,6 +201,11 @@
 </dialog>
 
 <input type="file" id="filePick" accept="image/*" hidden>
-<script type="module" src="src/app.js"></script>
+<script type="module">
+// Phones get a player of finished screens instead of the studio (src/phone.js).
+let desk = false;
+try { desk = sessionStorage.getItem("hud-studio-desktop") === "1"; } catch {}
+await import(!desk && matchMedia("(max-width: 759px)").matches ? "./src/phone.js" : "./src/app.js");
+</script>
 </body>
 </html>

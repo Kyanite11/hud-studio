@@ -860,12 +860,6 @@ button:focus-visible { outline-offset: 1px; }
 .hp-keys kbd { display: inline-block; min-width: 22px; padding: 3px 6px; margin-right: 3px; border-radius: 5px; background: var(--bg-raised); color: var(--text-hi); font: 500 11px/1 var(--font-mono); text-align: center; box-shadow: inset 0 -1px 0 var(--line); }
 @media (prefers-reduced-motion: reduce) { .hp-panel, .hp-scrim, .hp-a, .hp-a p, .hp-q > button svg { transition: none !important; } }
 
-/* showcase card in the help panel (replaces the top-bar link) */
-.hp-show { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 12px; background: var(--accent-wash); color: var(--text-hi); text-decoration: none; transition: background-color 150ms var(--ease-out), transform 120ms var(--ease-out); }
-.hp-show:hover { background: oklch(from var(--accent-soft) l c h / 0.22); }
-.hp-show:active { transform: scale(0.98); }
-.hp-show b { display: block; font-weight: 600; } .hp-show span { color: var(--text-mid); font-size: 12px; }
-.hp-show svg { margin-left: auto; flex: none; width: 16px; height: 16px; fill: none; stroke: var(--accent-text); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ==========================================================================
    Type system (round 15). One family at its normal width for all words;
@@ -898,10 +892,10 @@ button:focus-visible { outline-offset: 1px; }
 .hp-panel { font: var(--type-body); }
 .hp-head h2, .hp-now h3 { font: var(--type-title); }
 .hp-now h3 { margin-top: 4px; }
-.hp-now p, .hp-steps span, .hp-ideas li, .hp-a p, .hp-keys dd, .hp-show span { font-size: 13px; }
+.hp-now p, .hp-steps span, .hp-ideas li, .hp-a p, .hp-keys dd { font-size: 13px; }
 .hp-meta { display: none; }
 .hp-steps li::before { font: 400 13px/20px var(--font-sans); content: counter(s); }
-.hp-steps b, .hp-show b, .hp-q > button { font-weight: 600; font-size: 13px; }
+.hp-steps b, .hp-q > button { font-weight: 600; font-size: 13px; }
 .hp-q > button { font-weight: 400; color: var(--text-hi); }
 .hp-ideas { margin-top: 14px !important; }
 .hp-tour { font: 600 13px/1 var(--font-sans); }

@@ -10,7 +10,8 @@ A browser studio for designing beautiful retrofuturist fictional interfaces (FUI
 - **Scan:** a dropped photo is analysed on the device: face landmarks, measurements and an ID-match sequence for faces; contour, dominant colors and size for anything else.
 - **Export:** WebM and PNG, both optionally with a transparent background.
 - **Ambient:** any screen fullscreen with no UI, looping, from the studio or a shareable link (`app/ambient.html`) for wallpapers and OBS.
-- **Showcase:** `app/showcase.html` shows six screens in use.
+- **Showcase:** `app/showcase.html` shows six screens in use (not linked from the app; a source for case-study mock-ups).
+- **Phones:** under 760 px wide, `index.html` loads `src/phone.js`, a player of finished screens, instead of the studio.
 
 Night-run notes are in `NIGHT-LOG.md`. Look-dev for the original Scan screen is archived in `design/lookdev/`. Reference screenshots are in `refs/mission/`.
 
