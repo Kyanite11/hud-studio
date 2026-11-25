@@ -2,16 +2,23 @@
 
 `HUD Studio.scr` plays any HUD Studio screen full screen as your screensaver. It holds live, so clocks, data and switching screens keep running.
 
-## Install
+## Getting one (anyone using the studio)
 
-1. `HUD Studio.scr` comes ready-made. If you change `HudScreensaver.cs`, run `build.cmd` to rebuild it with the C# compiler built into Windows. Nothing is downloaded.
-2. Right-click `HUD Studio.scr` and choose **Install**. Windows opens the screensaver settings with it selected.
-3. To pick the screen it shows, click **Settings…** there:
-   1. In the studio, set the screen up the way you want it.
-   2. Click **Wallpaper and OBS** and copy the link.
-   3. Paste the link into the box.
+Click **Screensaver** in the studio's top bar.
+- **Windows:** **Download for Windows** gives a .scr already set up with the screen on the artboard. Right-click it and choose **Install**.
+- **Mac:** a macOS screensaver has to be a signed bundle built on a Mac, so the studio uses the free, open-source WebViewScreenSaver instead. Install it, then paste the screen's link into its Options.
 
-Keep the .scr inside the HUD Studio folder: it plays the files from `app` next to it. If you move it, add a line `root=D:\path\to\HUD Studio\app` to `hud-screensaver.txt`, next to the .scr.
+The download is one prebuilt program, `app/assets/hud-studio.scr`. The studio appends the screen's link to the end of the file, and the program reads it from there.
+- **Hosted studio:** the screensaver plays the hosted link.
+- **Studio run on this computer:** the screensaver plays from the studio, so the studio must be running.
+
+## Using the copy in this folder
+
+1. `HUD Studio.scr` comes ready-made. If you change `HudScreensaver.cs`, run `build.cmd`. It rebuilds the .scr with the C# compiler built into Windows (nothing is downloaded) and copies it to `app/assets`.
+2. Right-click `HUD Studio.scr` and choose **Install**.
+3. Click **Settings…** in the screensaver settings and paste a link from **Wallpaper and OBS**.
+
+This copy plays the files in `app` through its own small local server, so it works without the studio running.
 
 ## How it works
 

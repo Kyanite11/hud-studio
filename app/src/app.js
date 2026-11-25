@@ -288,7 +288,7 @@ function buildDialects() {
       onclick: () => setDialect(id),
       onpointerenter: () => { if (id !== state.dialect) { state.previewDialect = id; dirty = true; updateMonitorLabels(); } },
       onpointerleave: () => { if (state.previewDialect) { state.previewDialect = null; dirty = true; updateMonitorLabels(); } },
-    }, el("canvas", { width: small ? 96 : 320, height: small ? 54 : 180, "data-d": id }), el("span", { class: "nm" }, D.name, small ? null : el("span", { class: "num" }, D.tag || "")));
+    }, el("canvas", { width: small ? 118 : 320, height: small ? 66 : 180, "data-d": id }), el("span", { class: "nm" }, D.name, el("span", { class: "num" }, D.tag || "")));
   };
   $("#dialects").replaceChildren(...DIALECT_ORDER.map((id) => card(id)));
   $("#dialectBar").replaceChildren(...DIALECT_ORDER.map((id) => card(id, true)));
@@ -472,6 +472,32 @@ async function openHelp() {
   $("#helpDlg").showModal();
 }
 $("#helpBtn").addEventListener("click", openHelp);
+
+// ---- Screensaver: a Windows .scr made for this screen, or the Mac route.
+// The .scr is one prebuilt program (assets/hud-studio.scr); the screen's
+// link is appended to its end, where the program looks for it.
+const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || location.protocol === "file:";
+document.querySelectorAll(".local-note").forEach((n) => (n.hidden = !LOCAL));
+async function openSaver() {
+  $("#saverDlg").showModal();
+}
+async function downloadSaver() {
+  const btn = $("#saverWin"); btn.disabled = true;
+  try {
+    const [bin, url] = await Promise.all([fetch("assets/hud-studio.scr").then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }), ambientUrl(project(), tpl())]);
+    const tail = new TextEncoder().encode("\n#HUDSTUDIO-LINK#" + url + "#END#\n");
+    const blob = new Blob([bin, tail], { type: "application/octet-stream" });
+    const a = el("a", { href: URL.createObjectURL(blob), download: `HUD Studio - ${tpl().name}.scr` });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast("Screensaver downloaded. Right-click it and choose Install.");
+  } catch (e) { toast("The screensaver file couldn't be made. Try again."); }
+  finally { btn.disabled = false; }
+}
+$("#saverBtn").addEventListener("click", openSaver);
+$("#saverClose").addEventListener("click", () => $("#saverDlg").close());
+$("#saverWin").addEventListener("click", downloadSaver);
+$("#saverCopy").addEventListener("click", async () => { try { await navigator.clipboard.writeText(await ambientUrl(project(), tpl())); toast("Link copied. Paste it into WebViewScreenSaver's options."); } catch { toast("Couldn't copy. Use Wallpaper and OBS to copy the link."); } });
 $("#helpClose").addEventListener("click", () => $("#helpDlg").close());
 $("#copyLink").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText($("#shareUrl").value); toast("Link copied"); }
@@ -1083,7 +1109,8 @@ function deviceControls(part) {
       b.addEventListener("click", () => { if (!!dev.console !== v) applyDevice({ console: v }, v ? "Console on" : "Console off"); });
       return b;
     }));
-    kids.push(el("div", { class: "row" }, lblTip("Mount", "What the screens are set into"), con));
+    // the console mount is a detail: Advanced only
+    if (state.view === "advanced") kids.push(el("div", { class: "row" }, lblTip("Mount", "What the screens are set into"), con));
     if (!dev.console) more.push(el("div", { class: "row" }, lblTip("Margin", "How much metal shows round the screens"),
       choiceButtons({ label: "Margin", options: [["std", "Standard"], ["tight", "Tight"]] }, () => (dev.tight ? "tight" : "std"),
         (v) => { if (!!dev.tight !== (v === "tight")) applyDevice({ tight: v === "tight" }, v === "tight" ? "Tight margin" : "Standard margin"); },
@@ -1126,7 +1153,7 @@ function buildSection() {
     choiceButtons({ label, options }, () => b[key], (v) => { checkpoint(); b[key] = v; replayBuild(); save(); }, (v) => { b[key] = v; }));
   return sect("Build", "then holds live",
     opt("speed", "Speed", "How quickly the elements come on", [["fast", "Fast"], ["normal", "Normal"], ["slow", "Slow"]]),
-    opt("order", "Order", "The order elements come on in. As designed uses each element's Starts at", [["design", "As designed"], ["rows", "Top to bottom"], ["screens", "Screen by screen"], ["together", "All at once"]]),
+    opt("order", "Order", "The order elements come on in. As designed uses each element's Starts at", [["design", "As designed"], ["rows", "Top to bottom"], ["screens", "By screen"], ["together", "All at once"]]),
     el("div", { class: "row" }, lblTip("Video", "What Export video records"),
       choiceButtons({ label: "Video", options: [["once", "Play once"], ["hold", "Held, 30 s"]] }, () => state.clip, (v) => { state.clip = v; save(); }, (v) => { state.clip = v; })),
     el("p", { class: "hint" }, "Play once powers on, holds, then powers off: for intros, outros and lower thirds. Held records 30 s with no power-off."));
@@ -1262,6 +1289,7 @@ function setView(v) {
   else buildInspector();
   positionSel(); dirty = true;
   if (v === "simple") { buildContent(); thumbsSoon(); }
+  buildDeviceRow();
 }
 document.querySelectorAll("#modeSeg button").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.m)));
 document.querySelectorAll("#viewSeg button").forEach((b) => b.addEventListener("click", () => setView(b.dataset.v)));

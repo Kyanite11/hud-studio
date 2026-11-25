@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@200..500&family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&family=Michroma&family=Share+Tech+Mono&family=Sixtyfour&family=VT323&display=swap" rel="stylesheet">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="studio.css">
 </head>
@@ -27,6 +28,7 @@
     <symbol id="i-reset" viewBox="0 0 16 16"><path d="M3 8a5 5 0 1 0 1.5-3.5M3 2.5v3h3"/></symbol>
     <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 3.5L2.5 6.5l3 3M2.5 6.5h7a4 4 0 0 1 0 8H7"/></symbol>
     <symbol id="i-redo" viewBox="0 0 16 16"><path d="M10.5 3.5l3 3-3 3M13.5 6.5h-7a4 4 0 0 0 0 8H9"/></symbol>
+    <symbol id="i-saver" viewBox="0 0 16 16"><path d="M2.5 3.5h11v8h-11zM6 13.5h4"/><path d="M5 9l2-2.2 1.6 1.4L11 5.5"/></symbol>
     <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
     <symbol id="i-al-l" viewBox="0 0 16 16"><path d="M2.5 2v12M5 4.5h8v2.5H5zM5 9h5v2.5H5z"/></symbol>
     <symbol id="i-al-hc" viewBox="0 0 16 16"><path d="M8 2v12M3.5 4.5h9v2.5h-9zM5 9h6v2.5H5z"/></symbol>
@@ -41,7 +43,15 @@
 
 <div class="studio">
   <header class="topbar">
-    <div class="brand"><div class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div><span class="brand-name">HUD Studio</span></div>
+    <div class="brand"><svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true">
+      <g transform="rotate(-16 14 14)">
+        <path class="orbit" d="M1.5 14a12.5 4.6 0 0 1 25 0"/>
+        <rect class="glass" x="6" y="7.5" width="16" height="13" rx="3.2"/>
+        <path class="scan" d="M9.5 12h6M9.5 15h9"/>
+        <path class="orbit" d="M26.5 14a12.5 4.6 0 0 1-25 0"/>
+        <circle class="sat" cx="22.4" cy="17.3" r="1.9"/>
+      </g>
+    </svg><span class="brand-name">HUD<span>Studio</span></span></div>
     <div class="vsep hide-narrow"></div>
     <div class="project hide-narrow"><span class="name" id="projName">Mission console</span><span class="num" id="saveState">Saved</span></div>
     <div class="spacer"></div>
@@ -54,6 +64,7 @@
     </div>
     <div class="vsep"></div>
     <button class="btn" id="exportPng" data-tip="Save the current frame as a 1920×1080 PNG"><svg class="icon"><use href="#i-frame"/></svg>PNG</button>
+    <button class="btn" id="saverBtn" data-tip="Use this screen as your computer's screensaver"><svg class="icon"><use href="#i-saver"/></svg>Screensaver</button>
     <button class="export" id="exportVideo" data-tip="Record a WebM video: Play once or Held (set it under Build)"><svg class="icon"><use href="#i-export"/></svg><span id="exportLbl">Export video</span></button>
   </header>
 
@@ -90,7 +101,6 @@
         </div>
       </div>
       <div class="ws-foot">
-        <div class="dbar adv-only" id="dialectBar" role="group" aria-label="Dialect"></div>
         <div class="empty-hint" id="emptyHint" hidden><b>Empty</b><span id="emptyText">Add elements from the gallery. They go into the selected screen.</span></div>
         <div class="toolbar" role="toolbar" aria-label="Artboard tools">
           <button class="tbtn" id="undoBtn" data-tip="Undo" data-kbd="Ctrl+Z" aria-label="Undo" disabled><svg class="icon"><use href="#i-undo"/></svg></button>
@@ -114,6 +124,12 @@
     </div>
     <div class="beatline" id="beatline"></div>
     <div class="loopctl"><button class="tbtn" id="replayBtn" data-tip="Replay the power-on and build" aria-label="Replay"><svg class="icon"><use href="#i-loop"/></svg></button><span>Replay</span></div>
+  </section>
+
+  <section class="dock adv-only" aria-label="Dialect">
+    <span class="dock-lbl">Dialect</span>
+    <div class="dbar" id="dialectBar" role="group" aria-label="Dialect"></div>
+    <span class="dock-note" id="dockNote">Hover to preview, click to switch. Your content carries over.</span>
   </section>
 
   <section class="deck simple-only" aria-label="Controls">
@@ -150,11 +166,38 @@
   <p>Every screen has a link that plays it fullscreen with no interface: it powers on, builds, then holds live. The link holds the whole screen: template, dialect, your text and layout. Nothing is uploaded. Dropped images aren't included.</p>
   <div class="linkrow"><input id="shareUrl" readonly aria-label="Screen link"><button class="btn" id="copyLink" data-tip="Copy the link">Copy link</button><a class="btn" id="openLink" target="_blank" rel="noopener" data-tip="Open the link in a new tab">Open</a></div>
   <ol class="uses">
-    <li><b>Fullscreen tab or screensaver.</b> Open the link, then double-click or press F. The cursor hides after 3 seconds.</li>
+    <li><b>Fullscreen tab.</b> Open the link, then double-click or press F. The cursor hides after 3 seconds.</li>
     <li><b>Desktop wallpaper.</b> On Windows, in Lively Wallpaper choose Add wallpaper and paste the link; in Wallpaper Engine choose Open wallpaper, then Open from URL. On a Mac, in Plash choose Add website. For ultrawide screens, add <code>?fit=cover</code> before the <code>#</code> to fill the screen.</li>
     <li><b>OBS browser source.</b> Add a Browser source, paste the link, and set it to 1920 by 1080. Turn on Transparent background before copying the link to put the HUD over your scene.</li>
   </ol>
-  <p class="fine">Ambient screens run at 30 fps (<code>?fps=60</code> for smoother motion) and stop drawing when hidden. This link points to the studio on this computer, so it only works while the studio is running here.</p>
+  <p class="fine">Ambient screens run at 30 fps (<code>?fps=60</code> for smoother motion) and stop drawing when hidden.<span class="local-note"> This link points to the studio on this computer, so it only works while the studio is running here.</span></p>
+</dialog>
+
+<dialog class="help" id="saverDlg" aria-labelledby="saverTitle">
+  <div class="help-head"><h2 id="saverTitle">Make this screen your screensaver</h2><button class="tbtn" id="saverClose" aria-label="Close" data-tip="Close" data-kbd="Esc">✕</button></div>
+  <p>When your computer is idle, it plays this screen full screen: it powers on, builds, then holds live, with clocks and live data running. Any key or mouse move ends it.</p>
+  <div class="saver-grid">
+    <div class="saver-card">
+      <h3>Windows</h3>
+      <ol>
+        <li>Download the screensaver. It's already set up with this screen.</li>
+        <li>Right-click the file and choose <b>Install</b>.</li>
+        <li>Windows opens its screensaver settings with it selected. Pick how long to wait.</li>
+      </ol>
+      <button class="btn primary" id="saverWin"><svg class="icon"><use href="#i-export"/></svg>Download for Windows</button>
+      <p class="fine">If Windows warns about an unknown publisher, choose More info, then Run anyway. Uses Microsoft Edge, which comes with Windows.</p>
+    </div>
+    <div class="saver-card">
+      <h3>Mac</h3>
+      <ol>
+        <li>Install <a href="https://github.com/liquidx/webviewscreensaver" target="_blank" rel="noopener">WebViewScreenSaver</a>, a free screensaver that shows any web page.</li>
+        <li>In System Settings, open Screen Saver, choose WebViewScreenSaver, then Options.</li>
+        <li>Paste this screen's link and save.</li>
+      </ol>
+      <button class="btn" id="saverCopy">Copy this screen's link</button>
+    </div>
+  </div>
+  <p class="fine local-note">You're running the studio on this computer, so this screensaver plays only while the studio is running here. Once the studio is online, screensavers downloaded from it work anywhere.</p>
 </dialog>
 
 <input type="file" id="filePick" accept="image/*" hidden>

@@ -34,12 +34,12 @@
   /* Fixed chrome dimensions */
   --bar-h: 52px;        /* top bar */
   --play-h: 60px;       /* play bar */
-  --deck-h: 330px;      /* simple-view control deck */
-  --row-h: 32px;        /* one control row (advanced) */
-  --ctl-h: 26px;        /* compact control (advanced) */
+  --deck-h: 360px;      /* simple-view control deck */
+  --row-h: 36px;        /* one control row (advanced) */
+  --ctl-h: 30px;        /* compact control (advanced) */
   --ctl-h-lg: 40px;     /* large control (simple view) */
-  --lib-w: 288px;       /* advanced: module library */
-  --insp-w: 328px;      /* advanced: settings */
+  --lib-w: 304px;       /* advanced: module library */
+  --insp-w: 368px;      /* advanced: settings */
 
   /* ---- Radius ---------------------------------------------------------- */
   --r-0: 0;
@@ -58,6 +58,7 @@
   --dur-swap: 180ms;    /* dialect swap on the canvas, view toggle */
   --dur-panel: 220ms;   /* ceiling for any chrome motion */
   --ease-precise: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);   /* entrances, press release */
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --ease-detent: steps(1, end);
 }

@@ -200,7 +200,7 @@ Text reads any source with placeholders: `{iss.alt}`, `{l0.tminus}`, `{q1.place}
 - **Shareable link:** `ambient.html#s1.<deflated base64url>` holds the template, dialect, changed fields, edited layout, frame and transparency. Nothing is uploaded; images stay out. Options: `?fit=cover`, `?fps=`, `?quiet`. Double-click or F for fullscreen. Drawing stops while hidden.
 - **Help dialog** ("Wallpaper and OBS"): copy and open the link, plus three uses: a fullscreen tab or screensaver; a desktop wallpaper in Lively Wallpaper, Wallpaper Engine or Plash; an OBS browser source at 1920×1080, transparent if the toggle is on.
 - Until the app is hosted, links point at the local studio.
-- **Windows screensaver:** `screensaver/HUD Studio.scr` serves the app folder on 127.0.0.1, opens the ambient player full screen in Edge (or Chrome) with a throwaway profile, and closes on input. Its Settings take a pasted Wallpaper link. See `screensaver/README.md`.
+- **Screensaver** (top bar): Windows downloads a .scr made for the current screen (a prebuilt program from `app/assets` with the screen's link appended); it opens the link full screen in Edge with a throwaway profile and closes on input. Mac uses the free WebViewScreenSaver with the link. See `screensaver/README.md`.
 
 ## Beats
 

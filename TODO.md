@@ -28,6 +28,16 @@ The running list of known problems and ideas. Newest at the top of each list. Mo
 - [x] Screensaver: screensaver/HUD Studio.scr (see screensaver/README.md).
 - [ ] Still open: 6 borderline "squeezed" cases on screens the templates weren't designed for (Incoming message on Wall of 8 and 2 stacked + console; Station tracker's paired readouts). macOS .saver.
 
+## Round 11 (user feedback 2026-11-25), done 2026-11-25
+- [x] Screensaver button in the top bar: Windows gets a .scr made for the current screen (the link is appended to a prebuilt program); Mac gets the WebViewScreenSaver route with the link. A real .saver bundle needs a Mac to build: open.
+- [x] Dialect dock along the bottom of the app (Advanced), with thumbnails, names and tags.
+- [x] Simple view: Mount gone (Advanced only); step 3 has dialect cards in their own column and layouts 4 then 3; fits without scrolling.
+- [x] Templates / Gallery / Layers: a clear segmented switch with room around it.
+- [x] Right panel wider (368), more space between sections and rows; labels sit on the first line of their control, sliders centred; choices are an even 2-column grid.
+- [x] Design pass: one 8px rhythm, quiet segmented controls, press feedback (scale 0.97), short ease-out motion on transform/opacity/colour only (Emil Kowalski's rules), dialogs scale in.
+- [x] New logo: a CRT screen with an orbit ring and a satellite, wordmark in Michroma; favicon.
+- [ ] Hand check in the studio at the user's own window size.
+
 ## How layouts work now (2026-11-25)
 
 Every screen a template was designed with is a **set**: elements that are always shown together. Switching layout never squeezes sets together:

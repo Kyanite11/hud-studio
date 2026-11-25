@@ -43,6 +43,8 @@ static class HudScreensaver
             Thread.Sleep(20000);
             return;
         }
+        // for testing (/x-link): write the embedded link to link-test.txt
+        if (mode == "/x-link") { File.WriteAllText(Path.Combine(Here, "link-test.txt"), EmbeddedLink() ?? "(none)"); return; }
         if (mode.StartsWith("/p")) return;
         if (mode.StartsWith("/c")) { Configure(); return; }
         if (mode.StartsWith("/s")) Run();
@@ -76,17 +78,29 @@ static class HudScreensaver
 
     static void Run()
     {
-        string root = FindRoot();
-        if (root == null) { MessageBox.Show("HUD Studio's app folder wasn't found. Keep the .scr inside the HUD Studio folder, or set root= in hud-screensaver.txt.", "HUD Studio screensaver"); return; }
-        var listener = new TcpListener(IPAddress.Loopback, 0);
-        listener.Start();
-        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        var server = new Thread(() => Serve(listener, root)) { IsBackground = true };
-        server.Start();
-
-        // the part of the studio's link after ambient.html: ?options#screen
-        string tail = ReadConfig("link") ?? "";
-        string url = "http://127.0.0.1:" + port + "/ambient.html" + tail;
+        // Which screen: a link pasted in Settings (hud-screensaver.txt), else
+        // the link the studio appended to this file when it was downloaded.
+        string saved = ReadConfig("link"), embedded = EmbeddedLink();
+        string url = null;
+        TcpListener listener = null;
+        if (saved == null && embedded != null && !IsLocal(embedded)) url = embedded; // the hosted studio
+        else
+        {
+            // play from the app folder next to this file, through a tiny local server
+            string root = FindRoot();
+            string tail = saved ?? (embedded != null ? TailOf(embedded) : "");
+            if (root != null)
+            {
+                listener = new TcpListener(IPAddress.Loopback, 0);
+                listener.Start();
+                int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+                var l = listener;
+                new Thread(() => Serve(l, root)) { IsBackground = true }.Start();
+                url = "http://127.0.0.1:" + port + "/ambient.html" + tail;
+            }
+            else if (embedded != null) url = embedded; // a studio running on this computer
+            else { MessageBox.Show("HUD Studio's app folder wasn't found. Keep the .scr inside the HUD Studio folder, or set root= in hud-screensaver.txt.", "HUD Studio screensaver"); return; }
+        }
         string profile = Path.Combine(Path.GetTempPath(), "hud-screensaver-profile");
         string browser = FindBrowser();
         if (browser == null) { MessageBox.Show("Microsoft Edge or Google Chrome is needed to show the screensaver.", "HUD Studio screensaver"); return; }
@@ -119,7 +133,35 @@ static class HudScreensaver
             last = p;
         }
         Kill(proc);
-        listener.Stop();
+        if (listener != null) listener.Stop();
+    }
+
+    // The studio appends "#HUDSTUDIO-LINK#<url>#END#" to this file
+    static string EmbeddedLink()
+    {
+        try
+        {
+            byte[] b = File.ReadAllBytes(Process.GetCurrentProcess().MainModule.FileName);
+            int from = Math.Max(0, b.Length - 65536);
+            string s = Encoding.UTF8.GetString(b, from, b.Length - from);
+            int a = s.LastIndexOf("#HUDSTUDIO-LINK#", StringComparison.Ordinal);
+            if (a < 0) return null;
+            a += "#HUDSTUDIO-LINK#".Length;
+            int e = s.IndexOf("#END#", a, StringComparison.Ordinal);
+            string link = e > a ? s.Substring(a, e - a).Trim() : null;
+            return link != null && (link.StartsWith("http://") || link.StartsWith("https://")) ? link : null;
+        }
+        catch { return null; }
+    }
+    static bool IsLocal(string link)
+    {
+        Uri u; if (!Uri.TryCreate(link, UriKind.Absolute, out u)) return true;
+        return u.IsLoopback;
+    }
+    static string TailOf(string link)
+    {
+        int a = link.IndexOf("ambient.html", StringComparison.OrdinalIgnoreCase);
+        return a >= 0 ? link.Substring(a + "ambient.html".Length) : "";
     }
 
     static void Kill(Process proc)
