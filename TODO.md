@@ -45,6 +45,7 @@ The running list of known problems and ideas. Newest at the top of each list. Mo
 
 ## Round 14 (user request 2026-11-24)
 - [x] Help button right of "Made with HUD Studio": a panel slides in from the right (scrim click, Esc or ✕ slides it out), shows the open template with what it's good for, a quick start, the tour, an FAQ accordion (what it is, who it's for, uses, export, dialects, switching, live data, privacy, simple vs advanced, commercial use) and the shortcuts.
+- [x] Advanced top bar spans the full width like Simple (the right panel no longer pushes it left). Help is a labelled button; "Made with HUD Studio" moved from the top bar into the help panel as a card.
 - [ ] Next with more budget: 1 or 2 new dialects (NEW-DIALECT.md), then refresh the "Made with HUD Studio" showcase page.
 
 ## Round 13 (user feedback 2026-11-25), done 2026-11-25

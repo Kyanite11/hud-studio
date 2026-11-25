@@ -53,6 +53,7 @@ export function initHelp({ button, template, dialect, tour }) {
         <div class="hp-meta"><span>${esc(D.name || "")}</span>${D.tag ? `<span>${esc(D.tag)}</span>` : ""}</div>
         ${ideas.length ? `<div class="hp-kicker">Good for</div><ul class="hp-ideas">${ideas.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>` : ""}
       </section>` : ""}
+      <a class="hp-show" href="showcase.html"><div><b>Made with HUD Studio</b><span>Finished screens to see what it can do</span></div><svg viewBox="0 0 16 16"><path d="M5 11l6-6M6 5h5v5"/></svg></a>
       <section>
         <div class="hp-kicker">Get started</div>
         <ol class="hp-steps">
@@ -100,7 +101,7 @@ export function initHelp({ button, template, dialect, tour }) {
     if (!isOpen()) return;
     if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); close(); return; }
     if (e.key === "Tab") { // keep focus inside the panel
-      const f = [...panel.querySelectorAll("button")]; if (!f.length) return;
+      const f = [...panel.querySelectorAll("button, a[href]")]; if (!f.length) return;
       const first = f[0], last = f[f.length - 1];
       if (e.shiftKey && (document.activeElement === first || document.activeElement === panel)) { e.preventDefault(); last.focus(); }
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }

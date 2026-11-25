@@ -47,7 +47,7 @@ button { cursor: pointer; }
 [data-view="advanced"] .studio {
   grid-template-columns: var(--lib-w) minmax(0, 1fr) var(--insp-w);
   grid-template-rows: var(--bar-h) minmax(0, 1fr) var(--play-h) 64px;
-  grid-template-areas: "top top insp" "lib mon insp" "play play insp" "dock dock dock";
+  grid-template-areas: "top top top" "lib mon insp" "play play insp" "dock dock dock";
 }
 [data-view="simple"] .adv-only { display: none !important; }
 [data-view="advanced"] .simple-only { display: none !important; }
@@ -804,12 +804,12 @@ button:focus-visible { outline-offset: 1px; }
 /* ==========================================================================
    Help panel (round 14): slides in from the right over a soft scrim.
    ========================================================================== */
-.helpbtn { width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: var(--rc, 6px); background: transparent; color: var(--text-lo); cursor: pointer; transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 120ms var(--ease-out); }
-.helpbtn:hover, .helpbtn[aria-expanded="true"] { background: var(--bg-raised); color: var(--text-hi); }
+.helpbtn { height: 34px; padding: 0 14px 0 10px; display: inline-flex; align-items: center; gap: 7px; font: 500 13px/1 var(--font-sans); border: 0; border-radius: var(--rc, 6px); background: var(--bg-raised); color: var(--text-hi); cursor: pointer; transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 120ms var(--ease-out); }
+.helpbtn:hover, .helpbtn[aria-expanded="true"] { background: var(--bg-active); }
+.helpbtn svg { color: var(--accent-text); }
 .helpbtn:active { transform: scale(0.97); }
 .helpbtn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
 .helpbtn svg .dot { fill: currentColor; stroke: none; }
-.topbar .toplink + .helpbtn { margin-left: -10px; }
 
 .hp { position: fixed; inset: 0; z-index: 900; }
 .hp-scrim { position: absolute; inset: 0; background: rgba(0,0,0,.42); opacity: 0; transition: opacity 280ms var(--ease-out); }
@@ -859,3 +859,10 @@ button:focus-visible { outline-offset: 1px; }
 .hp-keys dt { color: var(--text-lo); } .hp-keys dd { margin: 0; color: var(--text-mid); text-align: right; }
 .hp-keys kbd { display: inline-block; min-width: 22px; padding: 3px 6px; margin-right: 3px; border-radius: 5px; background: var(--bg-raised); color: var(--text-hi); font: 500 11px/1 var(--font-mono); text-align: center; box-shadow: inset 0 -1px 0 var(--line); }
 @media (prefers-reduced-motion: reduce) { .hp-panel, .hp-scrim, .hp-a, .hp-a p, .hp-q > button svg { transition: none !important; } }
+
+/* showcase card in the help panel (replaces the top-bar link) */
+.hp-show { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 12px; background: var(--accent-wash); color: var(--text-hi); text-decoration: none; transition: background-color 150ms var(--ease-out), transform 120ms var(--ease-out); }
+.hp-show:hover { background: oklch(from var(--accent-soft) l c h / 0.22); }
+.hp-show:active { transform: scale(0.98); }
+.hp-show b { display: block; font-weight: 600; } .hp-show span { color: var(--text-mid); font-size: 12px; }
+.hp-show svg { margin-left: auto; flex: none; width: 16px; height: 16px; fill: none; stroke: var(--accent-text); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
