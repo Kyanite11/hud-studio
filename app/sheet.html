@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Contact sheet · HUD Studio</title>
-<link href="https://fonts.googleapis.com/css2?family=Michroma&family=Share+Tech+Mono&family=Sixtyfour&family=VT323&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@200..500&family=Michroma&family=Share+Tech+Mono&family=Sixtyfour&family=VT323&display=swap" rel="stylesheet">
 <style>
   body { margin: 0; background: #111; color: #ccc; font: 12px/1.4 system-ui, sans-serif; }
   .grid { display: grid; grid-template-columns: repeat(var(--cols, 4), 1fr); gap: 8px; padding: 8px; }
@@ -26,6 +26,7 @@ import { renderScene, W } from "./src/scene.js";
 import { fromTemplate } from "./src/project.js";
 import { SOURCES } from "./src/live.js";
 const q = new URLSearchParams(location.search);
+const CW = +q.get("w") || 480; // render width (1920 for full-size checks)
 const ds = q.get("d") ? [q.get("d")] : ["mission", "cathode"];
 document.body.style.setProperty("--cols", q.get("cols") || 4);
 await Promise.all(FONT_LOADS.map((f) => document.fonts.load(f))).catch(() => {});
@@ -34,12 +35,12 @@ for (const T of list) for (const d of ds) {
   const p = fromTemplate(T, d);
   const fields = Object.fromEntries(T.fields.map((f) => [f.key, f.value]));
   const data = Object.fromEntries((T.data || []).filter((n) => SOURCES[n]).map((n) => [n, SOURCES[n].sample(fields)]));
-  const cv = Object.assign(document.createElement("canvas"), { width: 480, height: 270 });
+  const cv = Object.assign(document.createElement("canvas"), { width: CW, height: Math.round(CW * 9 / 16) });
   const fig = document.createElement("figure");
   fig.append(cv, Object.assign(document.createElement("figcaption"), { textContent: `${T.name} · ${d} · ${p.devices[d].layout}` }));
   document.getElementById("g").append(fig);
   const tt = T.beats[T.beats.length - 1][1] + (+q.get("t") || 1.2);
-  try { renderScene(cv.getContext("2d"), { elements: p.elements }, tt, { dialect: d, device: p.devices[d], fields, data, images: {}, duration: T.duration, title: T.name, scale: 480 / W, noPower: true }); }
+  try { renderScene(cv.getContext("2d"), { elements: p.elements }, tt, { dialect: d, device: p.devices[d], fields, data, images: {}, duration: T.duration, title: T.name, scale: CW / W, noPower: true }); }
   catch (e) { console.error(T.id, d, e); }
 }
 document.body.dataset.done = "1";

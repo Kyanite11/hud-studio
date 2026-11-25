@@ -9,10 +9,11 @@ export const DIALECTS = {
   // the few big words. Calm and precise: one hero visual per screen.
   mission: {
     name: "Mission",
-    blurb: "Teal CRT glass, cyan vectors, red registration marks. Calm and precise.",
+    blurb: "Flat coloured glass, thin white linework, quiet notation. Calm and precise.",
     world: "Flight-dynamics console, deep-space transfer vehicle. Engineers, not pilots.",
-    fonts: { display: "Michroma", data: "Share Tech Mono" },
-    type: { displayScale: 0.82, dataScale: 1, displayTrack: 0.16, dataTrack: 0.04, upper: true, numFace: "display" },
+    fonts: { display: "Michroma", data: "Azeret Mono" },
+    // thin geometric data type; "1" printed as "I", as on the film's screens
+    type: { displayScale: 0.82, dataScale: 1, displayTrack: 0.16, dataTrack: 0.08, upper: true, numFace: "display", weights: { data: 300 }, oneAsI: true },
     palette: {
       bg: "#010304",        // bezel black
       glassHi: "#1c5f75",   // bright glass, center glow
@@ -22,11 +23,11 @@ export const DIALECTS = {
       fieldHi: "#17739f",   // flat lit field (one per screen at most)
       fieldLo: "#0a3a58",
       fieldInk: "#e9fbff",
-      signal: "#dcf7ff",    // pale cyan-white type
-      vector: "#74ecff",    // wireframe cyan
+      signal: "#f3f7f8",    // white type, as on the 2001 screens
+      vector: "#eaf2f4",    // white linework
       mark: "#ff5d55",      // registration red
-      dim: "#4b93a8",
-      faint: "#16485a",
+      dim: "#c3cdd1",
+      faint: "#8a979c",
       alert: "#ffb347",
       lamp: "#4fc4f2",
       bezelHi: "#2c383d",   // machined housing
@@ -38,10 +39,11 @@ export const DIALECTS = {
     // Glass faces: each screen is a little TV with its own phosphor colour,
     // after the 2001 consoles and the wall of screens around HAL. [center, edge]
     faces: {
-      glass: ["#1a5a7c", "#08222f"], deep: ["#10262d", "#04090b"], field: ["#17739f", "#0a3a58"],
-      blue: ["#1a3856", "#081625"], lilac: ["#957f9c", "#4e3a55"], rose: ["#e98a9a", "#a2465a"],
-      periwinkle: ["#6f86c8", "#34437a"], vermilion: ["#f2583a", "#a3261a"], jade: ["#54ac96", "#25665a"],
-      magenta: ["#e45aa2", "#93285f"], cyan: ["#3fb4c8", "#126a80"], violet: ["#5a4cc4", "#251c66"],
+      // flat mid-tone fields with a gentle falloff, like the film's screens
+      glass: ["#2a7a8c", "#1b5866"], deep: ["#223f50", "#132a37"], field: ["#3473b3", "#22528a"],
+      blue: ["#2b5d9b", "#1a3f70"], lilac: ["#776896", "#4f446f"], rose: ["#985a86", "#6a3c5f"],
+      periwinkle: ["#5a6fb0", "#3a4980"], vermilion: ["#a2283b", "#6e1727"], jade: ["#2e8877", "#1d5e52"],
+      magenta: ["#a44d8b", "#702e5e"], cyan: ["#2e8eaf", "#1c6381"], violet: ["#57499e", "#352c6d"],
     },
     // Colors a user may assign to an element (always from this palette)
     swatches: ["signal", "vector", "mark", "dim", "alert"],
@@ -54,8 +56,8 @@ export const DIALECTS = {
       // Crisp, like the film: no grain, noise, flicker, scanlines or mask.
       // Only a soft glass glow and a slight bloom on the vector lines.
       persistence: 0, blackLift: 0.01, blackTint: [0.25, 0.75, 1.0],
-      bloomThreshold: 0.6, bloomKnee: 0.2, bloomStrength: 0.5, bloomRadius: 1.3,
-      halationStrength: 0.2, halationRadius: 1.8, halationTint: [0.45, 0.88, 1.0],
+      bloomThreshold: 0.7, bloomKnee: 0.2, bloomStrength: 0.28, bloomRadius: 1.2,
+      halationStrength: 0.1, halationRadius: 1.8, halationTint: [0.45, 0.88, 1.0],
       aberration: 0, maskType: 0, maskStrength: 0, maskScale: 1,
       scanStrength: 0, scanLines: 540, curvature: 0.0, corner: 0.0,
       vignette: 0.3, grain: 0, grainSize: 1.5, flicker: 0, hum: 0, uneven: 0,
@@ -113,5 +115,5 @@ export const DIALECTS = {
 export const DIALECT_ORDER = ["mission", "cathode"];
 
 export const FONT_LOADS = [
-  '400 40px "Michroma"', '400 40px "Share Tech Mono"', '400 40px "VT323"', '400 40px "Sixtyfour"',
+  '400 40px "Michroma"', '300 40px "Azeret Mono"', '400 40px "Share Tech Mono"', '400 40px "VT323"', '400 40px "Sixtyfour"',
 ];

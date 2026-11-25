@@ -19,7 +19,7 @@ export function setFont(c, role, size) {
   // type shrinks with them and never spills out of its box)
   const px = size * scale * (c.ts || 1);
   const tr = (role === "display" ? D.type.displayTrack : D.type.dataTrack) * px;
-  g.font = `400 ${px}px "${D.fonts[role]}"`;
+  g.font = `${(D.type.weights && D.type.weights[role]) || 400} ${px}px "${D.fonts[role]}"`;
   g.letterSpacing = `${tr}px`;
   return { px, tr };
 }
@@ -27,7 +27,9 @@ export function setFont(c, role, size) {
 // Draw text; returns its width (trailing tracking removed).
 export function say(c, s, x, y, o = {}) {
   const { g } = c;
-  const { tr } = setFont(c, o.role || "data", o.size || 16);
+  const role = o.role || "data";
+  const { tr } = setFont(c, role, o.size || 16);
+  s = glyphs(c, s, role);
   g.textAlign = o.align || "left";
   g.textBaseline = o.baseline || "alphabetic";
   g.fillStyle = o.color || c.col;
@@ -38,9 +40,13 @@ export function say(c, s, x, y, o = {}) {
   g.globalAlpha = a;
   return g.measureText(s).width - tr;
 }
+// The film's data type prints "1" as "I"
+function glyphs(c, s, role) {
+  return role !== "display" && c.D.type.oneAsI && typeof s === "string" ? s.replace(/1/g, "I") : s;
+}
 export function measure(c, s, role, size) {
   const { tr } = setFont(c, role, size);
-  return c.g.measureText(s).width - tr;
+  return c.g.measureText(glyphs(c, s, role || "data")).width - tr;
 }
 // Shrink a size so the string fits a width.
 export function fit(c, s, role, size, maxW) {

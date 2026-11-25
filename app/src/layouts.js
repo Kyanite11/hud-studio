@@ -45,11 +45,11 @@ export const LAYOUTS = {
     cathode: { layout: "split", panes: [[[0], [1], [3]], ["Next", [[4], [5], [7]]]] },
   },
   console: {
-    mission: { layout: "3", console: true, screens: [["glass", [[1]]], ["deep", [[[3, 4]]]], ["blue", [[6], [7], [8], [9]]]] },
+    mission: { layout: "3", console: false, screens: [["glass", [[1]]], ["deep", [[[3, 4]]]], ["blue", [[6], [7], [8], [9]]]] },
     cathode: { layout: "header3", panes: [[[9]], ["Burn", [[1]]], ["Craft", [[3]]], ["Trajectory", [[6], [7], [8]]]] },
   },
   docking: {
-    mission: { layout: "12", console: true, screens: [["deep", [[1]]], ["glass", [[3]]], ["violet", [[5], [6]]]] },
+    mission: { layout: "12", console: false, screens: [["deep", [[1]]], ["glass", [[3]]], ["violet", [[5], [6]]]] },
     cathode: { layout: "sidebar", panes: [["Approach", [[3], [6]]], [[1]]] },
   },
   weather: {
