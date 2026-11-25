@@ -866,3 +866,46 @@ button:focus-visible { outline-offset: 1px; }
 .hp-show:active { transform: scale(0.98); }
 .hp-show b { display: block; font-weight: 600; } .hp-show span { color: var(--text-mid); font-size: 12px; }
 .hp-show svg { margin-left: auto; flex: none; width: 16px; height: 16px; fill: none; stroke: var(--accent-text); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ==========================================================================
+   Type system (round 15). One family at its normal width for all words;
+   mono only for numbers. Three sizes (15 title, 13 body, 12 small), two
+   weights (400, 600). Section headings are small, semibold, sentence case:
+   no capitals, no tracking, no wide cut. Hierarchy comes from colour.
+   ========================================================================== */
+:root {
+  --type-legend: 600 12px/16px var(--font-sans);
+  --type-legend-track: 0;
+  --type-label: 400 12px/16px var(--font-sans);
+  --type-body: 400 13px/20px var(--font-sans);
+  --type-title: 600 15px/20px var(--font-sans);
+}
+.legend, .ctxmenu .mh, .dock-lbl, .tgroup-head, .deck .device-row .row > .lbl, .hp-kicker {
+  font: var(--type-legend); font-variation-settings: normal; letter-spacing: 0; text-transform: none; color: var(--text-mid);
+}
+.tgroup-head { padding: 0 6px 6px; }
+/* words that were set in mono read as words again */
+#saveState, #monName, #monDialect, #monState, #inspId, .dchip .nm .num, .dcard .nm .num, .drop .empty .num, .export-meta {
+  font: 400 12px/16px var(--font-sans); font-variation-settings: normal; letter-spacing: 0; color: var(--text-lo);
+}
+#monName { color: var(--text-mid); }
+.step-no { font: 400 12px/1 var(--font-sans); letter-spacing: 0; }
+.step-head h2, .insp-title, .insp-title h2, .panel-head h2 { font: var(--type-title); }
+.recipe .rn, .dcard .nm, .dchip .nm { font-size: 13px; }
+.recipe .ru { font-size: 12px; line-height: 16px; }
+
+/* help panel: same three sizes, nothing extra */
+.hp-panel { font: var(--type-body); }
+.hp-head h2, .hp-now h3 { font: var(--type-title); }
+.hp-now h3 { margin-top: 4px; }
+.hp-now p, .hp-steps span, .hp-ideas li, .hp-a p, .hp-keys dd, .hp-show span { font-size: 13px; }
+.hp-meta { display: none; }
+.hp-steps li::before { font: 400 13px/20px var(--font-sans); content: counter(s); }
+.hp-steps b, .hp-show b, .hp-q > button { font-weight: 600; font-size: 13px; }
+.hp-q > button { font-weight: 400; color: var(--text-hi); }
+.hp-ideas { margin-top: 14px !important; }
+.hp-tour { font: 600 13px/1 var(--font-sans); }
+.hp-keys kbd { font: 400 12px/1 var(--font-sans); }
+.hp-keys dt { font-size: 12px; }
+/* the dialect's name is enough; its tag only adds a second style */
+.dchip .nm .num, .dcard .nm .num { display: none; }

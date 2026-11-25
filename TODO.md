@@ -43,6 +43,9 @@ The running list of known problems and ideas. Newest at the top of each list. Mo
 - [x] Aesthetic pass, both views: no outlines on thumbnails, tiles, buttons, inputs or cards; grouping by surface and spacing; selection is a quiet fill plus an accent dot (dialects) or accent ring (template thumbnail); sunken segmented tracks with a raised thumb; step numbers as plain small numerals; radii 6 / 10.
 - [ ] Still worth doing: a closer look at the light theme with the new fills, and a hand check at the user's window size.
 
+## Round 15 (user request 2026-11-24)
+- [x] Typography pass: one family at normal width for words, mono only for numbers; three sizes (15 / 13 / 12) and two weights; section headings small semibold sentence case (no capitals, tracking or wide cut); words that were in mono (save state, artboard name, inspector id, drop hint, dialect tags, export line) back in the sans. Help panel: one card for the open template without dialect tags, plain step numbers, steady FAQ weight. Dialect tags hidden in the deck and dock.
+
 ## Round 14 (user request 2026-11-24)
 - [x] Help button right of "Made with HUD Studio": a panel slides in from the right (scrim click, Esc or ✕ slides it out), shows the open template with what it's good for, a quick start, the tour, an FAQ accordion (what it is, who it's for, uses, export, dialects, switching, live data, privacy, simple vs advanced, commercial use) and the shortcuts.
 - [x] Advanced top bar spans the full width like Simple (the right panel no longer pushes it left). Help is a labelled button; "Made with HUD Studio" moved from the top bar into the help panel as a card.

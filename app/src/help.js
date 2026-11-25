@@ -47,11 +47,9 @@ export function initHelp({ button, template, dialect, tour }) {
     const ideas = (T && IDEAS[T.group]) || [];
     body.innerHTML = `
       ${T ? `<section class="hp-now">
-        <div class="hp-kicker">Open now</div>
         <h3>${esc(T.name)}</h3>
         <p>${esc(T.use || T.blurb || "")}</p>
-        <div class="hp-meta"><span>${esc(D.name || "")}</span>${D.tag ? `<span>${esc(D.tag)}</span>` : ""}</div>
-        ${ideas.length ? `<div class="hp-kicker">Good for</div><ul class="hp-ideas">${ideas.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>` : ""}
+        ${ideas.length ? `<ul class="hp-ideas">${ideas.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>` : ""}
       </section>` : ""}
       <a class="hp-show" href="showcase.html"><div><b>Made with HUD Studio</b><span>Finished screens to see what it can do</span></div><svg viewBox="0 0 16 16"><path d="M5 11l6-6M6 5h5v5"/></svg></a>
       <section>
@@ -69,7 +67,7 @@ export function initHelp({ button, template, dialect, tour }) {
         <div class="hp-faq">${FAQ.map(([q, a], i) => `<div class="hp-q"><button aria-expanded="false" aria-controls="hpA${i}" id="hpQ${i}"><span>${esc(q)}</span><svg viewBox="0 0 16 16"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button><div class="hp-a" id="hpA${i}" role="region" aria-labelledby="hpQ${i}"><div><p>${esc(a)}</p></div></div></div>`).join("")}</div>
       </section>
       <section>
-        <div class="hp-kicker">Shortcuts <span class="hp-note">Advanced view</span></div>
+        <div class="hp-kicker">Shortcuts in Advanced</div>
         <dl class="hp-keys">${KEYS.map(([k, v]) => `<div><dt>${k.split(" / ").map((x) => x.split(" ").map((p) => `<kbd>${esc(p)}</kbd>`).join("")).join(" / ")}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
       </section>`;
     body.querySelector(".hp-tour").onclick = () => { close(); setTimeout(() => tour(), 260); };
