@@ -23,7 +23,13 @@ Add one entry to `DEVICES`:
 - **layouts:** each layout is a list of rects in 1920×1080 artboard pixels. Name them by use.
 - **order:** the layouts the picker shows.
 
-If the dialect's content area differs from Mission's 40 px inset, add its padding to `innerOf`. If it has hardware around the screens, draw it in `scene.js` (see `housing` and `terminalChrome`).
+The device also declares its rules, so no code branches on its id:
+- **snap:** the grid boxes snap to (Cathode 12, Siren 8; none means whole pixels).
+- **one** and **panes:** one display divided into titled panes (Cathode, Siren) rather than separate screens that each power on (Mission). Templates then read `panes` from `layouts.js`.
+- **pad** and **titleH:** the content inset, and the extra room a pane title takes.
+- **borrow:** a dialect whose layouts match another's takes that dialect's hand layouts (Siren borrows Cathode's).
+
+A color option on the device (Cathode's phosphor, Siren's scheme) goes in `tintOf` in `devices.js`. If the device has hardware around the screens, draw it in `scene.js` (see `housing`, `terminalChrome` and `sirenChrome`).
 
 ## 3. Templates: `app/src/layouts.js` (optional at first)
 

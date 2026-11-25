@@ -19,7 +19,8 @@ export function setFont(c, role, size) {
   // type shrinks with them and never spills out of its box)
   const px = size * scale * (c.ts || 1);
   const tr = (role === "display" ? D.type.displayTrack : D.type.dataTrack) * px;
-  g.font = `${(D.type.weights && D.type.weights[role]) || 400} ${px}px "${D.fonts[role]}"`;
+  // glyphs the face lacks (Greek, symbols) fall back to the dialect's choice
+  g.font = `${(D.type.weights && D.type.weights[role]) || 400} ${px}px "${D.fonts[role]}"${D.fonts.fallback ? ", " + D.fonts.fallback : ""}`;
   g.letterSpacing = `${tr}px`;
   return { px, tr };
 }
@@ -210,7 +211,7 @@ export function readableFace(face, ink, dim) {
 function glass(c, x, y, w, h, tone) {
   const { g, P, D } = c;
   if (tone === "bezel" && D.shape.pane === "glass") { bezel(c, x, y, w, h); return; }
-  if (tone === "outline" || tone === "bezel") {
+  if ((tone === "outline" || tone === "bezel") && D.shape.pane !== "plate") {
     if (D.shape.pane === "glass") {
       const gr = g.createLinearGradient(0, y, 0, y + h);
       gr.addColorStop(0, "rgba(255,255,255,0.028)"); gr.addColorStop(1, "rgba(255,255,255,0.008)");
@@ -237,6 +238,17 @@ function glass(c, x, y, w, h, tone) {
     sh.addColorStop(0, "rgba(255,255,255,0.045)"); sh.addColorStop(0.3, "rgba(255,255,255,0)"); sh.addColorStop(0.8, "rgba(0,0,0,0)"); sh.addColorStop(1, "rgba(0,0,0,0.18)");
     g.fillStyle = sh; g.fillRect(x, y, w, h);
     g.restore();
+  } else if (D.shape.pane === "plate") {
+    // Siren: a black panel in a thin frame with bright corners; a lit field
+    // is a dark orange plate in a double outline
+    g.fillStyle = tone === "field" ? P.fieldLo : tone === "deep" ? P.deepHi : P.bg;
+    g.fillRect(x, y, w, h);
+    if (tone === "field") { plateBox(g, P.signal, x, y, w, h, D.line, 8); return; }
+    g.strokeStyle = hexA(P.dim, 0.7); g.lineWidth = D.line.hair;
+    g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    if (tone === "deep") return; // a dark inset: no bright corners
+    g.strokeStyle = P.signal; g.lineWidth = D.line.rule;
+    ticks(c, x, y, w, h, Math.min(20, w / 6, h / 6));
   } else {
     // Cathode: a thick ruled box, dotted rules inside top and bottom
     g.fillStyle = tone === "field" ? P.fieldLo : P.bg;
@@ -258,7 +270,33 @@ function tag(c, s, x, y, size = 14) {
     say(c, s, x, y, { size, color: P.bg });
     return w + 12;
   }
+  if (D.shape.label === "plate") {
+    const { px } = setFont(c, "data", size);
+    const w = measure(c, s, "data", size), ph = Math.round(px * 1.45);
+    g.fillStyle = P.bg; g.fillRect(x - 10, y - px * 0.72 - ph * 0.2, w + 20, ph);
+    plateBox(g, c.col === P.vector ? P.vector : P.signal, x - 10, y - px * 0.72 - ph * 0.2, w + 20, ph, D.line, 4);
+    say(c, s, x, y, { size, color: c.col === P.vector ? P.vector : P.signal });
+    return w + 20;
+  }
   return say(c, s, x, y, { size, color: P.dim });
+}
+
+// Siren's label plate: a rounded box drawn twice, a hairline inside a rule,
+// the way warning labels are boxed on an operations wall.
+export function plateBox(g, color, x, y, w, h, L, r = 6) {
+  g.strokeStyle = color;
+  g.lineWidth = (L && L.rule) || 2;
+  rrect(g, x + 1, y + 1, w - 2, h - 2, r); g.stroke();
+  g.lineWidth = (L && L.hair * 0.75) || 1;
+  rrect(g, x + 4.5, y + 4.5, w - 9, h - 9, Math.max(1, r - 3)); g.stroke();
+}
+// Hazard stripes: diagonal bars in a box, one fill.
+export function stripes(g, color, x, y, w, h, step = 14) {
+  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+  const p = new Path2D();
+  for (let i = -h; i < w + h; i += step) { p.moveTo(x + i, y + h); p.lineTo(x + i + h, y); p.lineTo(x + i + h + step / 2, y); p.lineTo(x + i + step / 2, y + h); p.closePath(); }
+  g.fillStyle = color; g.fill(p);
+  g.restore();
 }
 
 // A rule made of square dots, one fill call (Cathode's dotted rules).
@@ -309,7 +347,7 @@ def("pane", {
     if (k < 1) { g.fillStyle = hexA(c.P.signal, 0.5 * (1 - k)); g.fillRect(0, h / 2 - 2, w, 4); }
     g.restore();
     const title = c.txt(p.title);
-    if (title && lt > 0.2) tag(c, title, D.shape.pane === "glass" ? Math.max(22, w * 0.045) : 20, D.shape.pane === "glass" ? 34 : 30, 14);
+    if (title && lt > 0.2) tag(c, title, D.shape.pane === "glass" ? Math.max(22, w * 0.045) : D.shape.pane === "plate" ? 30 : 20, D.shape.pane === "glass" ? 34 : D.shape.pane === "plate" ? 36 : 30, 14);
   },
 });
 
@@ -402,6 +440,14 @@ def("readout", {
     const num = parseFloat(raw.replace(/[^0-9.\-]/g, ""));
     const dec = +p.decimals || 0;
     if (D.shape.pane === "box") { if (label) tag(c, label, 6, 24, 17); dotted(g, P.dim, 0, 42, w * clamp(stepT(c, c.lt) / 0.6), 42); }
+    else if (D.shape.label === "plate") {
+      const rw = w * clamp(c.lt / 0.6);
+      g.strokeStyle = hexA(P.dim, 0.8); g.lineWidth = D.line.hair;
+      const tk = new Path2D(); tk.moveTo(0, 44); tk.lineTo(rw, 44);
+      for (let x = 0; x <= rw; x += 12) { tk.moveTo(x, 44); tk.lineTo(x, x % 60 ? 40 : 36); }
+      g.stroke(tk);
+      if (label) tag(c, label, 10, 22, 15);
+    }
     else {
       say(c, label, 0, 22, { size: 17, color: P.dim });
       g.strokeStyle = hexA(P.dim, 0.6); g.lineWidth = D.line.hair;
@@ -478,6 +524,14 @@ def("gauge", {
     say(c, label, 0, 16, { size: 15, color: P.dim });
     sayNum(c, fmtNum(v * 100, 0) + "%", w, 16, { size: 15, role: "data", align: "right" });
     const y = h - 16, th = Math.min(12, h * 0.22);
+    if (D.shape.gauge === "segments") {
+      const n = Math.max(10, Math.floor(w / 16)), bw = w / n, bwid = Math.max(3, bw * 0.6), bh = Math.max(8, Math.min(30, h - 26));
+      const lit = Math.round(v * n), on = new Path2D(), hot = new Path2D(), off = new Path2D();
+      for (let i = 0; i < n; i++) (i < lit ? (i >= n * 0.8 ? hot : on) : off).roundRect(i * bw, h - bh, bwid, bh, Math.min(3, bwid / 2));
+      g.fillStyle = c.col; g.fill(on); g.fillStyle = P.mark; g.fill(hot);
+      g.strokeStyle = hexA(P.dim, 0.55); g.lineWidth = 1.2; g.stroke(off);
+      return;
+    }
     if (D.shape.gauge === "blocks") {
       const n = Math.max(8, Math.floor(w / 18)), bw = w / n, sz = Math.min(11, bw * 0.62);
       const lit = Math.round(v * n);
@@ -1062,11 +1116,18 @@ def("countdown", {
     const al = p.align === "right" || p.align === "center" ? p.align : "left";
     const X = al === "right" ? w : al === "center" ? w / 2 : 0;
     say(c, c.txt(p.label), X, 18, { size: 15, color: P.dim, align: al });
+    if (D.type.clock === "segment") {
+      // a seven-segment clock, unlit segments faintly showing
+      const room = h - (p.ticker === false ? 0 : 14) - 40;
+      const H = Math.max(8, Math.min(room, (w * 0.98) / segWidth(s, 1), (+p.size || 96) * 1.15));
+      segText(g, s, X, 34 + H, H, al, c.col);
+    } else {
     let size = fit(c, "00:00:00", "display", +p.size || 96, w);
     size = fitPx(c, "display", size, (h - (p.ticker === false ? 0 : 14) - 34) / 0.86);
     const { px } = setFont(c, "display", size);
     const base = Math.min(h - 14, 34 + px * 0.86);
     sayNum(c, s, X, base, { size, align: al });
+    }
     if (p.ticker === false) return;
     // seconds ticker
     g.strokeStyle = hexA(P.dim, 0.6); g.lineWidth = D.line.hair;
@@ -1076,6 +1137,38 @@ def("countdown", {
     g.fillStyle = c.col; g.fillRect(x0 + tw * (p.mode === "up" ? frac : 1 - frac) - 1, h - 10, 3, 12);
   },
 });
+
+// Seven-segment digits (Siren's clocks): slanted bars, unlit ones faint.
+// H: digit height. Widths in units of H.
+const SEG = { 0: "abcdef", 1: "bc", 2: "abged", 3: "abgcd", 4: "fgbc", 5: "afgcd", 6: "afgedc", 7: "abc", 8: "abcdefg", 9: "abcdfg", "-": "g" };
+const segAdv = (ch) => (ch === ":" || ch === "." ? 0.3 : 0.66);
+export const segWidth = (s, H) => [...s].reduce((a, ch) => a + segAdv(ch), 0) * H - 0.12 * H;
+export function segText(g, s, x, base, H, align, col) {
+  const tw = segWidth(s, H), t = H * 0.11, k = 0.1;
+  let lx = align === "right" ? x - tw : align === "center" ? x - tw / 2 : x;
+  const lit = new Path2D(), off = new Path2D();
+  const sk = (px, py) => [px + (base - py) * k, py];
+  const poly = (path, pts) => { pts.forEach(([px, py], i) => { const [X, Y] = sk(px, py); i ? path.lineTo(X, Y) : path.moveTo(X, Y); }); path.closePath(); };
+  const hs = (path, x0, x1, y) => poly(path, [[x0, y], [x0 + t / 2, y - t / 2], [x1 - t / 2, y - t / 2], [x1, y], [x1 - t / 2, y + t / 2], [x0 + t / 2, y + t / 2]]);
+  const vs = (path, xx, y0, y1) => poly(path, [[xx, y0], [xx + t / 2, y0 + t / 2], [xx + t / 2, y1 - t / 2], [xx, y1], [xx - t / 2, y1 - t / 2], [xx - t / 2, y0 + t / 2]]);
+  for (const ch of s) {
+    const dw = H * 0.54;
+    if (ch === ":" || ch === ".") {
+      const cx = lx + H * 0.06;
+      const dots = ch === ":" ? [base - H * 0.3, base - H * 0.72] : [base - t / 2];
+      for (const yy of dots) poly(lit, [[cx, yy - t / 2], [cx + t, yy - t / 2], [cx + t, yy + t / 2], [cx, yy + t / 2]]);
+    } else {
+      const on = SEG[ch] || "";
+      const L = lx + t / 2, R = lx + dw - t / 2, T = base - H + t / 2, B = base - t / 2, M = (T + B) / 2, q = t * 0.62;
+      const parts = { a: [hs, L + q, R - q, T], g: [hs, L + q, R - q, M], d: [hs, L + q, R - q, B], f: [vs, L, T + q, M - q], b: [vs, R, T + q, M - q], e: [vs, L, M + q, B - q], c: [vs, R, M + q, B - q] };
+      for (const [id, [fn, a1, a2, a3]] of Object.entries(parts)) fn(on.includes(id) ? lit : off, a1, a2, a3);
+    }
+    lx += segAdv(ch) * H;
+  }
+  g.fillStyle = hexA(col, 0.09); g.fill(off);
+  g.fillStyle = col; g.fill(lit);
+  return tw;
+}
 
 // -------------------------------------------------------------- image --
 
@@ -1088,10 +1181,12 @@ export function coverFit(iw, ih, w, h, fx = 0.5, fy = 0.5) {
 }
 export function treated(c, img, w, h, focus) {
   const f = focus || { x: 0.5, y: 0.5 };
-  const key = `${img.__id}|${c.D.name}|${Math.round(w)}x${Math.round(h)}|${f.x.toFixed(3)},${f.y.toFixed(3)}`;
+  const P = c.P;
+  // the palette is in the key: a new phosphor or scheme recolors the picture
+  const key = `${img.__id}|${c.D.name}|${P.signal}|${Math.round(w)}x${Math.round(h)}|${f.x.toFixed(3)},${f.y.toFixed(3)}`;
   if (treatCache.has(key)) return treatCache.get(key);
   if (treatCache.size > 24) treatCache.clear();
-  const P = c.P;
+  if (c.D.shape.image === "halftone") { const out = halftone(img, w, h, f, P); treatCache.set(key, out); return out; }
   const dither = c.D.shape.image === "dither";
   const sw = Math.max(8, Math.round(w / (dither ? 5 : 2))), sh = Math.max(8, Math.round(h / (dither ? 5 : 2)));
   const cv = document.createElement("canvas"); cv.width = sw; cv.height = sh;
@@ -1122,6 +1217,34 @@ export function treated(c, img, w, h, focus) {
   o.imageSmoothingEnabled = !dither;
   o.drawImage(cv, 0, 0, out.width, out.height);
   treatCache.set(key, out);
+  return out;
+}
+
+// Siren: a print halftone in the wall's color, dots on a staggered grid,
+// two inks (dim for shadows, signal for light). Two fills in all.
+function halftone(img, w, h, f, P) {
+  const cell = Math.max(5, Math.round(Math.min(w, h) / 70));
+  const sw = Math.max(4, Math.ceil(w / cell)), sh = Math.max(4, Math.ceil(h / cell));
+  const cv = document.createElement("canvas"); cv.width = sw; cv.height = sh;
+  const x = cv.getContext("2d", { willReadFrequently: true });
+  const cf = coverFit(img.width, img.height, sw, sh, f.x, f.y);
+  x.drawImage(img, cf.ox, cf.oy, img.width * cf.k, img.height * cf.k);
+  const a = x.getImageData(0, 0, sw, sh).data;
+  const out = document.createElement("canvas"); out.width = Math.round(w); out.height = Math.round(h);
+  const o = out.getContext("2d");
+  o.fillStyle = P.bg; o.fillRect(0, 0, out.width, out.height);
+  const lo = new Path2D(), hi = new Path2D();
+  for (let j = 0; j < sh; j++) for (let i = 0; i < sw; i++) {
+    const n = (j * sw + i) * 4;
+    const l = Math.pow(clamp(((a[n] * 0.3 + a[n + 1] * 0.59 + a[n + 2] * 0.11) / 255 - 0.06) * 1.2), 0.9);
+    const r = cell * 0.62 * Math.sqrt(l);
+    if (r < 0.5) continue;
+    const cx = (i + 0.5 + (j % 2) * 0.5) * cell, cy = (j + 0.5) * cell;
+    const pth = l > 0.45 ? hi : lo;
+    pth.moveTo(cx + r, cy); pth.arc(cx, cy, r, 0, Math.PI * 2);
+  }
+  o.fillStyle = P.dim; o.fill(lo);
+  o.fillStyle = P.signal; o.fill(hi);
   return out;
 }
 
@@ -1558,6 +1681,27 @@ def("plate", {
     const name = c.txt(p.name), title = c.txt(p.title), code = c.txt(p.code);
     const box = D.shape.pane === "box";
     const nh = h * 0.58;
+    if (D.shape.label === "plate") {
+      // a bar, the name in a double-outlined plate with hazard stripes at
+      // its end, a rule under it, the title and tag below
+      const sw = w > 520 ? Math.min(120, w * 0.14) : 0;
+      const ns = fit(c, name, "display", nh * 0.66 / D.type.displayScale, w - 80 - sw);
+      if (t < 0.04) return;
+      g.fillStyle = c.col; g.fillRect(0, 0, 12, nh);
+      const open = easeOut((t - 0.04) / 0.3);
+      g.save(); g.beginPath(); g.rect(0, -4, 22 + (w - 22) * open, nh + 8); g.clip();
+      plateBox(g, c.col, 22, 0, w - 22, nh, D.line, 10);
+      if (sw) { stripes(g, P.mark, w - 14 - sw, 12, sw, nh - 24, 16); }
+      const { px } = setFont(c, "display", ns);
+      say(c, name, 48, nh / 2 + px * 0.36, { role: "display", size: ns });
+      g.restore();
+      if (t < 0.35) return;
+      g.strokeStyle = c.col; g.lineWidth = D.line.rule;
+      line(g, 22, nh + 14, 22 + (w - 22) * easeOut((t - 0.35) / 0.35), nh + 14);
+      if (t > 0.55) say(c, title, 22, nh + 52, { size: 26, color: P.signal });
+      if (t > 0.7 && code) say(c, code, w, nh + 52, { size: 20, color: P.dim, align: "right" });
+      return;
+    }
     const ns = fit(c, name, "display", box ? nh * 0.8 / D.type.displayScale : nh * 0.74, w - 80);
     if (box) {
       const open = clamp(Math.floor(t * 12) / 4);

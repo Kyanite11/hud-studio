@@ -2,7 +2,7 @@
 // orrery, the aurora oval, the Kp index and a satellite sky plot. Data
 // comes from c.data (see live.js); style from the dialect.
 
-import { def, say, measure, fit, stepT, cross, dotted, LIBRARY_ORDER } from "./modules.js";
+import { def, say, measure, fit, stepT, cross, dotted, plateBox, setFont, LIBRARY_ORDER } from "./modules.js";
 import { clamp, hexA, easeOut, lerp, hash1 } from "./util.js";
 import { LAND } from "./earth.js";
 import { subsolar } from "./astro.js";
@@ -360,6 +360,11 @@ def("titlecard", {
       say(c, code.slice(0, n), x + 2, base - size * 0.95, { size: Math.max(12, size * 0.2), color: P.dim });
     }
     if (t > 0.35) say(c, word, x, base, { role: "display", size, color: c.col, alpha: clamp((t - 0.35) / 0.25) });
+    // Siren boxes the word in its double-outlined plate
+    if (t > 0.35 && c.D.shape.label === "plate" && word) {
+      const { px } = setFont(c, "display", size), ww = measure(c, word, "display", size), m = px * 0.16;
+      plateBox(c.g, c.col, x - m, base - px * 0.9 - m, ww + m * 2, px * 0.9 + m * 2, c.D.line, Math.max(6, px * 0.08));
+    }
   },
 });
 

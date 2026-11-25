@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Contact sheet · HUD Studio</title>
-<link href="https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@200..500&family=Michroma&family=Share+Tech+Mono&family=Sixtyfour&family=VT323&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Azeret+Mono:wght@200..500&family=Barlow+Condensed:wght@500;600;700&family=Michroma&family=Share+Tech+Mono&family=Sixtyfour&family=VT323&display=swap" rel="stylesheet">
 <style>
   body { margin: 0; background: #111; color: #ccc; font: 12px/1.4 system-ui, sans-serif; }
   .grid { display: grid; grid-template-columns: repeat(var(--cols, 4), 1fr); gap: 8px; padding: 8px; }
@@ -29,7 +29,7 @@ import { SOURCES } from "./src/live.js";
 import { moonReady } from "./src/moonmap.js";
 const q = new URLSearchParams(location.search);
 const CW = +q.get("w") || 480; // render width (1920 for full-size checks)
-const ds = q.get("d") ? [q.get("d")] : ["mission", "cathode"];
+const ds = q.get("d") ? [q.get("d")] : ["mission", "cathode", "siren"];
 document.body.style.setProperty("--cols", q.get("cols") || 4);
 await Promise.all(FONT_LOADS.map((f) => document.fonts.load(f))).catch(() => {});
 // the lunar map loads on first use; wait for it (up to 3 s)

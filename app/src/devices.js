@@ -57,7 +57,25 @@ export const DEVICES = {
     },
     order: ["full", "split", "sidebar", "header3"],
   },
+  siren: {
+    name: "Siren wall", unit: "Panel", units: "Panels", grid: 8, snap: 8, one: true, panes: true, pad: 24, titleH: 16,
+    // One operations wall: a header with the title plate and an alert clock
+    // above, a signed ruler below (see scene.js). Panels are thin frames on
+    // an 8 px grid, their titles in plates set across the top rule. The
+    // layouts match Cathode's, so templates borrow its pane designs.
+    borrow: "cathode",
+    layouts: {
+      full: { name: "Full wall", rects: [[64, 132, 1792, 816]] },
+      split: { name: "Two panels", rects: [[64, 132, 880, 816], [976, 132, 880, 816]] },
+      sidebar: { name: "Sidebar + main", rects: [[64, 132, 536, 816], [632, 132, 1224, 816]] },
+      header3: { name: "Header + 3 columns", rects: [[64, 132, 1792, 200], [64, 364, 576, 584], [672, 364, 576, 584], [1280, 364, 576, 584]] },
+      overlay: { name: "Overlay", rects: [[0, 0, AW, AH]], clear: true, hidden: true },
+    },
+    order: ["full", "split", "sidebar", "header3"],
+  },
 };
+// Cathode's numbers for the per-device rules below (Mission has none)
+Object.assign(DEVICES.cathode, { snap: CELL, one: true, panes: true, pad: 24, titleH: 36 });
 
 // Phosphors a Cathode tube can be built with (palette overrides + the
 // tint the surface pass uses for black lift and halation).
@@ -69,6 +87,24 @@ export const PHOSPHORS = {
   amber: { name: "P3 amber", pal: { bg: "#060301", signal: "#ffb84a", vector: "#ffb84a", mark: "#ffe2b0", alert: "#ffe2b0", lamp: "#ffb84a", dim: "#a86a1c", faint: "#3d2408", fieldInk: "#fff1d9", glassHi: "#160c03", glassLo: "#060301", deepHi: "#100902", deepLo: "#060301", fieldHi: "#3a2209", fieldLo: "#281705", bezelHi: "#060301", bezelLo: "#060301", bezelEdge: "#a86a1c" }, tint: [1.0, 0.72, 0.35] },
 };
 export const PHOSPHOR_ORDER = ["green", "mint", "white", "cyan", "amber"];
+
+// Color schemes a Siren wall can run (palette overrides + the surface tint).
+export const SCHEMES = {
+  orange: { name: "Orange", pal: {}, tint: [1.0, 0.55, 0.25] },
+  red: { name: "Alert red", pal: { signal: "#ff4a2e", lamp: "#ff4a2e", fieldHi: "#ff4a2e", vector: "#ffc23a", mark: "#ffe25a", alert: "#ffe25a", dim: "#c0331c", faint: "#3a0d05", deepHi: "#1c0503", bezelEdge: "#c0331c" }, tint: [1.0, 0.35, 0.2] },
+  green: { name: "Green", pal: { signal: "#5cf7a8", lamp: "#5cf7a8", fieldHi: "#5cf7a8", fieldInk: "#021208", fieldLo: "#06261a", vector: "#ff9a2e", mark: "#ff4a2e", dim: "#2f9a6a", faint: "#0b2e1e", deepHi: "#03140c", bg: "#000302", deepLo: "#000302", bezelHi: "#000302", bezelLo: "#000302", bezelEdge: "#2f9a6a" }, tint: [0.45, 1.0, 0.7] },
+  magenta: { name: "Magenta", pal: { signal: "#ff73d2", lamp: "#ff73d2", fieldHi: "#ff73d2", fieldInk: "#14020f", fieldLo: "#2a0822", vector: "#5ae0ff", mark: "#ffe25a", alert: "#ffe25a", dim: "#b4479c", faint: "#33102c", deepHi: "#170512", bg: "#030104", deepLo: "#030104", bezelHi: "#030104", bezelLo: "#030104", bezelEdge: "#b4479c" }, tint: [1.0, 0.5, 0.9] },
+};
+export const SCHEME_ORDER = ["orange", "red", "green", "magenta"];
+
+// A device's color option: Cathode's phosphor, Siren's scheme.
+// -> { pal, tint } or null
+export function tintOf(dialect, dev) {
+  if (!dev) return null;
+  if (dialect === "cathode") return PHOSPHORS[dev.phosphor] || null;
+  if (dialect === "siren") return SCHEMES[dev.scheme] || null;
+  return null;
+}
 
 export function layoutDef(dialect, id) {
   const D = DEVICES[dialect] || DEVICES.mission;
@@ -101,8 +137,9 @@ export function deviceScreens(dialect, dev) {
 // (Mission) or the ruled border (Cathode), below the title when there is one.
 export function innerOf(dialect, s) {
   if (s.clear) return { x: s.x, y: s.y, w: s.w, h: s.h };
-  const pad = dialect === "cathode" ? 24 : 40;
-  const top = s.title ? (dialect === "cathode" ? 36 : 30) : 0;
+  const D = DEVICES[dialect] || DEVICES.mission;
+  const pad = D.pad ?? 40;
+  const top = s.title ? D.titleH ?? 30 : 0;
   return { x: s.x + pad, y: s.y + pad + top, w: s.w - pad * 2, h: s.h - pad * 2 - top };
 }
 
@@ -118,6 +155,9 @@ export function ownerOf(screens, e) {
   return best;
 }
 
+// The grid a device's boxes snap to (0: whole pixels)
+export const snapOf = (dialect) => (DEVICES[dialect] || {}).snap || 0;
+
 // Move a box from one screen to another, keeping its place proportionally.
 export function remapBox(b, from, to, dialect) {
   const fi = innerOf(dialect, from), ti = innerOf(dialect, to);
@@ -131,9 +171,9 @@ export function remapBox(b, from, to, dialect) {
   return quant(dialect, { x, y, w, h }, k);
 }
 function quant(dialect, b, k = 1) {
-  const q = dialect === "cathode" ? (v) => Math.round(v / CELL) * CELL : Math.round;
+  const n = snapOf(dialect), q = n ? (v) => Math.round(v / n) * n : Math.round;
   const x = q(b.x), y = q(b.y);
-  return { x, y, w: Math.max(dialect === "cathode" ? CELL : 8, q(b.x + b.w) - x), h: Math.max(dialect === "cathode" ? CELL : 8, q(b.y + b.h) - y), k };
+  return { x, y, w: Math.max(n || 8, q(b.x + b.w) - x), h: Math.max(n || 8, q(b.y + b.h) - y), k };
 }
 
 // ---------------------------------------------------------------- flow
@@ -151,7 +191,7 @@ const locked = (e) => LOCK.has(e.type) || (e.type === "gauge" && e.props.kind ==
 
 export function flowScreens(dialect, screens, spec, els) {
   const out = new Map();
-  const gap = dialect === "cathode" ? 24 : 24;
+  const gap = 24;
   const nat = (cell) => {
     if (typeof cell === "number") { const e = els[cell]; return { w: e.w, h: e.h, lock: locked(e) }; }
     if (Array.isArray(cell)) { const n = cell.map(nat); return { w: Math.max(...n.map((q) => q.w)), h: Math.max(...n.map((q) => q.h)), lock: n.every((q) => q.lock) }; }

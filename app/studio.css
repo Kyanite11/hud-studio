@@ -948,3 +948,11 @@ button:focus-visible { outline-offset: 1px; }
 .lib-tabs { padding: 19px 27px; gap: 2px; }
 .lib-tabs::after { inset: 16px 24px; border-radius: 8px; }
 .lib-tabs > button { height: 28px; border-radius: 5px; font: var(--type-label); }
+
+/* Three dialects (round 16): in Simple's step 3 the cards sit in a row of
+   three above the device controls, so none falls below the fold. */
+.deck .style { grid-template-columns: minmax(0, 1fr); row-gap: 16px; }
+.deck .style .dcards { grid-row: auto; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.deck .style .device-row, .deck .style .export-line { grid-column: 1; }
+/* the layout tiles and the color option (phosphor, scheme) side by side */
+.deck .style .device-row { grid-template-columns: minmax(0, 1fr) auto; column-gap: 24px; align-items: start; }

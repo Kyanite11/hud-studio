@@ -43,6 +43,20 @@ The running list of known problems and ideas. Newest at the top of each list. Mo
 - [x] Aesthetic pass, both views: no outlines on thumbnails, tiles, buttons, inputs or cards; grouping by surface and spacing; selection is a quiet fill plus an accent dot (dialects) or accent ring (template thumbnail); sunken segmented tracks with a raised thumb; step numbers as plain small numerals; radii 6 / 10.
 - [ ] Still worth doing: a closer look at the light theme with the new fills, and a hand check at the user's window size.
 
+## Round 16: Siren, the third dialect (user request 2026-11-25)
+- [x] **Siren** (tag: Loud): a late-80s/90s anime operations wall, from the user's mood board (Evangelion, Akira, Patlabor). Orange type and plates, green traces, warning red. Anton (display) and Barlow Condensed 600 (data), both open-licensed; a condensed sans fallback for Greek and symbols.
+- [x] The device: one wall with titled panels (Full wall, Two panels, Sidebar + main, Header + 3 columns), an 8 px grid. Header: title plate (title over a rule, "Operations wall 01" under it), hazard stripes, a "time since alert" clock in seconds. Foot: a signed green ruler (-11 … ±0 … +11) with a drifting cursor. A faint crosshair grid behind everything.
+- [x] Templates borrow Cathode's hand layouts (`borrow` in devices.js), so every template opens designed on day one.
+- [x] Siren's own element treatments: labels in double-outlined plates, panel titles in plates across the top rule, bar gauges as segment meters (top fifth red), countdowns as a seven-segment clock with faint unlit segments, pictures as a two-ink halftone, the name plate with a bar and hazard stripes, title cards boxed in a plate, readout labels over a ticked ruler.
+- [x] Motion: elements blink on twice, the way a warning comes up. Surface: film, not a tube: hot orange glow, a little smear, grain, color fringe, vignette.
+- [x] Scheme (Siren's color option, like Cathode's phosphor): Orange, Alert red, Green, Magenta. It tints the glow too, in the studio and the ambient player.
+- [x] Device rules moved out of id checks: snap grid, one display vs screens, pane padding and title room, borrow, `tintOf` for the color option. NEW-DIALECT.md documents them.
+- [x] Projects saved before Siren existed get Siren's device and the template's own Siren layout when they load.
+- [x] Simple view step 3: the three look cards sit in a row; layout and color option side by side; fits without scrolling at 1782×965.
+- [x] Checks: check.html, 462 combinations across three dialects, Siren clean (the 6 known Mission squeezes remain); audit.html, every Siren control changes something except the same toggles that do nothing on the other dialects (typing, rule, wrap, sky tracks).
+- [x] Fixed on the way: a picture's treatment cache ignored the phosphor, so changing Cathode's phosphor left dropped photos in the old color.
+- [ ] Not yet: refresh the "Made with HUD Studio" showcase page (it shows Mission and Cathode only); a second new dialect if wanted.
+
 ## Round 15 (user request 2026-11-24)
 - [x] Typography pass: one family at normal width for words, mono only for numbers; three sizes (15 / 13 / 12) and two weights; section headings small semibold sentence case (no capitals, tracking or wide cut); words that were in mono (save state, artboard name, inspector id, drop hint, dialect tags, export line) back in the sans. Help panel: one card for the open template without dialect tags, plain step numbers, steady FAQ weight. Dialect tags hidden in the deck and dock.
 - [x] Alignment, Simple view: image drops are labelled fields (label on the line of the other labels, box from the first input's top to the last one's bottom); thumbnails, group heads and dialect cards line up with the step titles' left edge and the first row's top.
@@ -51,7 +65,7 @@ The running list of known problems and ideas. Newest at the top of each list. Mo
 ## Round 14 (user request 2026-11-24)
 - [x] Help button right of "Made with HUD Studio": a panel slides in from the right (scrim click, Esc or ✕ slides it out), shows the open template with what it's good for, a quick start, the tour, an FAQ accordion (what it is, who it's for, uses, export, dialects, switching, live data, privacy, simple vs advanced, commercial use) and the shortcuts.
 - [x] Advanced top bar spans the full width like Simple (the right panel no longer pushes it left). Help is a labelled button; "Made with HUD Studio" moved from the top bar into the help panel as a card.
-- [ ] Next with more budget: 1 or 2 new dialects (NEW-DIALECT.md), then refresh the "Made with HUD Studio" showcase page.
+- [x] Next with more budget: 1 or 2 new dialects (Siren done 2026-11-25, see Round 16), then refresh the "Made with HUD Studio" showcase page (still open).
 
 ## Round 13 (user feedback 2026-11-25), done 2026-11-25
 - [x] Switching on every layout: every screen gets something to take turns with (spare screens two ambient displays; a screen with one template display gets an ambient alternate). Default pace: Now and then where the template's displays already take turns or a wall has spare screens; Never where the template fits, so it stays as designed until a pace is picked. A picked pace is kept. Opening a template runs the same pass.

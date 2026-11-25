@@ -111,10 +111,59 @@ export const DIALECTS = {
       vignette: 0.62, grain: 0.07, grainSize: 1.6, flicker: 0.05, hum: 0.06, uneven: 0.16,
     },
   },
+
+  // Siren: the operations wall of an emergency headquarters, as drawn in
+  // late-80s and 90s anime. Orange type and green traces on black, heavy
+  // condensed capitals, labels set in double-outlined plates, signed rulers
+  // (-01 ±0 +01), crosshair grids, hazard stripes and a segment timer. Loud
+  // by design: things blink on, warnings go red. Projected, not a tube: film
+  // grain and a hot glow, no mask, no curvature.
+  siren: {
+    name: "Siren", tag: "Loud",
+    blurb: "Anime operations wall. Orange plates, green traces, hazard stripes, everything urgent.",
+    world: "Operations wall of an emergency headquarters, wall 01. Operators, alarms, countdowns.",
+    fonts: { display: "Anton", data: "Barlow Condensed", fallback: '"Arial Narrow", Arial, sans-serif' },
+    // heavy condensed capitals; a segment display for clocks
+    type: { displayScale: 0.98, dataScale: 1.18, displayTrack: 0.01, dataTrack: 0.02, upper: true, numFace: "display", weights: { data: 600 }, clock: "segment" },
+    palette: {
+      bg: "#040100",
+      glassHi: "#3a1606", glassLo: "#0a0301",
+      deepHi: "#1c0a03", deepLo: "#040100",
+      // a lit field is a solid orange plate with black type
+      fieldHi: "#ff8c24", fieldLo: "#2a0f03",
+      fieldInk: "#120500",
+      signal: "#ff8c24",    // orange type and plates
+      vector: "#52f5a6",    // green traces, wireframes and rulers
+      mark: "#ff3a24",      // warning red
+      dim: "#c7611d",
+      faint: "#3d1a07",
+      alert: "#ff3a24",
+      lamp: "#ff8c24",
+      bezelHi: "#040100", bezelLo: "#040100", bezelEdge: "#c7611d",
+    },
+    swatches: ["signal", "vector", "mark", "dim"],
+    line: { hair: 1.6, rule: 2.2, stroke: 2.6, wire: 1.8, mark: 3 },
+    // plate: thin frames with bright corners; labels in double-outlined plates
+    shape: { pane: "plate", radius: 0, frame: "plate", label: "plate", marks: "cross", image: "halftone", cursor: "none", gauge: "segments" },
+    // elements blink on twice, the way a warning comes up
+    motion: { step: 0, on: "blink", onDur: 0.24, cps: 36, rot: 0.2, sweep: 4 },
+    // The device (one wall with titled panels, header and ruler) is in devices.js.
+    layout: { hide: ["lamps", "knobs"], quiet: ["lamps", "knobs"] },
+    surface: {
+      // projected film: a hot orange glow, a little smear, grain, soft edges
+      persistence: 0.3, blackLift: 0.02, blackTint: [1.0, 0.45, 0.2],
+      bloomThreshold: 0.45, bloomKnee: 0.2, bloomStrength: 0.9, bloomRadius: 1.5,
+      halationStrength: 0.55, halationRadius: 2.0, halationTint: [1.0, 0.55, 0.25],
+      aberration: 1.1, maskType: 0, maskStrength: 0, maskScale: 1,
+      scanStrength: 0.12, scanLines: 540, curvature: 0, corner: 0,
+      vignette: 0.45, grain: 0.06, grainSize: 2.2, flicker: 0.025, hum: 0, uneven: 0.08,
+    },
+  },
 };
 
-export const DIALECT_ORDER = ["mission", "cathode"];
+export const DIALECT_ORDER = ["mission", "cathode", "siren"];
 
 export const FONT_LOADS = [
   '400 40px "Michroma"', '300 40px "Azeret Mono"', '400 40px "Share Tech Mono"', '400 40px "VT323"', '400 40px "Sixtyfour"',
+  '400 40px "Anton"', '600 40px "Barlow Condensed"',
 ];

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Control audit · HUD Studio</title>
-<link href="https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@200..500&family=Michroma&family=Share+Tech+Mono&family=Sixtyfour&family=VT323&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Azeret+Mono:wght@200..500&family=Barlow+Condensed:wght@500;600;700&family=Michroma&family=Share+Tech+Mono&family=Sixtyfour&family=VT323&display=swap" rel="stylesheet">
 <style>
   body { margin: 0; padding: 12px; background: #111; color: #ccc; font: 12px/1.5 ui-monospace, monospace; }
   table { border-collapse: collapse; }
@@ -36,7 +36,7 @@ for (const T of TEMPLATES) {
 const fields = { name: "Nightshift", title: "Title" };
 const cv = Object.assign(document.createElement("canvas"), { width: 1920, height: 1080 });
 const g = cv.getContext("2d", { willReadFrequently: true });
-const dev = { mission: { layout: "1", screens: [{ tone: "deep" }] }, cathode: { layout: "full", screens: [{}] } };
+const dev = { mission: { layout: "1", screens: [{ tone: "deep" }] }, cathode: { layout: "full", screens: [{}] }, siren: { layout: "full", screens: [{}] } };
 const q = new URLSearchParams(location.search);
 const T0 = +q.get("t") || 6;
 function shot(d, e, t = T0) {
@@ -47,7 +47,7 @@ function diff(a, b) { let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.
 const rows = [];
 const add = (d, type, ctl, ch, n) => { rows.push({ d, type, ctl, ch, n }); const tr = document.createElement("tr"); tr.innerHTML = `<td>${d}</td><td>${type}</td><td>${ctl}</td><td>${ch}</td><td class="${n ? "ok" : "dead"}">${n}</td>`; document.getElementById("t").append(tr); };
 const hide = (d) => (DIALECTS[d].layout || {}).hide || [];
-for (const d of ["mission", "cathode"]) for (const type of LIBRARY_ORDER) {
+for (const d of ["mission", "cathode", "siren"]) for (const type of LIBRARY_ORDER) {
   if (hide(d).includes(type)) continue;
   const m = MODULES[type];
   const mk = () => ({ id: "aud" + type, type, x: Math.round((1920 - m.w) / 2), y: Math.round((1080 - m.h) / 2), w: m.w, h: m.h, at: 0, color: m.color, props: JSON.parse(JSON.stringify(m.props)) });

@@ -6,9 +6,8 @@ import { MODULES, LIBRARY_ORDER, readableFace } from "./modules.js";
 import "./modules3d.js";
 import { TEMPLATES, TEMPLATE_GROUPS, templateById } from "./templates.js";
 import { renderScene, paletteOf, W, H } from "./scene.js";
-import { fromTemplate, enter, commit, elementsOn, relayout, placeNew, blankDevices, templateDevices } from "./project.js";
-import { LAYOUTS } from "./layouts.js";
-import { DEVICES, deviceScreens, ownerOf, innerOf, PHOSPHORS, PHOSPHOR_ORDER, HOLDS, HOLD_DEFAULT } from "./devices.js";
+import { fromTemplate, enter, commit, elementsOn, relayout, placeNew, blankDevices, templateDevices, DIALECT_IDS, layoutFor } from "./project.js";
+import { DEVICES, deviceScreens, ownerOf, innerOf, PHOSPHORS, PHOSPHOR_ORDER, SCHEMES, SCHEME_ORDER, tintOf, snapOf, HOLDS, HOLD_DEFAULT } from "./devices.js";
 import { startLive, SOURCES } from "./live.js";
 import "./modulesLive.js";
 import "./modulesSpace.js";
@@ -52,9 +51,9 @@ const shown = () => state.preview || state;
 const deviceOf = (d) => (d === state.dialect ? shown() : state).devices[d];
 const screensNow = () => deviceScreens(state.dialect, deviceOf(state.dialect));
 const activeDialect = () => state.previewDialect || state.dialect;
-// the surface pass, with the tube's phosphor tint on Cathode
+// the surface pass, tinted by Cathode's phosphor or Siren's scheme
 const surfaceFor = (d) => {
-  const ph = d === "cathode" && PHOSPHORS[(state.devices.cathode || {}).phosphor];
+  const ph = tintOf(d, state.devices[d]);
   const tint = ph ? { halationTint: ph.tint, blackTint: ph.tint.map((v) => v * 0.6) } : {};
   return { ...SURFACE_DEFAULTS, ...DIALECTS[d].surface, ...tint, ...(state.surface[d] || {}) };
 };
@@ -659,7 +658,7 @@ $(".mon-body").addEventListener("pointerdown", (ev) => { if (ev.target === ev.cu
 
 // ---- layout grid: per screen, from its inner bounds. Mission: 16 px by
 // default; Cathode: its 12 px character cell.
-const GRID_SIZES = { mission: [16, 32], cathode: [12, 24, 48] };
+const GRID_SIZES = { mission: [16, 32], cathode: [12, 24, 48], siren: [8, 16, 32] };
 const gridSize = () => { const v = state.gridSize && state.gridSize[state.dialect]; return GRID_SIZES[state.dialect].includes(v) ? v : DEVICES[state.dialect].grid; };
 const gridCv = $("#gridCv");
 function drawGrid() {
@@ -916,7 +915,7 @@ overlay.addEventListener("pointermove", (ev) => {
 // center landed in: nothing is left on the housing or the backdrop.
 function settleInScreens(els, orig) {
   const scr = screensNow();
-  const q = state.dialect === "cathode" ? (v) => Math.round(v / 12) * 12 : Math.round;
+  const n = snapOf(state.dialect), q = n ? (v) => Math.round(v / n) * n : Math.round;
   for (const e of els) {
     const s = ownerOf(scr, e); if (!s) continue;
     // moved into another screen that is too small for it: it shrinks to fit
@@ -1067,6 +1066,15 @@ const SURFACE_CONTROLS = {
     ["grain", "Grain", "Camera noise", 0, 0.2],
     ["flicker", "Flicker", "Brightness wobble", 0, 0.15],
   ],
+  siren: [
+    ["bloomStrength", "Glow", "Glow around bright lines and type", 0, 2],
+    ["halationStrength", "Haze", "Soft light spreading round bright areas", 0, 1.5],
+    ["persistence", "Smear", "Trails behind moving light", 0, 0.9],
+    ["aberration", "Color fringe", "Red and blue split at the edges", 0, 4],
+    ["scanStrength", "Scanlines", "Faint video lines", 0, 0.6],
+    ["grain", "Film grain", "Grain over the picture", 0, 0.2],
+    ["vignette", "Vignette", "Darker corners", 0, 1],
+  ],
 };
 const lblTip = (text, tip) => el("span", { class: "lbl", "data-tip": tip }, text);
 const sect = (legend, aside, ...kids) => el("div", { class: "sect" },
@@ -1105,7 +1113,7 @@ function boundFields(e) {
 function layoutPic(d, id, con) {
   const L = DEVICES[d].layouts[id];
   const rects = con && L.con ? L.con : L.rects;
-  return el("span", { class: "lay-pic" + (d === "cathode" ? " tube" : "") + (con ? " con" : "") },
+  return el("span", { class: "lay-pic" + (DEVICES[d].one ? " tube" : "") + (con ? " con" : "") },
     rects.map(([x, y, w, h]) => el("i", { style: `left:${x / W * 100}%;top:${y / H * 100}%;width:${w / W * 100}%;height:${h / H * 100}%` })));
 }
 function previewChange(change) {
@@ -1127,7 +1135,7 @@ function applyDevice(change, msg) {
 function deviceControls(part) {
   const d = state.dialect, dev = state.devices[d], DV = DEVICES[d];
   // overlays (the lower third) float over your video: no screens to arrange
-  if (((LAYOUTS[state.templateId] || {})[d] || {}).abs) return part === "more" ? [] : [el("p", { class: "hint" }, "This one floats over your video, so it has no screens to arrange. Turn on Transparent background to export it as an overlay.")];
+  if ((layoutFor(tpl(), d) || {}).abs) return part === "more" ? [] : [el("p", { class: "hint" }, "This one floats over your video, so it has no screens to arrange. Turn on Transparent background to export it as an overlay.")];
   const tiles = el("div", { class: "layouts" }, DV.order.map((id) => {
     const b = el("button", { class: "lay", "aria-pressed": String(dev.layout === id), "data-tip": `${DV.layouts[id].name}: hover to preview, click to use` },
       layoutPic(d, id, dev.console), el("span", {}, DV.layouts[id].name));
@@ -1152,6 +1160,19 @@ function deviceControls(part) {
       choiceButtons({ label: "Margin", options: [["std", "Standard"], ["tight", "Tight"]] }, () => (dev.tight ? "tight" : "std"),
         (v) => { if (!!dev.tight !== (v === "tight")) applyDevice({ tight: v === "tight" }, v === "tight" ? "Tight margin" : "Standard margin"); },
         (v) => { if (!!dev.tight !== (v === "tight")) previewChange({ tight: v === "tight" }); else endPreview(); })));
+  } else if (d === "siren") {
+    // the wall's color scheme
+    const wrap = el("div", { class: "chips" });
+    for (const id of SCHEME_ORDER) {
+      const sc = SCHEMES[id], col = { ...DIALECTS.siren.palette, ...sc.pal };
+      const b = el("button", { class: "chip", "aria-label": sc.name, "data-tip": `${sc.name}`, "aria-pressed": String((dev.scheme || "orange") === id) },
+        el("i", { style: `background:linear-gradient(135deg, ${col.signal} 0 55%, ${col.vector} 55%)` }));
+      let saved = dev.scheme;
+      previewable(b, () => { saved = dev.scheme; dev.scheme = id; }, () => { dev.scheme = saved; },
+        () => { checkpoint(); dev.scheme = id; saved = id; wrap.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === b))); changed(); renderThumbs(); drawGalleryThumbs(); });
+      wrap.append(b);
+    }
+    kids.push(el("div", { class: "row" }, lblTip("Scheme", "The colors the wall runs in"), wrap));
   } else {
     const wrap = el("div", { class: "chips" });
     for (const id of PHOSPHOR_ORDER) {
@@ -1300,7 +1321,7 @@ function buildScreenInspector(box, i) {
     d === "mission" ? sect("Surface", null, el("div", { class: "row" }, lblTip("Glow", "Glow on this screen only (1 = as the dialect)"),
       slider({ label: "Glow", min: 0, max: 2, step: 0.05, def: 1, get: () => own.glow ?? 1, set: (v) => { checkpointSoft(); own.glow = v; repaint(); save(); } }))) : null,
     sect(s.name, null,
-      el("div", { class: "row" }, lblTip("Title", d === "mission" ? "A small caption in the screen's corner" : "Printed into the pane's top rule"),
+      el("div", { class: "row" }, lblTip("Title", d === "mission" ? "A small caption in the screen's corner" : d === "siren" ? "A plate across the panel's top rule" : "Printed into the pane's top rule"),
         fieldControl({ key: "title", label: "Title" }, () => own.title || "", (v) => { checkpointSoft(); own.title = v; repaint(); save(); })),
       el("p", { class: "hint" }, inside.length ? `${inside.length} element${inside.length > 1 ? "s" : ""} in this ${unitName().toLowerCase()}, clipped to it.` : `Empty. Add elements from the gallery; they go into this ${unitName().toLowerCase()}.`)),
     sect("Device", DEVICES[d].name, el("p", { class: "hint" }, `${unitName()}s belong to the device. Change the layout to add or remove them.`), ...deviceControls()),
@@ -1623,7 +1644,8 @@ function galleryElement(type) {
 }
 let galDialect = null, galQueue = [], galCv = null;
 function drawGalleryThumbs(force) {
-  const key = state.dialect + (state.dialect === "cathode" ? state.devices.cathode.phosphor : "");
+  const dv = state.devices[state.dialect] || {};
+  const key = state.dialect + (dv.phosphor || "") + (dv.scheme || "");
   if (!force && galDialect === key) return;
   galDialect = key;
   galQueue = [...document.querySelectorAll("#library canvas")];
@@ -1633,10 +1655,10 @@ function drawGalleryThumbs(force) {
       // render at full size on one shared canvas, then fit the element's box into the tile
       galCv ||= Object.assign(document.createElement("canvas"), { width: W, height: H });
       const gg = galCv.getContext("2d");
-      try { renderScene(gg, { elements: [e] }, 5, { dialect: state.dialect, device: { layout: "overlay", phosphor: state.devices.cathode.phosphor }, noPower: true, fields: state.fields, data: dataFor(), images: state.images, duration: 12, title: "" }); } catch {}
+      try { renderScene(gg, { elements: [e] }, 5, { dialect: state.dialect, device: { layout: "overlay", phosphor: dv.phosphor, scheme: dv.scheme }, noPower: true, fields: state.fields, data: dataFor(), images: state.images, duration: 12, title: "" }); } catch {}
       const bw = e.w + 48, bh = e.h + 48, k = Math.min(c.width / bw, c.height / bh);
       const tg = c.getContext("2d");
-      tg.fillStyle = DIALECTS[state.dialect].palette.bg; tg.fillRect(0, 0, c.width, c.height);
+      tg.fillStyle = paletteOf(state.dialect, dv).bg; tg.fillRect(0, 0, c.width, c.height);
       tg.drawImage(galCv, 0, 0, bw, bh, (c.width - bw * k) / 2, (c.height - bh * k) / 2, bw * k, bh * k);
     }
     if (galQueue.length) (window.requestIdleCallback || setTimeout)(step);
@@ -1857,11 +1879,30 @@ function buildAll() {
   dirty = true; renderThumbs();
 }
 
+// A project saved before a dialect existed gets that dialect's device and
+// the template's own boxes for it (matched by template index), so a newer
+// dialect opens as designed, not squeezed from another device.
+function addMissingDialects() {
+  if (!DIALECTS[state.dialect]) state.dialect = "mission";
+  const miss = DIALECT_IDS.filter((d) => !state.devices[d]);
+  if (!miss.length) return;
+  const T = tpl(), fresh = T && T.id !== "blank" ? fromTemplate(T, state.dialect) : null;
+  const byIdx = new Map(fresh ? fresh.elements.filter((e) => e.tplIndex != null && !e.spare).map((e) => [e.tplIndex, e]) : []);
+  for (const d of miss) {
+    state.devices[d] = fresh ? fresh.devices[d] : blankDevices(d, DEVICES[d].order[0])[d];
+    for (const e of state.elements) {
+      const f = e.tplIndex != null ? byIdx.get(e.tplIndex) : null;
+      if (f && f.lay) { (e.lay ||= {})[d] = f.lay[d]; if (f.sets && f.sets[d] != null) (e.sets ||= {})[d] = f.sets[d]; }
+    }
+  }
+}
+
 const saved = store.get(KEY);
 setMode(store.get("hud-studio-mode") || "dark");
 const params = new URLSearchParams(location.search);
 if (saved && saved.templateId && !params.has("template")) {
   Object.assign(state, { transparent: !!saved.transparent, templateId: saved.templateId, dialect: saved.dialect || "mission", fields: saved.fields || {}, elements: saved.elements || [], devices: saved.devices || templateDevices(tpl()), build: saved.build || { speed: "normal", order: "design" }, clip: saved.clip || "once", surface: saved.surface || {} });
+  addMissingDialects();
   enter(state, state.dialect);
   startData();
   buildAll();

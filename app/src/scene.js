@@ -8,11 +8,11 @@
 // the line opens into the raster, the phosphor warms up, then content
 // builds. On the outro they collapse back to a line and a dot.
 
-import { MODULES, say, measure, dotted, glassFace, cornerOf } from "./modules.js";
+import { MODULES, say, measure, dotted, glassFace, cornerOf, plateBox, stripes } from "./modules.js";
 import { DIALECTS } from "./dialects.js";
 import { hash1, hexA, pad, rrect } from "./util.js";
 import { consoleChrome, housing } from "./console.js";
-import { deviceScreens, ownerOf, PHOSPHORS, turns, setsOnScreen, HOLD_DEFAULT } from "./devices.js";
+import { DEVICES, deviceScreens, ownerOf, tintOf, turns, setsOnScreen, HOLD_DEFAULT } from "./devices.js";
 
 export const W = 1920, H = 1080;
 
@@ -40,16 +40,18 @@ export function resolver(fields, data) {
   });
 }
 
-// The palette a device actually shows (Cathode: its phosphor)
+// The palette a device actually shows (Cathode: its phosphor; Siren: its scheme)
 export function paletteOf(dialect, device) {
   const D = DIALECTS[dialect] || DIALECTS.mission;
-  const ph = dialect === "cathode" && device && PHOSPHORS[device.phosphor];
+  const ph = tintOf(dialect, device);
   return ph ? { ...D.palette, ...ph.pal } : D.palette;
 }
 
 function appear(D, lt, seed) {
   if (lt < 0) return 0;
   if (D.motion.on === "fade") return lt < D.motion.onDur ? lt / D.motion.onDur : 1;
+  // two quick blinks, then on: the way a warning comes up
+  if (D.motion.on === "blink" && lt < D.motion.onDur) return [1, 1, 0.08, 0.08, 1, 1, 0.08, 0.08][Math.floor(lt * 30)] ?? 1;
   if (D.motion.on === "flicker" && lt < D.motion.onDur) {
     const f = Math.floor(lt * 60);
     return hash1(seed + f * 1.7) > 0.4 ? 0.45 + 0.55 * (lt / D.motion.onDur) : 0.07;
@@ -165,11 +167,90 @@ function paneBox(g, D, P, s, t) {
   }
 }
 
+// The Siren wall: a title plate and an alert clock in the header, a faint
+// crosshair grid behind the panels, a signed ruler along the foot.
+export const WALL = { x: 0, y: 0, w: W, h: H };
+function sirenChrome(g, D, P, t, opts) {
+  const c = { g, D, P, col: P.signal, lt: t, t };
+  g.save();
+  // crosshair grid, one path
+  const gp = new Path2D();
+  for (let x = 112; x < W - 60; x += 96) for (let y = 156; y < 948; y += 96) { gp.moveTo(x - 6, y); gp.lineTo(x + 6, y); gp.moveTo(x, y - 6); gp.lineTo(x, y + 6); }
+  g.strokeStyle = hexA(P.dim, 0.2); g.lineWidth = 1.5; g.stroke(gp);
+  // header, left: a bar, the title plate (title over a rule, the wall's
+  // name under it), a bar
+  const title = String(opts.title || "").toUpperCase() || "OPERATIONS";
+  const sub = "OPERATIONS WALL 01 · PRIMARY";
+  const pw = Math.min(900, Math.max(measure(c, title, "display", 30), measure(c, sub, "data", 12)) + 44);
+  g.fillStyle = P.signal; g.fillRect(64, 36, 10, 72);
+  plateBox(g, P.signal, 84, 36, pw, 72, D.line);
+  say(c, title, 106, 73, { role: "display", size: 30 });
+  g.strokeStyle = hexA(P.signal, 0.8); g.lineWidth = D.line.hair;
+  g.beginPath(); g.moveTo(98, 80.5); g.lineTo(84 + pw - 14, 80.5); g.stroke();
+  say(c, sub, 84 + pw - 22, 97, { size: 12, color: P.dim, align: "right" });
+  g.fillStyle = P.signal; g.fillRect(84 + pw + 10, 36, 10, 72);
+  // header, right: time since the alert in a plate, hazard stripes before it
+  const sec = String(Math.max(0, Math.floor(t))).padStart(6, "0").slice(-6);
+  const clock = sec.slice(0, 3) + "," + sec.slice(3);
+  const uw = measure(c, "SEC.", "display", 20), cw = measure(c, "000,000", "display", 30);
+  const rw = Math.max(cw + uw + 10, measure(c, "TIME SINCE ALERT", "data", 14)) + 40, rx = W - 64 - rw;
+  plateBox(g, P.signal, rx, 36, rw, 72, D.line);
+  say(c, "TIME SINCE ALERT", rx + 20, 57, { size: 14, color: P.dim });
+  g.strokeStyle = hexA(P.signal, 0.8); g.lineWidth = D.line.hair;
+  g.beginPath(); g.moveTo(rx + 14, 64.5); g.lineTo(rx + rw - 14, 64.5); g.stroke();
+  say(c, clock, rx + rw - 20 - uw - 8, 98, { role: "display", size: 30, align: "right" });
+  say(c, "SEC.", rx + rw - 20, 98, { role: "display", size: 20, align: "right" });
+  if (rx - 160 > 84 + pw + 40) {
+    stripes(g, P.mark, rx - 136, 54, 112, 36, 14);
+    g.strokeStyle = P.mark; g.lineWidth = D.line.hair; g.strokeRect(rx - 135.5, 54.5, 111, 35);
+  }
+  // foot: a signed ruler in green with orange figures, and a cursor that drifts
+  const y0 = 972, x0 = 64, x1 = W - 64, mid = W / 2;
+  const tk = new Path2D();
+  tk.moveTo(x0, y0); tk.lineTo(x1, y0);
+  for (let x = mid - 16 * 56; x <= x1; x += 16) if (x >= x0) { const big = Math.round(x - mid) % 80 === 0; tk.moveTo(x, y0); tk.lineTo(x, y0 + (big ? 14 : 6)); }
+  g.strokeStyle = P.vector; g.lineWidth = D.line.hair; g.stroke(tk);
+  for (let k = -11; k <= 11; k++) {
+    const x = mid + k * 80; if (x < x0 + 10 || x > x1 - 10) continue;
+    const s = k === 0 ? "±0" : (k > 0 ? "+" : "-") + String(Math.abs(k)).padStart(2, "0");
+    say(c, s, x, y0 + 36, { size: 14, color: k === 0 ? P.signal : P.dim, align: "center" });
+  }
+  const cx = mid + Math.sin(t * 0.37) * 300 + Math.sin(t * 1.3) * 40;
+  g.fillStyle = P.signal; g.beginPath(); g.moveTo(cx, y0 - 3); g.lineTo(cx - 8, y0 - 15); g.lineTo(cx + 8, y0 - 15); g.closePath(); g.fill();
+  g.restore();
+}
+// A panel: a thin frame with bright corners; its title in a plate set
+// across the top rule, a bar before it.
+function sirenPane(g, D, P, s, t) {
+  const c = { g, D, P, col: P.signal, lt: t, t };
+  g.strokeStyle = hexA(P.dim, 0.75); g.lineWidth = D.line.hair;
+  g.strokeRect(s.x + 0.5, s.y + 0.5, s.w - 1, s.h - 1);
+  const k = Math.min(22, s.w / 6, s.h / 6);
+  g.strokeStyle = P.signal; g.lineWidth = D.line.rule;
+  g.beginPath();
+  g.moveTo(s.x, s.y + k); g.lineTo(s.x, s.y); g.lineTo(s.x + k, s.y);
+  g.moveTo(s.x + s.w - k, s.y); g.lineTo(s.x + s.w, s.y); g.lineTo(s.x + s.w, s.y + k);
+  g.moveTo(s.x + s.w, s.y + s.h - k); g.lineTo(s.x + s.w, s.y + s.h); g.lineTo(s.x + s.w - k, s.y + s.h);
+  g.moveTo(s.x + k, s.y + s.h); g.lineTo(s.x, s.y + s.h); g.lineTo(s.x, s.y + s.h - k);
+  g.stroke();
+  if (s.title) {
+    const label = String(s.title).toUpperCase();
+    const tw = Math.min(measure(c, label, "display", 19), s.w - 120);
+    g.fillStyle = P.signal; g.fillRect(s.x + 24, s.y - 15, 7, 30);
+    g.fillStyle = P.bg; g.fillRect(s.x + 36, s.y - 15, tw + 32, 30);
+    plateBox(g, P.signal, s.x + 36, s.y - 15, tw + 32, 30, D.line, 5);
+    say(c, label, s.x + 52, s.y + 9, { role: "display", size: 19 });
+  }
+}
+
 // opts: { dialect, device, fields, data, images, wall, outro, duration,
 //         title, scale, transparent, noPower }
 export function renderScene(g, project, t, opts) {
   const D = DIALECTS[opts.dialect] || DIALECTS.mission;
-  const cath = opts.dialect === "cathode";
+  const cath = opts.dialect === "cathode", siren = opts.dialect === "siren";
+  // one display divided into panes (Cathode's tube, Siren's wall) rather
+  // than separate screens that each power on
+  const one = !!(DEVICES[opts.dialect] || {}).one, FRAME = siren ? WALL : TUBE;
   const dev = opts.device || {};
   const P = paletteOf(opts.dialect, dev);
   const scale = opts.scale || 1;
@@ -182,15 +263,15 @@ export function renderScene(g, project, t, opts) {
   const txt = D.type.upper ? (s) => upper(txt0(s)) : txt0;
   const image = (slot) => (opts.images && opts.images[slot]) || null;
   const rem = opts.outro ? opts.duration - t : null;
-  const screens = deviceScreens(opts.dialect, dev).map((s) => ({ ...s, r: cath || s.clear ? 0 : cornerOf(D, s.w, s.h, 1) }));
+  const screens = deviceScreens(opts.dialect, dev).map((s) => ({ ...s, r: one || s.clear ? 0 : cornerOf(D, s.w, s.h, 1) }));
   const clear = screens.some((s) => s.clear);
   const els = project.elements.filter((e) => !e.off && !e.hidden && MODULES[e.type]);
   const printed = printTimes(els, D.layout || {});
   const built = buildTimes(els, screens, opts.build || {});
 
   // power: Mission screens come on one after another; the Cathode tube once
-  const onAt = (i) => (opts.noPower ? -10 : cath ? 0.1 : 0.15 + i * 0.16);
-  const pw = screens.map((s, i) => powerOf(t - onAt(cath ? 0 : i), rem));
+  const onAt = (i) => (opts.noPower ? -10 : one ? 0.1 : 0.15 + i * 0.16);
+  const pw = screens.map((s, i) => powerOf(t - onAt(one ? 0 : i), rem));
   const tubeP = pw[0] || powerOf(t, rem);
 
   // taking turns: which set each screen shows now (see devices.js). A
@@ -210,23 +291,23 @@ export function renderScene(g, project, t, opts) {
     : tn[i]));
   screens.forEach((s, i) => {
     const q = sh[i]; if (!q || q.set < 0) return;
-    if (!cath && !(dev.screens[i] || {}).picked && dev.setTones && dev.setTones[q.set]) s.tone = dev.setTones[q.set];
-    if (cath && dev.setTitles && q.count > 1) s.title = dev.setTitles[q.set] || "";
+    if (!one && !(dev.screens[i] || {}).picked && dev.setTones && dev.setTones[q.set]) s.tone = dev.setTones[q.set];
+    if (one && dev.setTitles && q.count > 1) s.title = dev.setTitles[q.set] || "";
     if (q.k < 1) pw[i] = { ...pw[i], h: Math.min(pw[i].h, q.k * q.k), swap: true };
   });
   const hiddenIds = new Set();
 
   // ---- hardware
   if (!clear) {
-    if (cath) {
+    if (one) {
       if (!opts.transparent) {
         g.save();
-        const r = raster(TUBE, tubeP);
+        const r = raster(FRAME, tubeP);
         g.beginPath(); g.rect(r.x, r.y, r.w, r.h); g.clip();
         g.globalAlpha = tubeP.warm * (tubeP.on ? 1 : 0);
-        terminalChrome(g, D, P, t, opts);
+        if (siren) sirenChrome(g, D, P, t, opts); else terminalChrome(g, D, P, t, opts);
         g.restore();
-        lineFlash(g, P, TUBE, tubeP);
+        lineFlash(g, P, FRAME, tubeP);
       }
     } else if (!opts.transparent) {
       if (dev.console) {
@@ -241,8 +322,8 @@ export function renderScene(g, project, t, opts) {
     // the screens themselves
     screens.forEach((s, i) => {
       const p = pw[i];
-      if (cath) {
-        if (p.h > 0.5) { g.save(); g.globalAlpha = p.warm; paneBox(g, D, P, s, t); g.restore(); }
+      if (one) {
+        if (p.h > 0.5) { g.save(); g.globalAlpha = p.warm; (siren ? sirenPane : paneBox)(g, D, P, s, t); g.restore(); }
         return;
       }
       blackGlass(g, s);
@@ -273,7 +354,7 @@ export function renderScene(g, project, t, opts) {
     if (q && q.set !== set) { hiddenIds.add(el.id); continue; }
     const p = clear ? powerOf(10, rem) : pw[own.i];
     if (!p.on) continue;
-    const ready = clear || opts.noPower ? 0 : onAt(cath ? 0 : own.i) + READY;
+    const ready = clear || opts.noPower ? 0 : onAt(one ? 0 : own.i) + READY;
     const at0 = built.has(el.id) ? built.get(el.id) : printed.has(el.id) ? printed.get(el.id) : el.at;
     const at = Math.max(at0, ready);
     // after a switch the set builds again, quickly, from the moment it came on
@@ -285,7 +366,7 @@ export function renderScene(g, project, t, opts) {
       g.beginPath();
       if (own.r) g.roundRect(own.x, own.y, own.w, own.h, own.r); else g.rect(own.x, own.y, own.w, own.h);
       g.clip();
-      if (p.h < 0.999 || p.w < 0.999) { const r = raster(cath && !p.swap ? TUBE : own, p); g.beginPath(); g.rect(r.x, r.y, r.w, r.h); g.clip(); }
+      if (p.h < 0.999 || p.w < 0.999) { const r = raster(one && !p.swap ? FRAME : own, p); g.beginPath(); g.rect(r.x, r.y, r.w, r.h); g.clip(); }
     }
     g.translate(el.x, el.y);
     g.globalAlpha = a;
@@ -308,7 +389,7 @@ export function renderScene(g, project, t, opts) {
   const glassOf = clear ? [{ x: 0, y: 0, w: W, h: H, r: 0, fx: { glow: 1, tube: 1, noise: 1 }, id: "s0" }]
     // Cathode "Fill" (the default): the glass runs to the edges of the frame,
     // so the terminal never floats in black; "Black" keeps the margin dark
-    : cath ? [{ ...(dev.backdrop === "black" ? TUBE : { x: 0, y: 0, w: W, h: H }), r: 0, fx: { glow: 1, tube: 1, noise: 1 }, id: "tube" }]
+    : one ? [{ ...(cath && dev.backdrop === "black" ? TUBE : { x: 0, y: 0, w: W, h: H }), r: 0, fx: { glow: 1, tube: 1, noise: 1 }, id: "tube" }]
     : screens.map((s) => ({ x: s.x, y: s.y, w: s.w, h: s.h, r: s.r, fx: { glow: s.glow, tube: 1, noise: 1 }, id: s.id }));
   return { screens: glassOf, device: screens, hiddenIds };
 }

@@ -5,21 +5,25 @@
 // box is also mirrored in x, y, w, h, which is what the editor moves.
 
 import { LAYOUTS } from "./layouts.js";
-import { DEVICES, deviceScreens, flowScreens, ownerOf, remapBox, innerOf, layoutDef } from "./devices.js";
+import { DEVICES, deviceScreens, flowScreens, ownerOf, remapBox, innerOf, layoutDef, snapOf } from "./devices.js";
 import { nextId } from "./util.js";
 import { DIALECTS } from "./dialects.js";
 
 // default glass for new screens: a varied wall, like the film
 const TONES = ["deep", "glass", "blue", "violet", "lilac", "jade", "vermilion", "periwinkle"];
-export const DIALECT_IDS = ["mission", "cathode"];
+export const DIALECT_IDS = ["mission", "cathode", "siren"];
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
 // A template's layout on one dialect's device. A dialect with no hand
 // layout for a template borrows Mission's sets on its own first layout, so a
 // new dialect works on day one (sets take turns or split to fit, as always).
+// A device that declares `borrow` takes that dialect's design first when
+// its layouts include the one used (Siren's panels follow Cathode's panes).
 export function layoutFor(T, dialect) {
   const own = (LAYOUTS[T.id] || {})[dialect];
   if (own) return own;
+  const b = DEVICES[dialect] && DEVICES[dialect].borrow, lent = b && (LAYOUTS[T.id] || {})[b];
+  if (lent && DEVICES[dialect].layouts[lent.layout]) return lent;
   const m = (LAYOUTS[T.id] || {}).mission;
   if (!m || m.abs || !DEVICES[dialect]) return own;
   const D = DEVICES[dialect];
@@ -31,9 +35,12 @@ export function templateDevices(T) {
   const L = LAYOUTS[T.id] || {};
   const m = L.mission || { layout: "1", screens: [["deep", null]] };
   const c = L.cathode || { layout: "full", panes: [null] };
+  const s = layoutFor(T, "siren") || { layout: "full", panes: [null] };
+  const titles = (x) => (x.panes || []).map((p) => (Array.isArray(p) && typeof p[0] === "string" ? p[0] : ""));
   return {
     mission: { layout: m.layout, console: !!m.console, screens: (m.screens || []).map(([tone]) => ({ tone, glow: 1, title: "" })), setTones: (m.screens || []).map(([tone]) => tone) },
     cathode: { layout: c.layout, phosphor: "green", screens: (c.panes || []).map((p) => ({ title: Array.isArray(p) && typeof p[0] === "string" ? p[0] : "" })), setTitles: (c.panes || []).map((p) => (Array.isArray(p) && typeof p[0] === "string" ? p[0] : "")) },
+    siren: { layout: s.abs ? "overlay" : s.layout, scheme: "orange", screens: titles(s).map((title) => ({ title })), setTitles: titles(s) },
   };
 }
 
@@ -57,7 +64,7 @@ function quietRows(rows, els, quiet) {
 export function templateSets(T, dialect) {
   const L = layoutFor(T, dialect);
   if (!L || L.abs) return null;
-  const raw = dialect === "cathode" ? L.panes.map((p) => (Array.isArray(p) && typeof p[0] === "string" ? p[1] : p)) : L.screens.map((s) => s[1]);
+  const raw = DEVICES[dialect].panes ? L.panes.map((p) => (Array.isArray(p) && typeof p[0] === "string" ? p[1] : p)) : L.screens.map((s) => s[1]);
   const rows = quietRows(raw, T.elements, (DIALECTS[dialect].layout || {}).quiet);
   const setOf = new Map();
   const walk = (x, k) => { if (typeof x === "number") setOf.set(x, k); else if (Array.isArray(x)) x.forEach((y) => walk(y, k)); else if (x && x.col) walk(x.col, k); };
@@ -174,7 +181,7 @@ const SQUARE = new Set(["radar", "wireframe", "polar", "orbit", "rings"]);
 function spareFor(dialect, screen, k) {
   const [type, props] = SPARES[k % SPARES.length];
   const r = innerOf(dialect, screen), sq = SQUARE.has(type);
-  const q = dialect === "cathode" ? (v) => Math.round(v / 12) * 12 : (v) => Math.round(v);
+  const n = snapOf(dialect), q = n ? (v) => Math.round(v / n) * n : (v) => Math.round(v);
   const side = Math.min(r.w, r.h);
   const b = sq ? { x: r.x + (r.w - side) / 2, y: r.y + (r.h - side) / 2, w: side, h: side } : { x: r.x, y: r.y, w: r.w, h: r.h };
   const lay = Object.fromEntries(DIALECT_IDS.map((d) => [d, null]));
@@ -323,7 +330,7 @@ export function placeNew(p, dialect, w, h, screenIndex = 0) {
   const s = scr[Math.min(screenIndex, scr.length - 1)];
   const r = innerOf(dialect, s);
   const k = Math.min(1, r.w / w, r.h / h);
-  const q = dialect === "cathode" ? (v) => Math.round(v / 12) * 12 : (v) => Math.round(v / 8) * 8;
+  const n = snapOf(dialect) || 8, q = (v) => Math.round(v / n) * n;
   const ww = q(w * k), hh = q(h * k);
   return { x: q(r.x + (r.w - ww) / 2), y: q(r.y + (r.h - hh) / 2), w: ww, h: hh };
 }
@@ -332,8 +339,8 @@ export function placeNew(p, dialect, w, h, screenIndex = 0) {
 export function blankDevices(dialect, layout, con) {
   const d = templateDevices({ id: "blank" });
   const n = DEVICES[dialect].layouts[layout].rects.length;
-  d[dialect] = dialect === "cathode"
-    ? { layout, phosphor: "green", screens: Array.from({ length: n }, () => ({ title: "" })) }
+  d[dialect] = dialect === "cathode" ? { layout, phosphor: "green", screens: Array.from({ length: n }, () => ({ title: "" })) }
+    : dialect === "siren" ? { layout, scheme: "orange", screens: Array.from({ length: n }, () => ({ title: "" })) }
     : { layout, console: !!con, screens: Array.from({ length: n }, (_, i) => ({ tone: TONES[i % TONES.length], glow: 1, title: "" })) };
   return d;
 }

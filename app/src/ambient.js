@@ -19,6 +19,7 @@ import { decodeShare } from "./share.js";
 import { startLive } from "./live.js";
 import { nextId } from "./util.js";
 import { fromTemplate, enter, templateDevices } from "./project.js";
+import { tintOf } from "./devices.js";
 
 const q = new URLSearchParams(location.search);
 const fps = Math.min(60, Math.max(5, +q.get("fps") || 30));
@@ -42,7 +43,9 @@ document.title = `${T.name} · HUD Studio`;
 const src = document.querySelector(".src");
 const g = src.getContext("2d");
 const post = createPost(document.getElementById("screen"), { srcW: W, srcH: H });
-const surface = { ...SURFACE_DEFAULTS, ...DIALECTS[dialect].surface };
+// tinted by Cathode's phosphor or Siren's scheme, as in the studio
+const tint = tintOf(dialect, proj.devices[dialect]);
+const surface = { ...SURFACE_DEFAULTS, ...DIALECTS[dialect].surface, ...(tint ? { halationTint: tint.tint, blackTint: tint.tint.map((v) => v * 0.6) } : {}) };
 const data = {};
 startLive(T, () => fields, data);
 

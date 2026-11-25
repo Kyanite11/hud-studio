@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Self-check · HUD Studio</title>
-<link href="https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@200..500&family=Michroma&family=Share+Tech+Mono&family=Sixtyfour&family=VT323&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Azeret+Mono:wght@200..500&family=Barlow+Condensed:wght@500;600;700&family=Michroma&family=Share+Tech+Mono&family=Sixtyfour&family=VT323&display=swap" rel="stylesheet">
 <style>
   body { margin: 0; padding: 16px; background: #111; color: #ccc; font: 12px/1.5 ui-monospace, monospace; }
   h1 { font-size: 14px; margin: 0 0 8px; }
@@ -35,13 +35,13 @@ import "./src/modulesSpace.js";
 import "./src/modulesFilm.js";
 import { TEMPLATES } from "./src/templates.js";
 import { renderScene } from "./src/scene.js";
-import { fromTemplate, relayout, templateSets } from "./src/project.js";
+import { fromTemplate, relayout, templateSets, layoutFor } from "./src/project.js";
 import { DEVICES, deviceScreens, ownerOf, innerOf } from "./src/devices.js";
 import { SOURCES } from "./src/live.js";
 import { LAYOUTS } from "./src/layouts.js";
 
 const q = new URLSearchParams(location.search);
-const ds = q.get("d") ? [q.get("d")] : ["mission", "cathode"];
+const ds = q.get("d") ? [q.get("d")] : ["mission", "cathode", "siren"];
 const tAt = +q.get("t") || 15;
 const list = q.get("only") ? TEMPLATES.filter((T) => q.get("only").split(",").includes(T.id)) : TEMPLATES.filter((T) => T.id !== "blank");
 await Promise.all(FONT_LOADS.map((f) => document.fonts.load(f))).catch(() => {});
@@ -72,7 +72,7 @@ for (const T of list) for (const d of ds) {
   const fields = Object.fromEntries(T.fields.map((f) => [f.key, f.value]));
   const data = Object.fromEntries((T.data || []).filter((n) => SOURCES[n]).map((n) => [n, SOURCES[n].sample(fields)]));
   // overlay templates (lower third) sit on no screens; they keep their own device
-  if ((LAYOUTS[T.id] || {})[d] && LAYOUTS[T.id][d].abs) continue;
+  if ((layoutFor(T, d) || {}).abs) continue;
   const mounts = d === "mission" ? [false, true] : [false];
   for (const con of mounts) for (const lay of DEVICES[d].order) {
     combos++;
