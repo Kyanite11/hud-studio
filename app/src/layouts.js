@@ -57,7 +57,7 @@ export const LAYOUTS = {
   },
   docking: {
     mission: { layout: "12", console: false, screens: [["deep", [[1]]], ["glass", [[3]]], ["violet", [[5], [6]]]] },
-    cathode: { layout: "sidebar", panes: [["Approach", [[3], [6]]], [[1]]] },
+    cathode: { layout: "sidebar", panes: [["Approach", [[3], [5], [6]]], [[1]]] },
   },
   weather: {
     mission: { layout: "12", screens: [["glass", [[0], [1], [{ col: [[4], [5]] }, 7], [6]]], ["periwinkle", [[2], [9]]], ["deep", [[11], [12], [13]]], ["deep", []], ["jade", [[14], [15]]], ["lilac", [[16], [17]]]] },
