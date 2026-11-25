@@ -12,7 +12,7 @@ export const LAYOUTS = {
   boot: {
     mission: { layout: "12", screens: [["blue", [[6], [7], [8], [9], [10]]], ["deep", [[0], [1]]], ["vermilion", [[{ col: [[2], [3]] }, 4]]]] },
     cathode: { layout: "sidebar", panes: [[[0], [1], [3]], [[6], [7], [8], [10]]] },
-    siren: { layout: "triad", panes: [[[6, 8], [7]], ["Boot", [[0], [1], [10]]], ["Core", [[{ col: [[2], [3]] }, 4]]]] },
+    siren: { layout: "triad", panes: [[[6, 8], [7]], ["Boot", [[0], [1], [10]]], ["Core", [[{ col: [[2], [3]] }, 12]]]] },
   },
   readout: {
     mission: { layout: "2", screens: [["glass", [[0], [1], [2], [{ col: [[3], [4]] }, 5]]], ["violet", [[7], [8]]]] },
@@ -32,7 +32,7 @@ export const LAYOUTS = {
   message: {
     mission: { layout: "12", screens: [["violet", [[{ col: [[6], [7], [8]] }, 9]]], ["deep", [[0], [1], [2]]], ["blue", [[10], [3], [4], [12]]]] },
     cathode: { layout: "sidebar", panes: [["Link", [[0], [1], [2], [3], [4]]], ["Message", [[6], [7], [8, 9], [12]]]] },
-    siren: { layout: "bands", panes: [[[0], [1]], [[3], [4]], [[2]], ["Message", [[{ col: [[6], [7], [8]] }, 9]]], [[10]], [[12]]] },
+    siren: { layout: "bands", panes: [[[0], [1]], [[3], [4]], [[2]], ["Message", [[{ col: [[6], [7], [8]] }, 13]]], [[10]], [[12]]] },
   },
   lowerthird: {
     mission: { layout: "overlay", abs: [0] },
@@ -45,7 +45,7 @@ export const LAYOUTS = {
       ["vermilion", [[8]]], ["violet", [[9]]], ["blue", [[10]]], ["jade", [[11]]], ["deep", [[12]]], ["glass", [[13]]], ["rose", [[14]]], ["periwinkle", [[15]]],
       ["blue", [[16]]], ["deep", [[17]]], ["glass", [[18]]], ["lilac", [[19]]], ["vermilion", [[20]]], ["jade", [[21]]], ["violet", [[22]]], ["cyan", [[23]]]] },
     cathode: { layout: "header3", panes: [[[3]], [[1]], [[2]], [[4]], [[8]], [[10]], [[13]], [[15]]] },
-    siren: { layout: "bands", panes: [[[3]], [[5]], [[8]], [[2, 6, 13]], [[14]], [[16]], [[19]], [[22]]] },
+    siren: { layout: "bands", panes: [[[3]], [[5]], [[8]], [[25, 2, 24]], [[14]], [[16]], [[26]], [[22]]] },
   },
   soon: {
     mission: { layout: "2", screens: [["blue", [[0], [3]]], ["glass", [[1], [4], [5], [6], [7], [8], [9]]]] },
@@ -55,7 +55,7 @@ export const LAYOUTS = {
   brb: {
     mission: { layout: "2", screens: [["glass", [[0], [3], [4], [5], [6]]], ["vermilion", [[2]]]] },
     cathode: { layout: "split", panes: [[[0], [3], [4], [5]], [[2]]] },
-    siren: { layout: "pair", panes: [[[0], [3], [4], [5]], ["Station", [[2]]]] },
+    siren: { layout: "pair", panes: [[[0], [3], [4], [5]], ["Unit 01", [[7]]]] },
   },
   ending: {
     mission: { layout: "2", screens: [["lilac", [[0], [1], [3]]], ["blue", [[4], [5], [7], [6]]]] },
@@ -65,12 +65,12 @@ export const LAYOUTS = {
   console: {
     mission: { layout: "3", console: false, screens: [["glass", [[1]]], ["deep", [[[3, 4]]]], ["blue", [[6], [7], [8], [9]]]] },
     cathode: { layout: "header3", panes: [[[9]], ["Burn", [[1]]], ["Craft", [[3]]], ["Trajectory", [[6], [7], [8]]]] },
-    siren: { layout: "windows", panes: [["Craft", [[[3, 4]]]], ["Trajectory", [[6], [7], [8]]], ["Burn", [[9, 1]]]] },
+    siren: { layout: "windows", panes: [["Unit", [[[10, 4]]]], ["Trajectory", [[6], [7], [8]]], ["Burn", [[9, 1]]]] },
   },
   docking: {
     mission: { layout: "12", console: false, screens: [["deep", [[1]]], ["glass", [[3]]], ["violet", [[5], [6]]]] },
     cathode: { layout: "sidebar", panes: [["Approach", [[3], [5], [6]]], [[1]]] },
-    siren: { layout: "windows", panes: [[[1]], ["Approach", [[3], [5]]], [[6]]] },
+    siren: { layout: "windows", panes: [[[7]], ["Approach", [[3], [5]]], [[6]]] },
   },
   weather: {
     mission: { layout: "12", screens: [["glass", [[0], [1], [{ col: [[4], [5]] }, 7], [6]]], ["periwinkle", [[2], [9]]], ["deep", [[11], [12], [13]]], ["deep", []], ["jade", [[14], [15]]], ["lilac", [[16], [17]]]] },

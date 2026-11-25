@@ -963,3 +963,8 @@ button:focus-visible { outline-offset: 1px; }
 .deck .style { row-gap: 8px; }
 .deck .style .dcards { grid-template-columns: repeat(3, minmax(0, 132px)); }
 .deck .style .device-row .lay-pic { width: 44px; height: 25px; }
+
+/* the list scrolls, so its hover fills need room inside the scroll box
+   (overflow clips at the padding edge): pad it out by the bleed plus the
+   focus ring, and pull it back by the same amount */
+.deck .recipes { margin-left: -9px; padding-left: 9px; margin-right: -9px; padding-right: 21px; }

@@ -40,6 +40,28 @@ export function resolver(fields, data) {
   });
 }
 
+// Weather in the units the template's Units field asks for: Fahrenheit and
+// mph unless it says C. The feeds are metric; each list is converted once.
+// {w0.tu} and {w0.windu} print the unit.
+const UNITS = new WeakMap();
+const toF = (c) => (c == null ? c : Math.round(c * 1.8 + 32));
+function inUnits(data, fields) {
+  const ws = data && data.weather;
+  if (!Array.isArray(ws)) return data;
+  const metric = fields && fields.units === "C";
+  let m = UNITS.get(ws);
+  if (!m) UNITS.set(ws, (m = {}));
+  const key = metric ? "C" : "F";
+  if (!m[key]) m[key] = ws.map((w) => !w ? w : metric ? { ...w, tu: "°C", windu: "KM/H" } : {
+    ...w, temp: toF(w.temp), hi: toF(w.hi), lo: toF(w.lo),
+    hourly: w.hourly && w.hourly.map((c) => c * 1.8 + 32),
+    wind: w.wind == null ? w.wind : Math.round(w.wind * 0.621371), tu: "°F", windu: "MPH",
+  });
+  const out = Object.create(data);
+  out.weather = m[key];
+  return out;
+}
+
 // The palette a device actually shows (Cathode: its phosphor; Siren: its scheme)
 export function paletteOf(dialect, device) {
   const D = DIALECTS[dialect] || DIALECTS.mission;
@@ -179,8 +201,9 @@ function sirenChrome(g, D, P, t, opts) {
   g.strokeStyle = hexA(P.dim, 0.2); g.lineWidth = 1.5; g.stroke(gp);
   // header, left: a bar, the title plate (title over a rule, the wall's
   // name under it), a bar
-  const title = String(opts.title || "").toUpperCase() || "OPERATIONS";
-  const sub = "OPERATIONS WALL 01 · PRIMARY";
+  const dv = opts.device || {};
+  const title = String(dv.head ?? "Operations").toUpperCase().trim() || " ";
+  const sub = String(dv.sub ?? "Operations wall 01 · primary").toUpperCase();
   const pw = Math.min(900, Math.max(measure(c, title, "display", 30), measure(c, sub, "data", 12)) + 44);
   g.fillStyle = P.signal; g.fillRect(64, 36, 10, 72);
   plateBox(g, P.signal, 84, 36, pw, 72, D.line);
@@ -337,6 +360,7 @@ function sirenExtras(g, D, P, t, layout, screens) {
 // opts: { dialect, device, fields, data, images, wall, outro, duration,
 //         title, scale, transparent, noPower }
 export function renderScene(g, project, t, opts) {
+  opts = { ...opts, data: inUnits(opts.data, opts.fields) };
   const D = DIALECTS[opts.dialect] || DIALECTS.mission;
   const cath = opts.dialect === "cathode", siren = opts.dialect === "siren";
   // one display divided into panes (Cathode's tube, Siren's wall) rather

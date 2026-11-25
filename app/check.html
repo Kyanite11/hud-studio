@@ -30,6 +30,7 @@
 import { FONT_LOADS } from "./src/dialects.js";
 import { MODULES } from "./src/modules.js";
 import "./src/modules3d.js";
+import "./src/modulesMachines.js";
 import "./src/modulesLive.js";
 import "./src/modulesSpace.js";
 import "./src/modulesFilm.js";
@@ -97,6 +98,9 @@ for (const T of list) for (const d of ds) {
       relayout(p2, d, { layout: other, console: oc }, T); relayout(p2, d, { layout: lay, console: con }, T);
       if (boxes(p2, d) !== ref) { flag("drift", where, `via ${other}${oc ? " console" : ""}`); break; }
     }
+    // dropped: on the designed layout but on no screen here
+    const onFresh = new Set(fresh.elements.filter((e) => !e.off && e.tplIndex != null).map((e) => e.tplIndex));
+    for (const e of p.elements) if (e.tplIndex != null && onFresh.has(e.tplIndex) && e.off) flag("dropped", where, `${e.type} #${e.tplIndex}`);
     let r;
     for (const e of p.elements) delete e.__err;
     rects = deviceScreens(d, p.devices[d]).map((s) => ({ x: s.x * 0.25, y: s.y * 0.25, w: s.w * 0.25, h: s.h * 0.25 })); spill = [];
@@ -126,6 +130,14 @@ for (const T of list) for (const d of ds) {
         if (t0 && SHAPE.has(e.type)) { const k = (e.w / e.h) / (t0.w / t0.h); if (k > 1.25 || k < 0.8) flag("stretch", where, `${name} ${k.toFixed(2)}x`); }
       }
       const fg = els.filter((e) => !BACK.has(e.type));
+      // sparse: a screen whose content covers little of it (boxes, so
+      // a generous measure; turns are measured on what shows now)
+      if (!s.clear && fg.length) {
+        const inn = innerOf(d, s), xs = Math.min(...fg.map((e) => e.x)), ys = Math.min(...fg.map((e) => e.y));
+        const xe = Math.max(...fg.map((e) => e.x + e.w)), ye = Math.max(...fg.map((e) => e.y + e.h));
+        const k = ((xe - xs) * (ye - ys)) / (inn.w * inn.h);
+        if (k < 0.3) flag("sparse", where, `${s.name || "screen " + (s.i + 1)} ${Math.round(k * 100)}% (${fg.map((e) => e.type).join(", ")})`);
+      }
       for (let i = 0; i < fg.length; i++) for (let j = i + 1; j < fg.length; j++) {
         const a = fg[i], b = fg[j], o = area(a, b), m = Math.min(a.w * a.h, b.w * b.h);
         // identical boxes are a deliberate overlay (a lock over its map)

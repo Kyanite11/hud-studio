@@ -10,6 +10,7 @@
 import { createPost, SURFACE_DEFAULTS } from "./post.js";
 import { DIALECTS, FONT_LOADS } from "./dialects.js";
 import "./modules3d.js";
+import "./modulesMachines.js";
 import "./modulesLive.js";
 import "./modulesSpace.js";
 import "./modulesFilm.js";

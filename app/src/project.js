@@ -12,6 +12,18 @@ import { DIALECTS } from "./dialects.js";
 // default glass for new screens: a varied wall, like the film
 const TONES = ["deep", "glass", "blue", "violet", "lilac", "jade", "vermilion", "periwinkle"];
 export const DIALECT_IDS = ["mission", "cathode", "siren"];
+
+// Siren's header plate names the wall, in the world of the show, not the
+// template ("STANDBY", not "STARTING SOON"). The user can rename it.
+const SIREN_HEADS = {
+  boot: "System start", readout: "Status report", location: "Target acquisition", scan: "Analysis",
+  message: "Communications", soon: "Standby", brb: "Maintenance", ending: "Shutdown sequence",
+  console: "Flight operations", docking: "Approach control", weather: "Meteorology", iss: "Orbital tracking",
+  launches: "Launch control", sky: "Astronomy", quakes: "Seismic watch", mclock: "Mission time",
+  dsn: "Deep space network", orrery: "Solar system", spacewx: "Solar activity", passes: "Satellite watch",
+  wall: "Central command", lowerthird: "Operations",
+};
+export const sirenHead = (id) => SIREN_HEADS[id] || "Operations";
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
 // A template's layout on one dialect's device. A dialect with no hand
@@ -40,7 +52,7 @@ export function templateDevices(T) {
   return {
     mission: { layout: m.layout, console: !!m.console, screens: (m.screens || []).map(([tone]) => ({ tone, glow: 1, title: "" })), setTones: (m.screens || []).map(([tone]) => tone) },
     cathode: { layout: c.layout, phosphor: "green", screens: (c.panes || []).map((p) => ({ title: Array.isArray(p) && typeof p[0] === "string" ? p[0] : "" })), setTitles: (c.panes || []).map((p) => (Array.isArray(p) && typeof p[0] === "string" ? p[0] : "")) },
-    siren: { layout: s.abs ? "overlay" : s.layout, scheme: "orange", screens: titles(s).map((title) => ({ title })), setTitles: titles(s) },
+    siren: { layout: s.abs ? "overlay" : s.layout, scheme: "orange", head: sirenHead(T.id), sub: "Operations wall 01 · primary", screens: titles(s).map((title) => ({ title })), setTitles: titles(s) },
   };
 }
 
@@ -102,13 +114,14 @@ function fitSets(T, dialect, sets, screens) {
   // text lines fit their type to the width, so only their height counts
   // (flowRows keeps text at its height and shrinks the rest), so what must
   // hold is the scale left for the other rows
-  const fits = (set, at = rows.length) => {
+  const scaleOf = (set, at) => {
     const r = ins[at % ins.length], z = set.map(rowSize);
     const w = Math.max(1, ...z.map((q, i) => (isText(set[i]) ? 0 : q[0])));
     const th = z.reduce((a, q, i) => a + (isText(set[i]) ? q[1] : 0), 0), oh = z.reduce((a, q, i) => a + (isText(set[i]) ? 0 : q[1]), 0);
     const free = r.h - th - 24 * (z.length - 1);
-    return Math.min(r.w / w, oh ? free / oh : free >= 0 ? 1 : 0) >= 0.65;
+    return Math.min(r.w / w, oh ? free / oh : free >= 0 ? 1 : 0);
   };
+  const fits = (set, at = rows.length) => scaleOf(set, at) >= 0.65;
   sets.rows.forEach((set, k) => {
     // an empty set is a placeholder that keeps a designed screen from
     // switching; on any other number of screens it would be an empty screen
@@ -142,6 +155,51 @@ function fitSets(T, dialect, sets, screens) {
     if (cur.length && cur.every(isText) && prev && fits([...prev, ...cur], rows.length - 1)) rows[rows.length - 1] = [...prev, ...cur];
     else if (cur.length) emit(cur);
   });
+  // On a layout the template wasn't designed for, a set that would leave
+  // its screen nearly empty (a title line, a lone logo or gauge) joins a
+  // neighbour instead: a heading goes on top of what follows it. A screen
+  // freed this way gets an ambient display like any spare screen.
+  const designed = ins.length === dIns.length && ins.every((r, i) => Math.abs(r.w - dIns[i].w) < 4 && Math.abs(r.h - dIns[i].h) < 4);
+  if (!designed) {
+    const light = (set, at) => {
+      if (!set || !set.length) return false;
+      if (set.every(isText)) return true;
+      const r = ins[at % ins.length], z = set.map(rowSize);
+      const w = Math.min(r.w, Math.max(...z.map((q) => q[0]))), h = Math.min(r.h, z.reduce((a, q) => a + q[1], 0) + 24 * (z.length - 1));
+      return (w * h) / (r.w * r.h) < 0.12;
+    };
+    // how well a set sits where it lands: its scale, capped at 1
+    const sc = (set, at) => (!set || !set.length ? 1 : Math.min(1, scaleOf(set, at)));
+    // a merge holds if nothing ends up much smaller than it was (every set
+    // after it moves up one screen)
+    const ok = (cand, from, was) => cand.every((set, i) => i <= from || sc(set, i) >= Math.min(0.65, sc(was[i + 1], i + 1) * 0.85) - 1e-6);
+    let merged = false;
+    for (let j = 0; j < rows.length && rows.length > 1; j++) {
+      if (!light(rows[j], j)) continue;
+      const pv = rows[j - 1];
+      // onto the top of a following set (the next one first) that keeps its
+      // size, every set in between moving up one screen
+      let done = false;
+      for (let m = j + 1; m < rows.length && !done; m++) {
+        if (!rows[m] || !rows[m].length) continue;
+        const cand = [...rows.slice(0, j), ...rows.slice(j + 1)];
+        cand[m - 1] = [...rows[j], ...rows[m]];
+        if (sc(cand[m - 1], m - 1) < Math.min(0.65, sc(rows[m], m) * 0.75)) continue;
+        if (!cand.every((set, i) => i < j || i === m - 1 || sc(set, i) >= Math.min(0.65, sc(rows[i + 1], i + 1) * 0.85) - 1e-6)) continue;
+        const og = [...origin.slice(0, j), ...origin.slice(j + 1)];
+        rows.splice(0, rows.length, ...cand); origin.splice(0, origin.length, ...og);
+        merged = done = true;
+      }
+      if (done) { j--; continue; }
+      if (pv && pv.length) {
+        const cand = [...rows.slice(0, j - 1), [...pv, ...rows[j]], ...rows.slice(j + 1)];
+        if (sc(cand[j - 1], j - 1) >= Math.min(0.65, sc(pv, j - 1) * 0.75) && ok(cand, j - 1, rows)) { rows.splice(0, rows.length, ...cand); origin.splice(j - 1, 2, origin[j - 1]); merged = true; j -= 2; }
+      }
+    }
+    // placeholders kept a designed screen still; with sets merged they would
+    // only leave a screen blank, so the screen gets ambient displays instead
+    if (merged) for (let j = rows.length - 1; j >= 0; j--) if (!rows[j] || !rows[j].length) { rows.splice(j, 1); origin.splice(j, 1); }
+  }
   const setOf = new Map();
   const walk = (x, j) => { if (typeof x === "number") setOf.set(x, j); else if (Array.isArray(x)) x.forEach((y) => walk(y, j)); else if (x && x.col) walk(x.col, j); };
   rows.forEach((r, j) => walk(r, j));
@@ -341,7 +399,7 @@ export function blankDevices(dialect, layout, con) {
   const d = templateDevices({ id: "blank" });
   const n = DEVICES[dialect].layouts[layout].rects.length;
   d[dialect] = dialect === "cathode" ? { layout, phosphor: "green", screens: Array.from({ length: n }, () => ({ title: "" })) }
-    : dialect === "siren" ? { layout, scheme: "orange", screens: Array.from({ length: n }, () => ({ title: "" })) }
+    : dialect === "siren" ? { layout, scheme: "orange", head: sirenHead(""), sub: "Operations wall 01 · primary", screens: Array.from({ length: n }, () => ({ title: "" })) }
     : { layout, console: !!con, screens: Array.from({ length: n }, (_, i) => ({ tone: TONES[i % TONES.length], glow: 1, title: "" })) };
   return d;
 }

@@ -40,6 +40,8 @@ export const TEMPLATES = [
       E("lamps", 680, 770, 560, 30, 4.6, "signal", { count: 9 }),
       E("text", 120, 960, 600, 30, 5.6, "signal", { text: "READY.", size: 18, typing: true }),
       E("text", 1200, 960, 600, 30, 5.6, "dim", { text: "BUS 4  ·  DECK B", size: 14, align: "right" }),
+      // Siren's own subjects (only its layouts use these)
+      E("anomaly", 1440, 420, 360, 360, 1.2, "vector", { callouts: false }),
     ],
   },
   {
@@ -149,6 +151,7 @@ export const TEMPLATES = [
       E("datastream", 1240, 120, 520, 80, 0.3, "dim", { cols: 4, speed: 1.4 }),
       E("lamps", 160, 960, 600, 26, 1.8, "signal", { count: 10 }),
       E("text", 1200, 960, 560, 30, 8, "dim", { text: "END OF MESSAGE", size: 15, align: "right", typing: true }),
+      E("arcology", 1220, 470, 520, 420, 1.9, "vector", { callouts: false }),
     ],
   },
   {
@@ -215,6 +218,7 @@ export const TEMPLATES = [
       E("countdown", 980, 470, 820, 200, 1.2, "signal", { label: "BACK IN", minutes: "{minutes}", mode: "down", align: "left", size: 150 }),
       E("text", 980, 720, 820, 40, 1.6, "dim", { text: "{note}", size: 20, typing: true }),
       E("lamps", 980, 860, 520, 26, 1.8, "signal", { count: 8 }),
+      E("mech", 160, 200, 680, 680, 0.4, "vector", { callouts: true }),
     ],
   },
   {
@@ -269,6 +273,7 @@ export const TEMPLATES = [
       E("graph", 1345, 455, 510, 140, 1.8, "signal", { label: "TRAJ 07", kind: "line" }),
       E("table", 1355, 625, 490, 130, 2.4, "signal", { header: "", rows: "3820417  06  NODE\n4471209  13  NODE\n1296450  71  BURN\n2208935  44  COAST", highlight: -1 }),
       E("text", 1355, 770, 490, 34, 3.4, "signal", { text: "{code}", size: 19 }),
+      E("labor", 690, 250, 540, 540, 1.0, "vector", { callouts: false }),
     ],
   },
   {
@@ -292,6 +297,7 @@ export const TEMPLATES = [
       E("pane", 1240, 560, 660, 350, 0.45, "dim", { tone: "violet", title: "" }),
       E("docking", 1260, 580, 620, 280, 1.0, "vector", { port: "{port}", alignAt: 9, approach: 11, view: "boresight" }),
       E("text", 1270, 868, 600, 28, 2.2, "signal", { text: "CLOSING {rate} M/S  ·  RCS NOMINAL", size: 17 }),
+      E("gunship", 40, 190, 1140, 700, 0.8, "vector", { callouts: true }),
     ],
   },
 
@@ -310,18 +316,19 @@ export const TEMPLATES = [
       { key: "city3", label: "Location 3", value: "Tokyo", data: true },
       { key: "event", label: "Counting down to", value: "Launch window" },
       { key: "minutes", label: "Minutes until", value: "45" },
+      { key: "units", label: "Units", kind: "select", options: [["F", "°F, mph"], ["C", "°C, km/h"]], value: "F" },
     ],
     elements: [
       E("text", 120, 70, 900, 36, 0.1, "signal", { text: "Surface conditions", size: 20, role: "display" }),
       E("text", 120, 108, 900, 26, 0.3, "dim", { text: "{w0.status}", size: 14 }),
       E("countdown", 1160, 56, 640, 130, 0.4, "signal", { label: "COUNTDOWN TO {event}", minutes: "{minutes}", mode: "down", align: "right", size: 84 }),
       E("pane", 120, 210, 1080, 520, 0.2, "dim", { tone: "glass", title: "STATION 1" }),
-      E("readout", 170, 270, 640, 270, 0.8, "signal", { label: "{w0.name}  ·  NOW", value: "{w0.temp}", unit: "°C", size: 190, count: 1.6 }),
-      E("text", 170, 556, 640, 30, 1.4, "dim", { text: "{w0.desc}  ·  WIND {w0.wind} KM/H  ·  HUMIDITY {w0.hum}%", size: 15 }),
+      E("readout", 170, 270, 640, 270, 0.8, "signal", { label: "{w0.name}  ·  NOW", value: "{w0.temp}", unit: "{w0.tu}", size: 190, count: 1.6 }),
+      E("text", 170, 556, 640, 30, 1.4, "dim", { text: "{w0.desc}  ·  WIND {w0.wind} {w0.windu}  ·  HUMIDITY {w0.hum}%", size: 15 }),
       E("graph", 170, 600, 980, 110, 2.0, "signal", { label: "NEXT 24 H", kind: "hourly", slot: 0 }),
       E("wireframe", 840, 250, 330, 330, 1.0, "vector", { shape: "globe" }),
       E("pane", 1240, 210, 560, 520, 0.35, "dim", { tone: "periwinkle", title: "RELAY" }),
-      E("table", 1290, 280, 460, 250, 1.2, "signal", { header: "ALL STATIONS", rows: "{w0.name}  {w0.temp}°  {w0.wind} KM/H\n{w1.name}  {w1.temp}°  {w1.wind} KM/H\n{w2.name}  {w2.temp}°  {w2.wind} KM/H", highlight: 1 }),
+      E("table", 1290, 280, 460, 250, 1.2, "signal", { header: "ALL STATIONS", rows: "{w0.name}  {w0.temp}°  {w0.wind} {w0.windu}\n{w1.name}  {w1.temp}°  {w1.wind} {w1.windu}\n{w2.name}  {w2.temp}°  {w2.wind} {w2.windu}", highlight: 1 }),
       E("waveform", 1290, 560, 460, 130, 1.6, "vector", { label: "UPLINK", kind: "noise", amp: 0.5 }),
       E("weather", 120, 790, 540, 180, 2.0, "signal", { slot: 0, caption: "ORIGIN" }),
       E("weather", 690, 790, 540, 180, 2.2, "signal", { slot: 1, caption: "RELAY", highlight: true }),
@@ -632,6 +639,9 @@ TEMPLATES.push(
       E("bars", 0, 0, 600, 600, 0.8, "signal", { rows: 9, label: "PRS SYS" }),
       E("titlecard", 0, 0, 600, 600, 0.9, "signal", { word: "MEM CPU LOG SYS", code: "" }),
       E("contour", 0, 0, 600, 600, 1.0, "vector", { label: "SITE 12", levels: 7 }),
+      E("kaiju", 0, 0, 600, 600, 0.6, "vector", { callouts: false }),
+      E("cityblock", 0, 0, 600, 600, 0.4, "vector", { callouts: false }),
+      E("walker", 0, 0, 600, 600, 0.8, "vector", { callouts: false }),
     ],
   },
 );

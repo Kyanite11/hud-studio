@@ -836,3 +836,6 @@ def3d("starfield", {
     if (p.label) say(c, c.txt(p.label), w / 2, h - 4, { size: 14, align: "center", color: P.dim });
   };
 }
+
+// shared with modulesMachines.js
+export { def3d, camera, callout, turn };

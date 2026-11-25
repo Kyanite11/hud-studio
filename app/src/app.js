@@ -4,9 +4,10 @@ import { createPost, SURFACE_DEFAULTS } from "./post.js";
 import { DIALECTS, DIALECT_ORDER, FONT_LOADS } from "./dialects.js";
 import { MODULES, LIBRARY_ORDER, readableFace } from "./modules.js";
 import "./modules3d.js";
+import "./modulesMachines.js";
 import { TEMPLATES, TEMPLATE_GROUPS, templateById } from "./templates.js";
 import { renderScene, paletteOf, W, H } from "./scene.js";
-import { fromTemplate, enter, commit, elementsOn, relayout, placeNew, blankDevices, templateDevices, DIALECT_IDS, layoutFor } from "./project.js";
+import { fromTemplate, enter, commit, elementsOn, relayout, placeNew, blankDevices, templateDevices, DIALECT_IDS, layoutFor, sirenHead } from "./project.js";
 import { DEVICES, deviceScreens, ownerOf, innerOf, PHOSPHORS, PHOSPHOR_ORDER, SCHEMES, SCHEME_ORDER, tintOf, snapOf, HOLDS, HOLD_DEFAULT } from "./devices.js";
 import { startLive, SOURCES } from "./live.js";
 import "./modulesLive.js";
@@ -253,7 +254,7 @@ function updateFieldStatus() {
     const ls = (state.liveState || {})[i >= 0 ? "weather" : src];
     if (i >= 0) {
       const w = state.data.weather && state.data.weather[i];
-      s.textContent = ls === "loading" ? "…" : w ? (w.live ? `${w.temp}°C` : "sample") : "";
+      s.textContent = ls === "loading" ? "…" : w ? (w.live ? (state.fields.units === "C" ? `${w.temp}°C` : `${Math.round(w.temp * 1.8 + 32)}°F`) : "sample") : "";
       s.classList.toggle("live", !!(w && w.live));
     } else {
       s.textContent = ls === "loading" ? "…" : ls === "live" ? "found" : ls ? "sample" : "";
@@ -1093,6 +1094,10 @@ function contentNodes() {
   return kids;
 }
 function fieldInput(f) {
+  if (f.kind === "select") return el("div", { class: "fld" }, el("label", {}, f.label),
+    choiceButtons({ label: f.label, options: f.options }, () => state.fields[f.key] ?? f.value,
+      (v) => { checkpoint(); state.fields[f.key] = v; dirty = true; thumbsSoon(); save(); },
+      (v) => { state.fields[f.key] = v; }));
   const input = el(f.long ? "textarea" : "input", { value: state.fields[f.key] ?? "", "aria-label": f.label, spellcheck: "false", rows: f.long ? 3 : null,
     oninput: (e) => { checkpointSoft(); state.fields[f.key] = e.target.value; dirty = true; thumbsSoon(); save();
       if (f.data) dataFieldChanged();
@@ -1173,6 +1178,12 @@ function deviceControls(part) {
       wrap.append(b);
     }
     kids.push(el("div", { class: "row" }, lblTip("Scheme", "The colors the wall runs in"), wrap));
+    // the header plate: the wall's name and the line under it
+    const text = (key, label, tip) => el("div", { class: "row" }, lblTip(label, tip),
+      el("div", { class: "field" }, el("input", { value: dev[key] ?? "", spellcheck: "false", "aria-label": label,
+        onfocus: () => checkpoint(), oninput: (ev) => { dev[key] = ev.target.value; dirty = true; save(); thumbsSoon(); } })));
+    more.push(text("head", "Wall title", "The name in the plate at the top left of the wall"),
+      text("sub", "Subtitle", "The small line under the wall title"));
   } else {
     const wrap = el("div", { class: "chips" });
     for (const id of PHOSPHOR_ORDER) {
@@ -1909,6 +1920,14 @@ const params = new URLSearchParams(location.search);
 if (saved && saved.templateId && !params.has("template")) {
   Object.assign(state, { transparent: !!saved.transparent, templateId: saved.templateId, dialect: saved.dialect || "mission", fields: saved.fields || {}, elements: saved.elements || [], devices: saved.devices || templateDevices(tpl()), build: saved.build || { speed: "normal", order: "design" }, clip: saved.clip || "once", surface: saved.surface || {} });
   addMissingDialects();
+  // saved before the wall had its own title
+  if (state.devices.siren && state.devices.siren.head == null) Object.assign(state.devices.siren, { head: sirenHead(state.templateId), sub: "Operations wall 01 · primary" });
+  // saved before weather had units: its text named metric units outright
+  for (const e of state.elements) for (const [k, v] of Object.entries(e.props || {})) {
+    if (typeof v !== "string") continue;
+    const nv = v.replace(/\{w(\d)\.wind\} KM\/H/g, "{w$1.wind} {w$1.windu}").replace(/^°C$/, e.type === "readout" && /\{w\d\.temp\}/.test(e.props.value) ? "{w0.tu}" : "°C");
+    if (nv !== v) e.props[k] = nv;
+  }
   enter(state, state.dialect);
   startData();
   buildAll();

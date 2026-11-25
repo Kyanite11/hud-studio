@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Machines · HUD Studio</title>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Azeret+Mono:wght@200..500&family=Barlow+Condensed:wght@500;600;700&family=Michroma&family=Share+Tech+Mono&family=Sixtyfour&family=VT323&display=swap" rel="stylesheet">
+<style>
+  body { margin: 0; background: #111; color: #ccc; font: 12px/1.4 system-ui, sans-serif; }
+  .grid { display: grid; grid-template-columns: repeat(var(--cols, 5), 1fr); gap: 8px; padding: 8px; }
+  figure { margin: 0; } canvas { width: 100%; display: block; background: #000; } figcaption { padding: 2px 0 6px; }
+</style>
+</head>
+<body>
+<div class="grid" id="g"></div>
+<script type="module">
+// Dev check: every machine model, one per tile. ?d=siren ?t=6 ?callouts=1 ?w=480 ?h=480
+import { FONT_LOADS } from "./src/dialects.js";
+import "./src/modules3d.js";
+import { MACHINE_TYPES } from "./src/modulesMachines.js";
+import { MODULES } from "./src/modules.js";
+import { renderScene } from "./src/scene.js";
+const q = new URLSearchParams(location.search);
+const d = q.get("d") || "siren", CW = +q.get("w") || 480, CH = +q.get("h") || 480, t = +q.get("t") || 6;
+document.body.style.setProperty("--cols", q.get("cols") || 5);
+await Promise.all(FONT_LOADS.map((f) => document.fonts.load(f))).catch(() => {});
+const cvs = [];
+for (const type of (q.get("only") ? q.get("only").split(",") : MACHINE_TYPES)) {
+  const cv = Object.assign(document.createElement("canvas"), { width: CW, height: CH });
+  const fig = document.createElement("figure");
+  fig.append(cv, Object.assign(document.createElement("figcaption"), { textContent: `${MODULES[type].label} · ${type}` }));
+  document.getElementById("g").append(fig);
+  cvs.push([cv, { id: "m-" + type, type, x: 40, y: 40, w: 1920 - 80, h: 1920 * CH / CW - 80, at: 0, color: "vector", props: { ...MODULES[type].props, callouts: !!q.get("callouts") } }]);
+}
+const draw = (tt) => { for (const [cv, e] of cvs) {
+  try { renderScene(cv.getContext("2d"), { elements: [e] }, tt, { dialect: d, device: { layout: "overlay" }, fields: {}, data: {}, images: {}, duration: 12, title: "", scale: CW / 1920, noPower: true }); }
+  catch (err) { console.error(e.type, err); } } };
+draw(t);
+window.__draw = draw;
+document.body.dataset.done = "1";
+</script>
+</body>
+</html>
