@@ -33,7 +33,7 @@ function dishGlyph(g, x, y, s, el, col, lw) {
   g.stroke();
 }
 def("dsn", {
-  label: "Deep Space Network", group: "Space live", w: 1600, h: 560, color: "signal",
+  label: "Deep Space Network", group: "Space live", w: 1600, h: 560, color: "signal", scaleText: true,
   props: {},
   fields: [],
   draw(c) {
@@ -45,8 +45,10 @@ def("dsn", {
       const x0 = i * cw + (i ? 24 : 0), x1 = (i + 1) * cw - 24;
       const k = clamp((t - i * 0.25) / 0.6);
       if (k <= 0) return;
-      say(c, site.name.toUpperCase(), x0, 30, { role: "display", size: 26, color: c.col });
-      say(c, `${Math.abs(site.lat).toFixed(1)}°${site.lat >= 0 ? "N" : "S"} ${Math.abs(site.lon).toFixed(1)}°${site.lon >= 0 ? "E" : "W"}`, x1, 30, { size: 13, color: P.dim, align: "right" });
+      const nameW = say(c, site.name.toUpperCase(), x0, 30, { role: "display", size: fit(c, site.name.toUpperCase(), "display", 26, x1 - x0), color: c.col });
+      const ll = `${Math.abs(site.lat).toFixed(1)}°${site.lat >= 0 ? "N" : "S"} ${Math.abs(site.lon).toFixed(1)}°${site.lon >= 0 ? "E" : "W"}`;
+      // coordinates only when they fit beside the name
+      if (nameW + measure(c, ll, "data", 13) + 16 < x1 - x0) say(c, ll, x1, 30, { size: 13, color: P.dim, align: "right" });
       if (box(c)) dotted(g, P.dim, x0, 48, x1, 48); else { g.strokeStyle = hexA(P.dim, 0.6); g.lineWidth = D.line.hair; g.beginPath(); g.moveTo(x0, 48.5); g.lineTo(x0 + (x1 - x0) * easeOut(k), 48.5); g.stroke(); }
       const rows = site.dishes.slice(0, 5), rh = Math.min(96, (h - 70) / 5);
       rows.forEach((dish, j) => {

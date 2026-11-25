@@ -13,7 +13,7 @@ export const DIALECTS = {
     world: "Flight-dynamics console, deep-space transfer vehicle. Engineers, not pilots.",
     fonts: { display: "Michroma", data: "Azeret Mono" },
     // thin geometric data type; "1" printed as "I", as on the film's screens
-    type: { displayScale: 0.82, dataScale: 1, displayTrack: 0.16, dataTrack: 0.08, upper: true, numFace: "display", weights: { data: 300 }, oneAsI: true },
+    type: { displayScale: 0.82, dataScale: 0.9, displayTrack: 0.16, dataTrack: 0.04, upper: true, numFace: "display", weights: { data: 300 }, oneAsI: true },
     palette: {
       bg: "#010304",        // bezel black
       glassHi: "#1c5f75",   // bright glass, center glow

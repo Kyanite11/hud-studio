@@ -248,7 +248,8 @@ export function renderScene(g, project, t, opts) {
     g.globalAlpha = a;
     g.lineCap = "butt"; g.lineJoin = "miter";
     const c = {
-      g, D, P, el, w: el.w, h: el.h, lt, t, a, seed, ts: 1,
+      // dense elements (scaleText) shrink their type when placed smaller than designed
+      g, D, P, el, w: el.w, h: el.h, lt, t, a, seed, ts: mod.scaleText ? Math.max(0.55, Math.min(1, el.w / mod.w, el.h / mod.h)) : 1,
       wall: opts.wall, data: opts.data, txt, image,
       col: P[el.color] || P[mod.color] || P.signal,
     };
