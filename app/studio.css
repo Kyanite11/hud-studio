@@ -922,7 +922,6 @@ button:focus-visible { outline-offset: 1px; }
 /* hover fills bleed outward so the content inside lines up with the step's edge */
 .deck .recipes .tgroup-list { margin-inline: -6px; }
 .deck .tgroup-head { padding-inline: 0; }
-.deck .style .dcards { margin: -6px 0 0 -6px; }
 
 /* ==========================================================================
    One gutter (round 15): 24px from every outer edge, in every panel. Hover
