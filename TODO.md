@@ -2,6 +2,21 @@
 
 The running list of known problems and ideas. Newest at the top of each list. Move items to NIGHT-LOG.md once they're done.
 
+## Mission pass (2026-11-25)
+
+Done:
+- Defaults: flat mid-tone glass, white ink and lines, thin Azeret Mono data type with I for 1, softer bloom, console off by default.
+- Wall of 4 and Wall of 8 layouts; Title card and Number table elements; Screen wall template.
+- Mission templates leave out lamps and data streams (`layout.quiet` in dialects.js); they stay in the gallery.
+- Dense elements shrink their type when placed small (`scaleText`); DSN collisions fixed.
+
+Next for Mission:
+- A polar plot element with degree ring and labels (reference: the AE-35 screen), and an orbit chart in the film's style (thin ellipses, lettered points, × marks).
+- A notation generator: code lines like "REG(9907);(36)" built from live numbers, used by the title card, table note and labels.
+- Rotate: each wall screen cycles through a few elements (screensaver).
+- Recheck crowded side screens: Scan, Incoming message, Live weather.
+- The moon as linework, and the craft redesign (below).
+
 ## Next session, in this order
 
 1. (Done 2026-11-24. Rule: ink is always lighter than the glass. Light glass is deepened, keeping its hue, by `readableFace()` in `modules.js`: 7:1 for text and 3.5:1 for dim lines. Glass that already reads is untouched. Still to do: check photo and duotone elements on deepened glass.) **Ink contrast on light glass (Mission).** On rose and other light glass, light text and UI are unreadable (for example the Location lock radar), and glow makes it worse. Make it systemic: work out each glass's luminance and pick ink, and cap glow, so every element keeps at least 4.5:1 for text and 3:1 for lines on every glass.
