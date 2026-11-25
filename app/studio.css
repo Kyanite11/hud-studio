@@ -943,3 +943,8 @@ button:focus-visible { outline-offset: 1px; }
 .lhead { padding: 0 24px; }
 .layer { padding: 0 20px 0 36px; } /* names indent one step under their pane; icons end on the gutter */
 .layer .ln span { font-size: 12px; }
+/* library switch = the same segmented control as Simple/Advanced: a 34px
+   sunken track, 3px inset, 28px buttons, the same type */
+.lib-tabs { padding: 19px 27px; gap: 2px; }
+.lib-tabs::after { inset: 16px 24px; border-radius: 8px; }
+.lib-tabs > button { height: 28px; border-radius: 5px; font: var(--type-label); }
