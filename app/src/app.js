@@ -15,6 +15,7 @@ import "./modulesSpace.js";
 import "./modulesFilm.js";
 import { clamp, nextId } from "./util.js";
 import { ambientUrl } from "./share.js";
+import { initHelp } from "./help.js";
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => {
@@ -1913,3 +1914,5 @@ window.__hud = { newLayout, startCoach, reorder, resetSelected, editInline, ente
   b.addEventListener("click", () => exitAmbient());
   document.body.append(b);
 }
+
+initHelp({ button: $("#helpOpen"), template: tpl, dialect: () => state.dialect, tour: () => startCoach(true) });

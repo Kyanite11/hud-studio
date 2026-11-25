@@ -43,6 +43,10 @@ The running list of known problems and ideas. Newest at the top of each list. Mo
 - [x] Aesthetic pass, both views: no outlines on thumbnails, tiles, buttons, inputs or cards; grouping by surface and spacing; selection is a quiet fill plus an accent dot (dialects) or accent ring (template thumbnail); sunken segmented tracks with a raised thumb; step numbers as plain small numerals; radii 6 / 10.
 - [ ] Still worth doing: a closer look at the light theme with the new fills, and a hand check at the user's window size.
 
+## Round 14 (user request 2026-11-24)
+- [x] Help button right of "Made with HUD Studio": a panel slides in from the right (scrim click, Esc or ✕ slides it out), shows the open template with what it's good for, a quick start, the tour, an FAQ accordion (what it is, who it's for, uses, export, dialects, switching, live data, privacy, simple vs advanced, commercial use) and the shortcuts.
+- [ ] Next with more budget: 1 or 2 new dialects (NEW-DIALECT.md), then refresh the "Made with HUD Studio" showcase page.
+
 ## Round 13 (user feedback 2026-11-25), done 2026-11-25
 - [x] Switching on every layout: every screen gets something to take turns with (spare screens two ambient displays; a screen with one template display gets an ambient alternate). Default pace: Now and then where the template's displays already take turns or a wall has spare screens; Never where the template fits, so it stays as designed until a pace is picked. A picked pace is kept. Opening a template runs the same pass.
 - [x] Gallery elements that need data the template doesn't load (weather card etc.) draw from the source's sample.
