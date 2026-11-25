@@ -14,6 +14,18 @@ const TONES = ["deep", "glass", "blue", "violet", "lilac", "jade", "vermilion", 
 export const DIALECT_IDS = ["mission", "cathode"];
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
+// A template's layout on one dialect's device. A dialect with no hand
+// layout for a template borrows Mission's sets on its own first layout, so a
+// new dialect works on day one (sets take turns or split to fit, as always).
+export function layoutFor(T, dialect) {
+  const own = (LAYOUTS[T.id] || {})[dialect];
+  if (own) return own;
+  const m = (LAYOUTS[T.id] || {}).mission;
+  if (!m || m.abs || !DEVICES[dialect]) return own;
+  const D = DEVICES[dialect];
+  return { layout: D.order[0], screens: m.screens, panes: m.screens.map((x) => x[1]) };
+}
+
 // A template's device for each dialect, as designed in layouts.js
 export function templateDevices(T) {
   const L = LAYOUTS[T.id] || {};
@@ -43,7 +55,7 @@ function quietRows(rows, els, quiet) {
 // squeezed into one screen: when a layout has fewer screens than the
 // template has sets, screens take turns (see showingSet in devices.js).
 export function templateSets(T, dialect) {
-  const L = (LAYOUTS[T.id] || {})[dialect];
+  const L = layoutFor(T, dialect);
   if (!L || L.abs) return null;
   const raw = dialect === "cathode" ? L.panes.map((p) => (Array.isArray(p) && typeof p[0] === "string" ? p[1] : p)) : L.screens.map((s) => s[1]);
   const rows = quietRows(raw, T.elements, (DIALECTS[dialect].layout || {}).quiet);
@@ -61,7 +73,7 @@ export function templateSets(T, dialect) {
 // -> { rows, setOf, origin (designed set of each new set) }
 const TEXTY = new Set(["text"]);
 function fitSets(T, dialect, sets, screens) {
-  const L = (LAYOUTS[T.id] || {})[dialect];
+  const L = layoutFor(T, dialect);
   if (!sets || !L || L.abs || !screens.length) return sets && { ...sets, origin: sets.rows.map((_, k) => k) };
   const isText = (c) => typeof c === "number" ? TEXTY.has(T.elements[c].type) : Array.isArray(c) ? c.every(isText) : c && c.col ? c.col.every((r) => (Array.isArray(r) ? r : [r]).every(isText)) : false;
   const cellsOf = (r) => (Array.isArray(r) ? r : [r]);
@@ -124,7 +136,7 @@ function setBoxes(T, dialect, screens, sets) {
 
 // Boxes for every template element on one device: index -> box | null
 function templateBoxes(T, dialect, dev) {
-  const L = (LAYOUTS[T.id] || {})[dialect];
+  const L = layoutFor(T, dialect);
   const out = new Map();
   if (!L) return out;
   if (L.abs) { for (const i of L.abs) { const e = T.elements[i]; out.set(i, { x: e.x, y: e.y, w: e.w, h: e.h }); } return out; }

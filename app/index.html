@@ -50,7 +50,7 @@
       <button data-m="light" aria-pressed="false" data-tip="Light studio">Light</button><button data-m="dark" aria-pressed="true" data-tip="Dark studio">Dark</button>
     </div>
     <div class="seg" role="group" aria-label="View" id="viewSeg">
-      <button data-v="simple" aria-pressed="true" data-tip="Templates and your content, edited on the artboard">Simple</button><button data-v="advanced" aria-pressed="false" data-tip="Everything in Simple, plus the gallery, layers, blank layouts and timing">Advanced</button>
+      <button data-v="simple" aria-pressed="true" data-tip="Templates and your content, edited on the artboard">Simple</button><button data-v="advanced" aria-pressed="false" data-tip="Everything in Simple, plus the gallery, layers and blank layouts">Advanced</button>
     </div>
     <div class="vsep"></div>
     <button class="btn" id="exportPng" data-tip="Save the current frame as a 1920×1080 PNG"><svg class="icon"><use href="#i-frame"/></svg>PNG</button>
@@ -74,7 +74,7 @@
       <span class="num hide-narrow">1920×1080</span>
       <span class="num hide-narrow" id="monDialect">Mission</span>
       <span class="led" id="monLed"></span><span class="num" id="monState">Live</span>
-      <button class="btn sm" id="ambientBtn" data-tip="Play fullscreen with no interface, looping" data-kbd="Esc leaves">Ambient</button>
+      <button class="btn sm" id="ambientBtn" data-tip="Play fullscreen with no interface, holding live" data-kbd="Esc leaves">Ambient</button>
       <button class="btn sm" id="helpBtn" data-tip="Get a link to use as a desktop wallpaper or OBS source">Wallpaper and OBS</button>
     </div>
     <div class="mon-body">
@@ -144,7 +144,7 @@
 
 <dialog class="help" id="helpDlg" aria-labelledby="helpTitle">
   <div class="help-head"><h2 id="helpTitle">Use as wallpaper or stream source</h2><button class="tbtn" id="helpClose" aria-label="Close" data-tip="Close" data-kbd="Esc">✕</button></div>
-  <p>Every screen has a link that plays it fullscreen, looping, with no interface. The link holds the whole screen: template, dialect, your text and layout. Nothing is uploaded. Dropped images aren't included.</p>
+  <p>Every screen has a link that plays it fullscreen with no interface: it powers on, builds, then holds live. The link holds the whole screen: template, dialect, your text and layout. Nothing is uploaded. Dropped images aren't included.</p>
   <div class="linkrow"><input id="shareUrl" readonly aria-label="Screen link"><button class="btn" id="copyLink" data-tip="Copy the link">Copy link</button><a class="btn" id="openLink" target="_blank" rel="noopener" data-tip="Open the link in a new tab">Open</a></div>
   <ol class="uses">
     <li><b>Fullscreen tab or screensaver.</b> Open the link, then double-click or press F. The cursor hides after 3 seconds.</li>

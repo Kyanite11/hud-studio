@@ -38,11 +38,11 @@ These words mean one thing everywhere, in the interface and in the code:
 ## Devices
 
 A dialect is a device, not a skin. Content is what transfers between dialects: titles, numbers, images, live data, each element's text and settings. Layout and hardware do not.
-- **Mission console** (`devices.js`): one to three glass CRT screens set into a metal housing. Layouts: 1 screen, 2 screens, 2 stacked, 3 screens, 1 + 2. Each comes in the plain housing or set into the console interior (key strips, ring keys, maker's plate). Each screen has its own glass color, glow and title.
-- **Cathode terminal**: one monochrome tube divided into panes on a 12 px character grid. Layouts: full terminal, two panes, sidebar + main, header + three columns. No console, no glass, no housing options. The tube has one phosphor (P1 green, P31 mint, P4 white, P7 blue-white, P3 amber) and one set of tube effects. Each pane has a title printed into its top rule.
+- **Mission console** (`devices.js`): glass CRT screens set into a brushed-metal housing. Layouts: 1 screen, 2 screens, 2 stacked, 3 screens, 1 + 2, Wall of 4, Wall of 8 (8 is the most the frame holds). Housing (standard or tight margin) or the console interior (key strips, ring keys), off by default. Each screen has its own glass color, glow and title.
+- **Cathode terminal**: one monochrome tube divided into panes on a 12 px character grid. Layouts: full terminal, two panes, sidebar + main, header + three columns. Backdrop: Fill (the tube's glass runs to the frame's edges; default) or Black. The tube has one phosphor (P1 green, P31 mint, P4 white, P7 blue-white, P3 amber) and one set of tube effects. Each pane has a title printed into its top rule.
 - **Templates store content, never positions.** Each template has a layout per device (`layouts.js`): which screen each element goes in and how they stack. `devices.js` flows that into boxes. Every element keeps a box per dialect, so edits on one device survive a trip to the other. An element added on one device goes into the same-numbered screen on the other.
-- **Sets and turns.** Each screen a template was designed with is a set of elements shown together. On a layout with fewer screens, sets take turns on the screens (each screen holds 40–80 s, switching rarely and out of step, with a CRT switch). On a layout with more screens, the spare screens get ambient displays. Content is never squeezed together.
-- **Power-on.** Every screen starts as black glass, then a dot opens into a line, the line into the raster, the phosphor warms up, and only then does the content build. In Mission the housing is there, unlit, before power-on. The outro collapses the raster back to a line and a dot.
+- **Sets and turns.** Each screen a template was designed with is a set of elements shown together. On a layout with fewer screens, sets take turns on the screens (Device > Switching: each screen holds for its own hold to 2× hold, out of step, with a CRT switch; a screen never switches to a display another screen is showing). On screens much smaller than a set was designed for, the set splits into its pieces (each content row with its title lines), which then take turns. On a layout with more screens, the spare screens get ambient displays. Content is never squeezed together; text lines keep their height. Elements placed by hand keep their place across layout changes. `app/check.html` checks every template × dialect × layout × mount for overlap, crushing, stretching, empty screens, drift and errors; run it before every commit.
+- **Power-on, build, hold live.** Every screen starts as black glass, then a dot opens into a line, the line into the raster, the phosphor warms up, and the content builds (Build: speed fast / normal / slow; order as designed / top to bottom / screen by screen / all at once; each element's Starts at). Then it holds live forever: nothing loops. Elements with a story keep one going (docking: approach, hold, back off, approach). Power-off happens only at the end of a Play once video.
 - **Controls appear only where they apply.** Each dialect declares what it supports, and the inspector shows nothing else.
 
 ## Dialects
@@ -196,17 +196,14 @@ Text reads any source with placeholders: `{iss.alt}`, `{l0.tminus}`, `{q1.place}
 
 ## Ambient, wallpapers and stream sources
 
-- **Ambient button** (artboard bar): the artboard alone, fullscreen, no UI, looping forever (live screens hold), full surface, cursor hidden after 3 s, capped at 30 fps. Esc returns.
+- **Ambient button** (artboard bar): the artboard alone, fullscreen, no UI, holding live forever, full surface, cursor hidden after 3 s, capped at 30 fps. Esc returns.
 - **Shareable link:** `ambient.html#s1.<deflated base64url>` holds the template, dialect, changed fields, edited layout, frame and transparency. Nothing is uploaded; images stay out. Options: `?fit=cover`, `?fps=`, `?quiet`. Double-click or F for fullscreen. Drawing stops while hidden.
 - **Help dialog** ("Wallpaper and OBS"): copy and open the link, plus three uses: a fullscreen tab or screensaver; a desktop wallpaper in Lively Wallpaper, Wallpaper Engine or Plash; an OBS browser source at 1920×1080, transparent if the toggle is on.
 - Until the app is hosted, links point at the local studio.
 
-## Beats (simple choreography, not keyframes)
+## Beats
 
-Each screen has 3–6 named beats (e.g. boot → search → lock on → match → hold). Each module is assigned to beats: when it enters, loops, exits. The final beat can loop seamlessly. No keyframe timeline in v1.
-
-- **Simple view** shows beats only as a play bar: play/pause, timecode, and the beat names laid out by duration with a playhead. Clicking a beat name jumps there.
-- **Advanced view** adds the editing: reorder beats, change durations, and per-module lanes showing in / loop / out.
+Templates that tell a story (video clips, the docking and tracking consoles) have named beats, shown as a strip in the play bar; clicking one jumps there. Everything else just builds and holds, and the play bar is play/pause, elapsed time and Replay. There is no timeline to edit: the Build control and each element's Starts at cover timing.
 
 ## Interface
 
@@ -271,7 +268,7 @@ The studio itself must be as art-directed as its output. Direction: **a precisio
 - **Prototype:** WebM (VP9, 1920×1080, 60 fps) recorded in real time from the surface canvas with MediaRecorder, and a 1920×1080 PNG of the current frame (with a persistence pre-roll so trails look like playback). Both go through the full surface pipeline.
 - **Transparent background** (toggle, on by default for Lower third): WebM and PNG with alpha. The surface pass runs premultiplied. Alpha comes from the content plus its glow, so bloom reads as light over footage. Black lift and grain stay off empty areas.
 - **Later:** frame-exact offline encoding via WebCodecs; MP4 (H.264); a PNG sequence (zip).
-- Loops are seamless by construction: every element powers on in the build, holds, and flickers off in the last half second (Cathode blanks in stepped cuts).
+- **Video** (Build section): Play once (power on, build, hold, power off over the template's length: intros, outros, lower thirds) or Held, 30 s (no power-off).
 
 ## Technical direction (Claude to propose and confirm in plan mode)
 
