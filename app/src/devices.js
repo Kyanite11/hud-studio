@@ -38,8 +38,8 @@ export const DEVICES = {
       // the screen wall: square screens in groups of four on a dark wall,
       // after the bank of screens around the ship's computer
       // spacing after the film: gaps about 40% of a screen, a wide aisle between groups
-      wall4: { name: "Wall of 4", rects: grid2(510, 90, 380, 140) },
-      wall8: { name: "Wall of 8", rects: [...grid2(90, 180, 300, 120), ...grid2(1110, 180, 300, 120)] },
+      wall4: { name: "Wall of 4", rects: grid2(480, 60, 440, 80) },
+      wall8: { name: "Wall of 8", rects: [...grid2(48, 124, 380, 72), ...grid2(1040, 124, 380, 72)] },
       overlay: { name: "Overlay", rects: [[0, 0, AW, AH]], clear: true, hidden: true },
     },
     order: ["1", "2", "2s", "3", "12", "wall4", "wall8"],
@@ -221,9 +221,11 @@ export function flowScreens(dialect, screens, spec, els) {
 }
 
 // ---- taking turns: set k lives on screen k % n. A screen with more than
-// one set shows each for HOLD seconds, switching with a quick CRT collapse
-// to a line and back. Screens are staggered so they never all switch at once.
-export const HOLD = 8, SWAP = 0.3;
+// one set holds each for a long while and switches rarely: every screen has
+// its own period (40 to 80 s) and its own phase, so switches are irregular
+// and never come in sequence. Nothing switches in the first 20 s.
+export const SWAP = 0.3;
+const hashN = (x) => { const v = Math.sin(x * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 export function setsOnScreen(nSets, n, i) {
   const out = [];
   for (let k = i; k < nSets; k += n) out.push(k);
@@ -234,8 +236,8 @@ export function setsOnScreen(nSets, n, i) {
 export function showingSet(nSets, n, i, t) {
   const L = setsOnScreen(nSets, n, i);
   if (L.length <= 1) return { set: L.length ? L[0] : -1, since: null, k: 1, count: L.length };
-  const u = t - HOLD - i * 1.1;
-  if (u < 0) return { set: L[0], since: null, k: Math.min(1, -u / SWAP), count: L.length };
-  const idx = (1 + Math.floor(u / HOLD)) % L.length, since = u % HOLD;
-  return { set: L[idx], since, k: Math.min(1, since / SWAP, (HOLD - since) / SWAP), count: L.length };
+  const P = 40 + 40 * hashN(i + 1), off = (P - 20) * hashN(i + 7.3);
+  const u = Math.max(0, t) + off, cyc = Math.floor(u / P), since = u - cyc * P;
+  const k = Math.min(1, (P - since) / SWAP, cyc ? since / SWAP : 1);
+  return { set: L[cyc % L.length], since: cyc ? since : null, k, count: L.length };
 }

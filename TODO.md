@@ -5,7 +5,7 @@ The running list of known problems and ideas. Newest at the top of each list. Mo
 ## How layouts work now (2026-11-25)
 
 Every screen a template was designed with is a **set**: elements that are always shown together. Switching layout never squeezes sets together:
-- **More sets than screens:** screens take turns. Set k lives on screen k % n, and each set shows for 8 s, switching with a quick CRT collapse (`showingSet` in devices.js).
+- **More sets than screens:** screens take turns. Set k lives on screen k % n, and each screen holds a set for its own 40–80 s, switching rarely and irregularly with a quick CRT collapse; nothing switches in the first 20 s (`showingSet` in devices.js).
 - **More screens than sets:** each spare screen gets one quiet ambient display (`SPARES` in project.js). They are replaced on every layout change.
 - **Selecting** an element (canvas or Layers) brings its set up on its screen while it is selected.
 - Elements you add yourself belong to no set and always show.

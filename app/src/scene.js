@@ -213,7 +213,7 @@ export function renderScene(g, project, t, opts) {
         bank.h = Math.max(...screens.map((b) => b.y + b.h)) + pad - bank.y;
         const lit = Math.max(...pw.map((p) => p.warm * (p.on ? 1 : 0)));
         consoleChrome(g, D, P, t, { ...opts, title: (opts.fields && opts.fields.title) ? txt(opts.fields.title) : opts.title }, bank, screens, lit);
-      } else housing(g, P, screens, D);
+      } else housing(g, P);
     }
     // the screens themselves
     screens.forEach((s, i) => {

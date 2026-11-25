@@ -127,22 +127,9 @@ export function consoleChrome(g, D, P, t, opts, bank, screens, a) {
   g.globalAlpha = 1;
 }
 
-// The plain housing (no console): a smooth dark wall, lit softly from above,
-// with each screen set into a shallow recess and a small code above it,
-// like the bank of screens round the ship's computer. No texture, no frames.
-export function housing(g, P, screens, D) {
-  const wall = g.createLinearGradient(0, 0, 0, H);
-  wall.addColorStop(0, "#0d1114"); wall.addColorStop(0.55, "#080a0c"); wall.addColorStop(1, "#050607");
-  g.fillStyle = wall; g.fillRect(0, 0, W, H);
-  const c = D ? { g, D, P, col: P.signal } : null;
-  screens.forEach((s, i) => {
-    const r = (s.r || 0) + 7;
-    // the recess: a touch darker than the wall, its lower lip catching light
-    rrect(g, s.x - 7, s.y - 7, s.w + 14, s.h + 14, r); g.fillStyle = "#030405"; g.fill();
-    g.save(); rrect(g, s.x - 7, s.y - 7, s.w + 14, s.h + 14, r); g.clip();
-    g.strokeStyle = "rgba(255,255,255,0.045)"; g.lineWidth = 2;
-    rrect(g, s.x - 7, s.y - 6, s.w + 14, s.h + 14, r); g.stroke();
-    g.restore();
-    if (c && screens.length > 1) say(c, `CM${i + 1}`, s.x + 4, s.y - 18, { role: "display", size: 11, color: "rgba(150,170,180,0.42)" });
-  });
+// The plain housing (no console): the same dark metal, darker, with the
+// screens sitting flush in it. No frames or borders round the screens.
+export function housing(g, P) {
+  g.drawImage(metalCanvas(P), 0, 0, W, H);
+  g.fillStyle = "rgba(0,0,0,0.45)"; g.fillRect(0, 0, W, H);
 }
