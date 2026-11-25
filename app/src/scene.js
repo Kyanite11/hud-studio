@@ -182,7 +182,9 @@ export function renderScene(g, project, t, opts) {
   // with that set's own glass (Mission) or title (Cathode).
   const setOf = (e) => (e.sets && e.sets[opts.dialect] != null ? e.sets[opts.dialect] : null);
   const nSets = clear ? 0 : els.reduce((m, e) => (setOf(e) != null ? Math.max(m, setOf(e) + 1) : m), 0);
-  const sh = screens.map((s, i) => (nSets ? showingSet(nSets, screens.length, i, t) : null));
+  const sh = screens.map((s, i) => (!nSets ? null
+    : opts.pin && opts.pin[i] != null ? { set: opts.pin[i], since: null, k: 1, count: 2 }
+    : showingSet(nSets, screens.length, i, t)));
   screens.forEach((s, i) => {
     const q = sh[i]; if (!q || q.set < 0) return;
     if (!cath && dev.setTones && dev.setTones[q.set]) s.tone = dev.setTones[q.set];

@@ -130,7 +130,14 @@ function sceneOpts(dialect, t, forExport) {
     wall: T.live && !forExport ? (Date.now() - state.epoch) / 1000 : null,
     outro: T.outro && (state.loop || !!state.ambient), duration: T.duration, title: T.name,
     transparent: state.transparent, device: deviceOf(dialect),
+    // a selected element's screen shows its set while it is selected
+    pin: dialect === state.dialect ? pinned(dialect) : null,
   };
+}
+function pinned(d) {
+  const out = {}, n = screensNow().length;
+  for (const e of selEls()) { const k = e.sets && e.sets[d]; if (k != null && n) out[k % n] = k; }
+  return out;
 }
 
 function drawFrame(t, forExport = false) {
