@@ -94,7 +94,7 @@ Template IDs: boot, readout, location, scan, message, lowerthird, soon, brb, end
 7. **Object picker hover preview.** Select a 3D wireframe and hover down the Object list. The artboard swaps live: mech, kaiju, arcology, gunship.
 8. **Docking console** (`docking`), held live: approach, dock, undock, loop.
 9. **Simple view.** Three steps, typing a name, and the screen updating as you type.
-10. **The phone view.** `index.html` on a phone plays finished screens with a look switch and a "made for a computer" note.
+10. **On a phone.** `index.html` on a phone is Simple view as an app: the live screen pinned on top, tabs for Screen, Words and Look, and Export. Typing a name on a phone and watching the screen change is a good short clip.
 
 ### "What is it for": in-context mock-ups
 

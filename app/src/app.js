@@ -275,7 +275,7 @@ function dropZone(f) {
     ondrop: (e) => { e.preventDefault(); z.classList.remove("over"); const file = e.dataTransfer.files[0]; if (file) setImage(slot, file); },
   });
   if (img) z.append(el("img", { src: img.src, alt: "" }), el("span", { class: "file" }, el("span", {}, f.label), el("span", { role: "button", onclick: (e) => { e.stopPropagation(); delete state.images[slot]; dirty = true; buildContent(); buildInspector(); thumbsSoon(); } }, "Clear")));
-  else z.append(el("span", { class: "empty" }, icon("i-frame"), el("span", {}, "Drop or click")));
+  else z.append(el("span", { class: "empty" }, icon("i-frame"), el("span", {}, isPhone() ? "Tap to add" : "Drop or click")));
   return el("div", { class: "fld img-fld" }, el("label", {}, f.label), z);
 }
 
@@ -453,17 +453,22 @@ $("#exportVideo").addEventListener("click", (ev) => {
   const r = ev.currentTarget.getBoundingClientRect();
   const at = { clientX: r.right - 260, clientY: r.bottom + 8 };
   const vid = (clip) => () => { state.clip = clip; save(); exportVideo(); };
+  // phones: no screensaver, and video only where the browser records WebM
+  const phone = isPhone(), webm = typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported?.("video/webm");
+  if (phone) { at.clientX = Math.max(8, Math.min(at.clientX, innerWidth - 268)); }
   openMenu(at, [
-    el("div", { class: "mh" }, "Video"),
-    menuItem("Play once", "WebM", vid("once")),
-    menuItem("Held for 30 seconds", "WebM", vid("hold")),
-    el("div", { class: "msep" }),
+    ...(!phone || webm ? [
+      el("div", { class: "mh" }, "Video"),
+      menuItem("Play once", "WebM", vid("once")),
+      menuItem("Held for 30 seconds", "WebM", vid("hold")),
+      el("div", { class: "msep" }),
+    ] : []),
     el("div", { class: "mh" }, "Picture"),
     menuItem("This frame", "PNG", exportPng),
     el("div", { class: "msep" }),
     el("div", { class: "mh" }, "Live"),
-    menuItem("Screensaver…", null, openSaver),
-    menuItem("Wallpaper or stream link…", null, openHelp),
+    ...(phone ? [] : [menuItem("Screensaver…", null, openSaver)]),
+    menuItem(phone ? "Link to this screen…" : "Wallpaper or stream link…", null, openHelp),
   ]);
   menu.classList.add("export-menu");
 });
@@ -481,8 +486,10 @@ function enterAmbient() {
   positionSel(); wake(); dirty = true;
   const fs = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
   if (fs) fs.catch(() => {});
-  toast("Ambient mode. Press Esc to return to the studio.");
+  toast(isPhone() ? "Full screen. Tap to return." : "Ambient mode. Press Esc to return to the studio.");
 }
+// phones have no Esc (and iPhones no fullscreen): a tap leaves
+addEventListener("pointerup", () => { if (state.ambient && isPhone()) exitAmbient(); });
 function exitAmbient() {
   if (!state.ambient) return;
   const a = state.ambient; state.ambient = null;
@@ -1446,7 +1453,11 @@ function setMode(m) {
   document.querySelectorAll("#modeSeg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.m === m)));
   store.set("hud-studio-mode", m);
 }
+function phoneQuery() { return phoneQuery.mq || (phoneQuery.mq = matchMedia("(max-width: 759px), (max-height: 500px) and (pointer: coarse)")); }
+function isPhone() { return phoneQuery().matches; }
+
 function setView(v) {
+  if (v === "advanced" && isPhone()) v = "simple"; // Advanced needs a desktop
   state.view = v;
   document.documentElement.dataset.view = v;
   document.querySelectorAll("#viewSeg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
@@ -1923,6 +1934,7 @@ const COACH = [
 ];
 let coachAt = -1;
 function startCoach(force) {
+  if (isPhone()) return; // the tour points at the desktop layout
   if (!force && store.get("hud-studio-coached")) return;
   if (state.view !== "simple") setView("simple");
   coachAt = 0; showCoach();
@@ -2050,6 +2062,30 @@ if (saved && saved.templateId && !params.has("template")) {
   loadTemplate(params.get("template") || "console");
 }
 setView(params.get("view") || store.get("hud-studio-view") || "simple");
+
+// ---- Phones: Simple view only, laid out as an app. The screen stays on top;
+// the three steps become tabs under it (CSS: html.phone in studio.css).
+{
+  const deck = $(".deck"), steps = [...deck.querySelectorAll(":scope > .step")];
+  const tabs = el("div", { class: "ph-tabs", role: "tablist", "aria-label": "Steps" });
+  const show = (i) => {
+    deck.dataset.step = i;
+    steps.forEach((s, k) => s.classList.toggle("ph-on", k === i));
+    tabs.querySelectorAll("button").forEach((b, k) => b.setAttribute("aria-selected", String(k === i)));
+    deck.scrollTop = 0;
+  };
+  ["Screen", "Words", "Look"].forEach((n, i) => { const b = el("button", { role: "tab", type: "button" }, n); b.addEventListener("click", () => show(i)); tabs.append(b); });
+  deck.prepend(tabs);
+  deck.append(el("p", { class: "ph-desk" }, "Open on desktop for the full editor: the gallery, layers and every setting."));
+  show(0);
+  const sync = () => {
+    document.documentElement.classList.toggle("phone", isPhone());
+    $("#ambientBtn").textContent = isPhone() ? "Full screen" : "Ambient";
+    if (isPhone() && state.view !== "simple") setView("simple");
+    dirty = true;
+  };
+  phoneQuery().addEventListener("change", sync); sync();
+}
 libTab(store.get("hud-studio-libtab") || "gallery");
 setGrid(!!store.get("hud-studio-grid")); setSnap(store.get("hud-studio-snap") ?? true);
 requestAnimationFrame(frame);

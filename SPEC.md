@@ -11,7 +11,7 @@ A browser studio for designing beautiful retrofuturist fictional interfaces (FUI
 - **Export:** WebM and PNG, both optionally with a transparent background.
 - **Ambient:** any screen fullscreen with no UI, looping, from the studio or a shareable link (`app/ambient.html`) for wallpapers and OBS.
 - **Showcase:** `app/showcase.html` shows six screens in use (not linked from the app; a source for case-study mock-ups).
-- **Phones:** under 760 px wide, `index.html` loads `src/phone.js`, a player of finished screens, instead of the studio.
+- **Phones:** under 760 px wide (or a phone on its side), the studio runs Simple view laid out as an app (`html.phone` in studio.css, set in app.js): the live screen pinned under a slim bar, then the three steps as tabs (Screen, Words, Look). The artboard is view-only; words are edited in the Words tab. Export offers a PNG, video where the browser records WebM, and the screen's link. Full screen returns on a tap. Advanced needs a desktop.
 
 Night-run notes are in `NIGHT-LOG.md`. Look-dev for the original Scan screen is archived in `design/lookdev/`. Reference screenshots are in `refs/mission/`.
 

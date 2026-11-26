@@ -19,7 +19,7 @@ A browser studio for animated sci-fi screens: the glass monitors of 1960s space 
   - WebM and PNG, optionally with a transparent background.
   - A Windows screensaver.
   - A link that plays the screen full screen with no interface, for OBS or a wallpaper.
-- **Phones** get a player of finished screens. The studio itself needs a computer.
+- **Phones** get Simple view as an app: the live screen on top, then tabs to pick a screen, type your words and choose a look, and Export. Advanced is desktop only.
 
 ## Run it
 

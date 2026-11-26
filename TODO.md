@@ -43,12 +43,20 @@ The running list of known problems and ideas. Newest at the top of each list. Mo
 - [x] Aesthetic pass, both views: no outlines on thumbnails, tiles, buttons, inputs or cards; grouping by surface and spacing; selection is a quiet fill plus an accent dot (dialects) or accent ring (template thumbnail); sunken segmented tracks with a raised thumb; step numbers as plain small numerals; radii 6 / 10.
 - [ ] Still worth doing: a closer look at the light theme with the new fills, and a hand check at the user's window size.
 
+## Round 22: phones (user request 2026-11-25), done
+
+The round-21 phone player wasn't enough ("completely broken"; drop the mouse wording). Phones now get the real studio:
+- Done: Simple view as an app under 760 px, or a phone on its side (screen left, tabs right). A slim bar (brand, Help, Export), the live screen pinned under it with its name and Full screen, then three tabs: Screen (the template list), Words (photo and fields, 16 px so iOS doesn't zoom), Look (dialects, layouts, colour option, transparent background). One line at the end: "Open on desktop for the full editor".
+- Done: the artboard is view-only on a phone (no accidental drags while scrolling); Advanced is desktop only; the tour and keyboard shortcuts are hidden in Help; the photo box says "Tap to add"; Export offers video only where the browser records WebM, no screensaver, and "Link to this screen…"; Full screen returns on a tap (iPhones have no Esc or fullscreen).
+- Removed: src/phone.js (the player from round 21).
+- Checked in the browser at 375×812 and on its side; desktop Simple and Advanced unchanged; check.html as before (576, 9 squeezes, 147 sparse notes).
+
 ## Round 21: tie the bow (user request 2026-11-25), done
 
 The user's call: no fourth dialect (three is enough; Star Wars or 90s Trek would read as copies); finish it and hand off to the portfolio chat. The repo stays private for now.
 - Done: Help no longer links "Made with HUD Studio"; showcase.html stays as a source for case-study mock-ups, and its film-set scene now shows Siren (all three dialects appear).
 - Done: Credits corrected (Sun images and X-ray flux are NOAA SWPC GOES SUVI, asteroids NASA NeoWs).
-- Done: phones (under 760 px) get a player instead of the broken studio: finished screens playing live in the ambient player, a look switch, next/previous, a "made for a computer" note and "Open the studio anyway" (src/phone.js; index.html picks phone.js or app.js).
+- Done, then replaced in round 22: a phone player (src/phone.js).
 - Done: README.md; case-study/BRIEF.md (story, numbers, shot list, mock-up ideas including the game screenshot, credits, what not to publish); case-study/stills: 1920×1080 PNGs of 12 templates in all three dialects, exported by the studio (not committed; regenerate with Export > This frame).
 - Not done, by choice: a fourth dialect, going public (when it does: a clean first commit without refs/), macOS .saver, the 9 squeezes, the remaining sparse screens, the short flux plot on crowded screens.
 

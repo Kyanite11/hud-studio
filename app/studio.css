@@ -978,3 +978,85 @@ button:focus-visible { outline-offset: 1px; }
 .ctxmenu.dd-menu .mi[aria-selected="true"] { color: var(--accent-text); }
 .dd-tick { width: 8px; height: 4px; border-left: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg) translateY(-1px); flex: none; }
 @media (prefers-reduced-motion: reduce) { .field.dd .icon { transition: none; } }
+
+/* ==========================================================================
+   Phones (under 760 px; html.phone is set in app.js). Simple view as an app:
+   a slim bar, the live screen pinned under it, then the three steps as tabs
+   whose panel scrolls. The artboard is view-only (no accidental drags while
+   scrolling); words are edited in the Words tab.
+   ========================================================================== */
+html.phone, html.phone body { height: 100%; overflow: hidden; }
+html.phone[data-view] .studio { display: flex; flex-direction: column; height: 100svh; min-height: 0; gap: 0; background: var(--bg-panel); }
+html.phone .studio > * { flex: none; }
+html.phone .library, html.phone .inspector, html.phone .dock, html.phone .playbar,
+html.phone #modeSeg, html.phone #viewSeg, html.phone .topbar .vsep, html.phone .ws-foot,
+html.phone .deck-grip, html.phone .step-head, html.phone .mon-bar .legend, html.phone .mon-bar .num { display: none !important; }
+
+/* top bar: brand, help, export */
+html.phone .topbar { flex-wrap: nowrap; height: 56px; min-height: 0; padding: 0 16px; gap: 8px; }
+html.phone .helpbtn { width: 44px; height: 44px; padding: 0; justify-content: center; }
+html.phone .helpbtn span { display: none; }
+html.phone .export { height: 40px; }
+
+/* the screen, full width, with its name and a full-screen button */
+html.phone .monitor { display: block; background: var(--bg-well); }
+html.phone .mon-bar { height: 44px; padding: 0 8px 0 16px; gap: 8px; }
+html.phone .mon-bar #monName { display: block !important; flex: 1; min-width: 0; color: var(--mon-text); font: 600 13px/1 var(--font-sans); }
+html.phone .mon-bar .led { display: none; }
+html.phone #ambientBtn { height: 32px; padding: 0 12px; }
+html.phone .mon-body { container-type: normal; display: block; padding: 0 0 12px; }
+html.phone .frame-wrap { width: 100%; }
+html.phone .overlay { pointer-events: none; }
+html.phone .selection, html.phone .screen-sel, html.phone #selMulti { display: none !important; }
+
+/* tabs + the scrolling panel */
+html.phone .deck { display: block; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding-bottom: 24px; }
+html.phone .ph-tabs { position: sticky; top: 0; z-index: 2; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 12px 16px; background: var(--bg-panel); }
+html.phone .ph-tabs button { height: 40px; border: 0; border-radius: 8px; background: var(--bg-well); color: var(--text-mid); font: 600 13px/1 var(--font-sans); }
+html.phone .ph-tabs button[aria-selected="true"] { background: var(--bg-raised); color: var(--text-hi); box-shadow: inset 0 -2px 0 var(--accent); }
+html.phone .deck > .step { display: none; padding: 4px 16px 16px; border: 0; box-shadow: none; min-height: 0; }
+html.phone .deck > .step.ph-on { display: block; }
+html.phone .ph-desk { margin: 8px 16px 0; padding: 12px 0 0; border-top: var(--hair) solid var(--line); color: var(--text-lo); font: var(--type-label); font-size: 12px; }
+html:not(.phone) .ph-tabs, html:not(.phone) .ph-desk { display: none; }
+
+/* Screen: the template list, one per row, thumbnails a little bigger */
+html.phone .deck .recipes { overflow: visible; margin: 0; padding: 0; display: grid; gap: 16px; }
+html.phone .tgroup-list { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+html.phone .recipe { padding: 6px; min-height: 56px; }
+html.phone .recipe canvas { width: 88px; height: 49.5px; }
+
+/* Words: one column, comfortable fields */
+html.phone .content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; overflow: visible; padding: 0; }
+html.phone .content .drops { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; }
+html.phone .fields { grid-template-columns: minmax(0, 1fr); }
+html.phone .field input, html.phone .field textarea { font-size: 16px; } /* 16 px: iOS doesn't zoom on focus */
+
+/* Look: dialect cards in a row, then the device controls stacked */
+html.phone .deck .style { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 20px; }
+html.phone .deck .style .dcards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+html.phone .deck .style .device-row { grid-template-columns: minmax(0, 1fr); row-gap: 16px; }
+html.phone .deck .device-row .layouts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+html.phone .deck .style .device-row .lay { min-height: 56px; }
+html.phone .export-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+
+/* menus and dialogs fit the phone */
+html.phone .ctxmenu { max-width: calc(100vw - 16px); }
+html.phone dialog.help { width: calc(100vw - 24px); max-width: none; max-height: calc(100svh - 24px); overflow-y: auto; }
+html.phone .linkrow { flex-wrap: wrap; }
+html.phone .linkrow input { flex: 1 1 100%; }
+
+/* full screen from the phone: the monitor covers the page; a tap returns */
+html.phone.ambient .mon-body { padding: 0; height: 100%; display: flex; align-items: center; }
+
+/* a phone on its side: the screen on the left, the tabs on the right */
+@media (orientation: landscape) {
+  html.phone[data-view] .studio { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr); grid-template-rows: 48px minmax(0, 1fr); }
+  html.phone .topbar { grid-column: 1 / -1; height: 48px; }
+  html.phone .monitor { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; min-height: 0; }
+  html.phone .mon-body { flex: 1; display: flex; align-items: center; padding: 0 0 8px; min-height: 0; }
+  html.phone .deck { grid-column: 2; grid-row: 2; }
+  html.phone .ph-tabs { padding: 8px 12px; }
+  html.phone .deck > .step { padding: 4px 12px 12px; }
+}
+/* help on a phone: no tour or keyboard shortcuts (they belong to the desktop layout) */
+html.phone .hp-tour, html.phone .hp-body section:has(.hp-keys) { display: none; }
