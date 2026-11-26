@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-mode="dark" data-dialect="mission" data-view="simple">
+<html lang="en" data-mode="light" data-dialect="mission" data-view="simple">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -858,7 +858,7 @@ document.querySelectorAll("#modeSeg button").forEach(b => b.addEventListener("cl
 
 /* ---------- Init from URL: ?mode=light|dark &view=simple|advanced &dialect=… &clean=1 ---------- */
 if (q.get("embed") || q.get("clean")) document.body.classList.add("clean");
-setMode(q.get("mode") === "light" ? "light" : "dark");
+setMode(q.get("mode") === "dark" ? "dark" : "light");
 setView(q.get("view") === "advanced" ? "advanced" : "simple");
 commitDialect(names[q.get("dialect")] ? q.get("dialect") : "mission");
 </script>

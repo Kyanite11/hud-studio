@@ -15,7 +15,7 @@ A dialect is a device, not a skin. Content moves between dialects; layout and ha
 
 - Tokens: [tokens.css](tokens.css) (source of truth)
 - Mockup: [studio-mockup.html](studio-mockup.html), served with the `design` launch config (`python -m http.server 5178 --directory design`).
-  - `?mode=light|dark`: color mode
+  - `?mode=light|dark`: color mode (light is the default)
   - `?view=simple|advanced`: the two views
   - `?dialect=mission|cathode|siren`: canvas dialect (Mission is the default)
   - `?clean=1`: hide the black review strip, which is part of the mockup only, not the product
@@ -66,8 +66,8 @@ One system, two modes. Direction B is dropped.
 
 | Mode | Surface | Accent | Accent ink |
 |---|---|---|---|
-| **Dark** (default) | graphite `#1a1b1f` panel, `#141518` seams | vermilion `#ff4527` | `#120a08` |
-| **Light** | cool instrument gray `#e1e4e7` panel, `#c8ccd1` seams | signal orange `#ff5b1a` | `#16171a` |
+| **Dark** | graphite `#1a1b1f` panel, `#141518` seams | vermilion `#ff4527` | `#120a08` |
+| **Light** (default) | cool instrument gray `#e1e4e7` panel, `#c8ccd1` seams | signal orange `#ff5b1a` | `#16171a` |
 
 The accent is used only where something is active or primary: Export, the selected template and dialect, the current beat and its progress, the active segment underline, LEDs, selection and focus. Errors use amber, so they never read as the accent.
 
@@ -93,8 +93,8 @@ The accent is used only where something is active or primary: Export, the select
 | `--line` | `#2a2c31` | `#c9cdd2` |
 | `--line-strong` | `#3c3f46` | `#a3a9b0` |
 | `--text-hi` | `#ecebe7` | `#1b1e22` |
-| `--text-mid` | `#a4a5a2` | `#4a5058` |
-| `--text-lo` | `#6e706f` | `#777e87` |
+| `--text-mid` | `#a4a5a2` | `#3a4047` |
+| `--text-lo` | `#939593` | `#50565f` |
 
 ## Type
 

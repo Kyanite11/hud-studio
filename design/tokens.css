@@ -3,7 +3,7 @@
    The studio's own interface. Dialects style the canvas only; the chrome
    has its own fixed accent and never changes with the dialect.
 
-   Set data-mode="dark" (default) or "light" on <html>.
+   Set data-mode="light" (default) or "dark" on <html>.
    ========================================================================== */
 
 :root {
@@ -63,8 +63,8 @@
 }
 
 /* ---- Modes: one system, two modes --------------------------------------
-   dark  = graphite + vermilion   (default)
-   light = cool instrument gray + signal orange
+   dark  = graphite + vermilion
+   light = cool instrument gray + signal orange   (default)
    The accent never comes from the dialect.                                   */
 
 :root, [data-mode="dark"] {
@@ -78,7 +78,7 @@
   --line-strong: #3c3f46;
   --text-hi: #ecebe7;
   --text-mid: #a4a5a2;
-  --text-lo: #6e706f;
+  --text-lo: #939593;   /* 4.5:1 or better on every dark surface */
   --text-faint: #47494b;
   --warn: #ffb020;        /* errors use amber so they never read as the accent */
   --accent: #ff4527;      /* vermilion */
@@ -97,14 +97,14 @@
   --line: #c9cdd2;
   --line-strong: #a3a9b0;
   --text-hi: #1b1e22;
-  --text-mid: #4a5058;
-  --text-lo: #777e87;
+  --text-mid: #3a4047;
+  --text-lo: #50565f;   /* 4.5:1 or better on every light surface */
   --text-faint: #a2a8b0;
   --warn: #9a5b00;
   --accent: #ff5b1a;      /* signal orange */
   --accent-ink: #16171a;
   --acc-l-min: 0;
-  --acc-l-max: 0.6;
+  --acc-l-max: 0.47;    /* accent text reads at 4.5:1 on light fills */
 }
 
 /* Derived: accent used as text or a thin line, clamped to read on the surface */

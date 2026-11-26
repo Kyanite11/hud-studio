@@ -1451,7 +1451,7 @@ function buildLanes() {}
 function setMode(m) {
   document.documentElement.dataset.mode = m;
   document.querySelectorAll("#modeSeg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.m === m)));
-  store.set("hud-studio-mode", m);
+  store.set("hud-studio-theme", m); // new key in round 24: light became the default, so an old saved "dark" no longer sticks
 }
 function phoneQuery() { return phoneQuery.mq || (phoneQuery.mq = matchMedia("(max-width: 759px), (max-height: 500px) and (pointer: coarse)")); }
 function isPhone() { return phoneQuery().matches; }
@@ -2041,7 +2041,7 @@ function addMissingDialects() {
 }
 
 const saved = store.get(KEY);
-setMode(store.get("hud-studio-mode") || "dark");
+setMode(store.get("hud-studio-theme") || "light");
 const params = new URLSearchParams(location.search);
 if (saved && saved.templateId && !params.has("template")) {
   Object.assign(state, { transparent: !!saved.transparent, templateId: saved.templateId, dialect: saved.dialect || "mission", fields: saved.fields || {}, elements: saved.elements || [], devices: saved.devices || templateDevices(tpl()), build: saved.build || { speed: "normal", order: "design" }, clip: saved.clip || "once", surface: saved.surface || {} });

@@ -122,7 +122,7 @@ Record its sections directly. They answer the question "what is this actually fo
 - Dark page. Let the screens supply the colour (teal glass, phosphor green, orange). Don't add accent colours of your own.
 - The type should be quiet and neutral so the screens carry the mood. The studio UI uses Archivo, with Michroma for the wordmark.
 - Use big, full-bleed screen moments, separated by short paragraphs. Show the three dialects side by side at least once.
-- Show the studio UI too: Advanced view with the gallery, artboard and inspector. That proves it's a real product, not a set of renders.
+- Show the studio UI too: Advanced view with the gallery, artboard and inspector. That proves it's a real product, not a set of renders. The studio opens in light mode (cool gray, signal orange); the sun and moon toggle in the top bar switches to dark, which can sit better on a dark case-study page. The artboard and its strip stay dark in both.
 - Captions should say what the viewer is seeing and what's real ("live NOAA data, recorded 25 Nov 2026").
 
 ## Credits (must appear somewhere)

@@ -41,7 +41,13 @@ The running list of known problems and ideas. Newest at the top of each list. Mo
 ## Round 12 (user feedback 2026-11-25), done 2026-11-25
 - [x] One Export button with a menu: video (play once, held 30 s), PNG frame, screensaver, wallpaper/stream link. Top bar: brand, project, view, light/dark icons, Export. The Wallpaper button and Build's Video row are gone (both live in the menu).
 - [x] Aesthetic pass, both views: no outlines on thumbnails, tiles, buttons, inputs or cards; grouping by surface and spacing; selection is a quiet fill plus an accent dot (dialects) or accent ring (template thumbnail); sunken segmented tracks with a raised thumb; step numbers as plain small numerals; radii 6 / 10.
-- [ ] Still worth doing: a closer look at the light theme with the new fills, and a hand check at the user's window size.
+- [x] A closer look at the light theme: done in round 24 (contrast measured and fixed in both modes).
+
+## Round 24: light mode by default (user request 2026-11-26), done
+
+- Done: the studio opens in light mode (index.html, app.js, tokens comments, the design mockup, SPEC, DESIGN-SYSTEM, the case-study brief). The choice is saved under a new key (hud-studio-theme), so an old saved "dark" from before doesn't keep anyone in dark; the top-bar toggle still switches and is remembered.
+- Fixed while checking light mode (measured, every template, both views, both modes): secondary text was 3.2:1 in light and 3.45:1 in dark, now 4.5:1 or better (light --text-lo #50565f, --text-mid #3a4047; dark --text-lo #939593); accent text on selected items in light was 3.1-3.9:1, now 4.5:1 (--acc-l-max 0.47); the template name, dialect and Live above the artboard used light-theme grey on the dark strip (1.3-1.8:1), now the strip's own white; phone tabs were dark buttons on a light panel, now neutral in both modes; the "ARTBOARD" label raised to 50% white.
+- check.html as before (576, 9 squeezes, 147 sparse notes).
 
 ## Round 23: clipped focus rings and the preview (user report 2026-11-25), done
 

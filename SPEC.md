@@ -260,7 +260,7 @@ The studio itself must be as art-directed as its output. Direction: **a precisio
 - Generous breathing room everywhere, especially in the simple view.
 - **Studio color is independent of the dialect.** The chrome has its own fixed accent. Switching dialect changes only the canvas.
 - Color modes: dark (graphite) and light (**cool instrument gray**, like lab equipment). The beige "Putty" mode is dropped.
-- Decided: one system, two modes. **Dark** = vermilion on graphite (default), **light** = signal orange on cool instrument gray. Tokens in `design/tokens.css`.
+- Decided: one system, two modes. **Light** = signal orange on cool instrument gray (default since 2026-11-26), **dark** = vermilion on graphite. The toggle in the top bar switches and is remembered. Secondary text and accent text read at 4.5:1 or better in both. Tokens in `design/tokens.css`.
 - The studio opens on the **Mission** dialect by default.
 - Motion in the chrome is quick and precise; nothing bouncy.
 - Before slice 1 code: design system as tokens (color, type, spacing, radius, motion) plus static mockups of both views. Get approval, then build on it.
