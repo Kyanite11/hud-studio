@@ -1060,3 +1060,16 @@ html.phone.ambient .mon-body { padding: 0; height: 100%; display: flex; align-it
 }
 /* help on a phone: no tour or keyboard shortcuts (they belong to the desktop layout) */
 html.phone .hp-tour, html.phone .hp-body section:has(.hp-keys) { display: none; }
+
+/* ---------- focus rings never get clipped (round 23) ----------
+   The deck's three columns scroll, and a scroll box clips at its padding
+   edge. Rings sit outside the control (1.5-2px ring + 1-2px offset), so
+   every scroll box gets 6px of room on all sides, pulled back by the same
+   margin so nothing moves. Segmented buttons live inside a clipped frame,
+   so their ring is drawn inside the button instead. */
+.deck .content { margin: -6px; padding: 6px 10px 6px 6px; }
+.deck .style { margin: -6px; padding: 6px 10px 6px 6px; }
+.deck .recipes { margin: -6px -11px; padding: 6px 23px 6px 11px; }
+.seg button:focus-visible { outline-offset: -2px; }
+html.phone .deck .content, html.phone .deck .style { overflow: visible; margin: 0; padding: 0; }
+html.phone .deck .recipes { margin: 0; padding: 0; }

@@ -43,6 +43,13 @@ The running list of known problems and ideas. Newest at the top of each list. Mo
 - [x] Aesthetic pass, both views: no outlines on thumbnails, tiles, buttons, inputs or cards; grouping by surface and spacing; selection is a quiet fill plus an accent dot (dialects) or accent ring (template thumbnail); sunken segmented tracks with a raised thumb; step numbers as plain small numerals; radii 6 / 10.
 - [ ] Still worth doing: a closer look at the light theme with the new fills, and a hand check at the user's window size.
 
+## Round 23: clipped focus rings and the preview (user report 2026-11-25), done
+
+The user found focus and hover rings cut off in Simple view's bottom panel, and the app's preview wouldn't start.
+- Fixed: the preview. An orphaned copy of tools/serve.py still held port 5179, so the app couldn't start its own server. Stopped it; the preview starts normally again.
+- Fixed: the deck's three columns scroll, and a scroll box clips at its padding edge, so rings drawn outside a control were sliced wherever it touched the edge: the left edge of every field and the photo box (Your content), the Mission card, layout tiles and colour switch (Dialect and device, plus the cards' top edge on some templates), the template list, and the weather °F/°C switch. Each scroll box now has 6px of room on every side, pulled back by the same margin so nothing moves; segmented buttons draw their ring inside.
+- Checked by measurement, not by eye: every focusable control's 4px ring against every clipping ancestor, all 25 templates, Simple and Advanced, at 1280×720, 1440×900 and 1920×1080, and on the phone layout's three tabs. Zero clipped. check.html as before (576, 9 squeezes, 147 sparse notes).
+
 ## Round 22: phones (user request 2026-11-25), done
 
 The round-21 phone player wasn't enough ("completely broken"; drop the mouse wording). Phones now get the real studio:
