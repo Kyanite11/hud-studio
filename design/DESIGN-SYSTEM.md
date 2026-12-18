@@ -71,7 +71,7 @@ One system, two modes. Direction B is dropped.
 
 The accent is used only where something is active or primary: Export, the selected template and dialect, the current beat and its progress, the active segment underline, LEDs, selection and focus. Errors use amber, so they never read as the accent.
 
-**Two strengths.** Full-strength `--accent` is reserved for the one primary action, Export. Everything active, selected or focused, and every large fill or wash, uses `--accent-soft`: the same hue, lighter and at about half the chroma, so a selection or a pressed segment never shouts.
+**Two strengths.** Full-strength `--accent` is reserved for the one primary action: Export, or Start creating while the welcome screen is open. Everything active, selected or focused, and every large fill or wash, uses `--accent-soft`: the same hue, lighter and at about half the chroma, so a selection or a pressed segment never shouts.
 
 ```css
 [data-mode="dark"]  { --accent-soft: oklch(from var(--accent) 0.72 calc(c * 0.52) h); }
@@ -122,6 +122,7 @@ The accent is used only where something is active or primary: Export, the select
 - **Context menu**: 220 px minimum, raised panel, a legend-style header, 28 px rows with the shortcut right-aligned in a key cap, swatches inline, a divider before Delete.
 - **Tooltips**: dark on light (inverted from the surface), after 450 ms. One short line in plain words saying what the control does (11 px label type), and the shortcut on a second, muted line in the mono face, only where one exists. Sliders and fields don't get one on the control: their label word carries it, marked with a dotted underline. Slider behaviour (double-click resets, Shift-drag for fine) is explained once, in the Shortcuts list.
 - **Controls appear only where they apply.** Each dialect declares what it supports, and nothing else is shown. Mission: glass and glow per screen, Housing or Console, three surface sliders (Glow, Glass haze, Vignette). Cathode: the phosphor, the tube's effects, a title per pane. An element's Color row is hidden when it draws in fixed colors. Every element control was checked to change the render (`app/audit.html`).
+- **Welcome**: an 880 px card over a dark scrim. Six stills of real screens (`app/assets/welcome/`, cut from `case-study/stills`) sit on a near-black console in all three dialects and power on one after another like tubes (dot, line, raster). Start creating takes the full-strength accent, since Export is asleep behind it. On a phone: four screens, one column, no tour.
 - **Coach marks**: a soft-accent ring around the target with the rest dimmed, a 300 px card with a step count, a title and one sentence, Skip and Next.
 - **Empty states**: say what is empty and the one next step, in the workspace beside the toolbar, never over the artwork (for example, empty screens point at the gallery). Hidden once something is added.
 - **States, measured**: every button keeps text at 3:1 or better against its real background at rest and on hover, in both modes. Buttons in the always-dark artboard bar and toolbar keep light text and their own light accent in light mode.

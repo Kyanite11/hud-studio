@@ -43,6 +43,14 @@ The running list of known problems and ideas. Newest at the top of each list. Mo
 - [x] Aesthetic pass, both views: no outlines on thumbnails, tiles, buttons, inputs or cards; grouping by surface and spacing; selection is a quiet fill plus an accent dot (dialects) or accent ring (template thumbnail); sunken segmented tracks with a raised thumb; step numbers as plain small numerals; radii 6 / 10.
 - [x] A closer look at the light theme: done in round 24 (contrast measured and fixed in both modes).
 
+## Round 25: a welcome screen (user request 2026-12-18), done
+
+The user wanted the same start as Phosphor: a welcome screen saying what it is, not a tour that starts by itself.
+- Done: `src/welcome.js`. Six real screens in all three looks power on across the top, then a short description, "Made by Stefan Tilke" linked to stefantilke.com, Start creating and Take the tour. Shown once; the logo reopens it; `?welcome` forces it; a `?template=` link skips it. Starting replays the power-on, since it would otherwise play behind the card.
+- Done: the tour only runs when asked for (welcome, Help or `?`). Its first ring now includes the step's heading, rings stay inside the window, and tooltips stay quiet during the tour.
+- The artwork leaves out the Identity check screens on purpose (the sample photo is the author's).
+- Checked in Chrome with `stefantilke-site/tools/capture/hud/welcome.mjs`: light, dark, 2048, 820, a short window, three phone sizes, reduced motion, keyboard, first and second visit. check.html as before (576, 9 squeezes, 147 sparse notes).
+
 ## Round 24: light mode by default (user request 2026-11-26), done
 
 - Done: the studio opens in light mode (index.html, app.js, tokens comments, the design mockup, SPEC, DESIGN-SYSTEM, the case-study brief). The choice is saved under a new key (hud-studio-theme), so an old saved "dark" from before doesn't keep anyone in dark; the top-bar toggle still switches and is remembered.

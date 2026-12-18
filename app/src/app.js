@@ -18,6 +18,7 @@ import "./modulesFilm.js";
 import { clamp, nextId } from "./util.js";
 import { ambientUrl } from "./share.js";
 import { initHelp } from "./help.js";
+import { openWelcome } from "./welcome.js";
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, attrs = {}, ...kids) => {
@@ -1480,7 +1481,7 @@ addEventListener("keydown", (e) => {
   if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
   if (e.code === "Space") { e.preventDefault(); togglePlay(); }
   if (mod && (e.key === "'" || e.code === "Quote")) { e.preventDefault(); setGrid(!state.gridOn); return; }
-  if (e.key === "?" ) { startCoach(true); return; }
+  if (e.key === "?" ) { startCoach(); return; }
   const has = state.sel.length > 0;
   if (mod && e.key.toLowerCase() === "a") { e.preventDefault(); selectMany(state.elements.map((q) => q.id)); return; }
   if ((e.key === "Delete" || e.key === "Backspace") && has) { e.preventDefault(); removeSelected(); }
@@ -1926,20 +1927,19 @@ function updateEmpty() {
   if (empty) $("#emptyText").textContent = state.view === "advanced" ? `Add elements from the gallery. They go into the selected ${DEVICES[state.dialect].unit.toLowerCase()}.` : "Pick a template below, or switch to Advanced to build from the gallery.";
 }
 
-// ---- first run: three coach marks
+// ---- the tour: three coach marks. Only on request (Welcome, Help, ?)
 const COACH = [
-  ["#templates", "Pick a screen", "Each template is a finished screen. Hover the dialect cards to try another look.", "top"],
+  [".step:has(#templates)", "Pick a screen", "Each template is a finished screen. Hover the dialect cards to try another look.", "top"],
   ["#frameWrap", "Click anything to edit it", "Click text, a screen or a gauge: its controls appear beside it. Double-click text to type, right-click for more.", "left"],
   ["#exportVideo", "Export, or go Ambient", "Export a video or PNG, or play it fullscreen with Ambient, as a wallpaper or stream source.", "top"],
 ];
 let coachAt = -1;
-function startCoach(force) {
+function startCoach() {
   if (isPhone()) return; // the tour points at the desktop layout
-  if (!force && store.get("hud-studio-coached")) return;
   if (state.view !== "simple") setView("simple");
   coachAt = 0; showCoach();
 }
-function endCoach() { coachAt = -1; const c = $(".coach"); if (c) c.remove(); store.set("hud-studio-coached", true); }
+function endCoach() { coachAt = -1; const c = $(".coach"); if (c) c.remove(); }
 function showCoach() {
   const old = $(".coach"); if (old) old.remove();
   if (coachAt < 0 || coachAt >= COACH.length) { endCoach(); return; }
@@ -1957,7 +1957,9 @@ function showCoach() {
         el("button", { class: "btn primary", onclick: () => { coachAt++; showCoach(); } }, last ? "Done" : "Next"))));
   document.body.append(card);
   const ring = card.querySelector(".coach-ring"), cc = card.querySelector(".coach-card");
-  Object.assign(ring.style, { left: r.left - 6 + "px", top: r.top - 6 + "px", width: r.width + 12 + "px", height: r.height + 12 + "px" });
+  // the ring sits 6 px outside its target, and never past the window edge
+  const x0 = Math.max(4, r.left - 6), y0 = Math.max(4, r.top - 6), x1 = Math.min(innerWidth - 4, r.right + 6), y1 = Math.min(innerHeight - 4, r.bottom + 6);
+  Object.assign(ring.style, { left: x0 + "px", top: y0 + "px", width: x1 - x0 + "px", height: y1 - y0 + "px" });
   const cw = 300, ch = cc.getBoundingClientRect().height;
   let x = r.left + r.width / 2 - cw / 2, y = r.top - ch - 18;
   if (y < 12) y = r.bottom + 18;
@@ -1984,7 +1986,7 @@ document.addEventListener("pointerover", (ev) => {
   const n = ev.target.closest("[data-tip], [title], button, a.btn");
   if (n === tipFor) return;
   tipFor = n; clearTimeout(tipTimer); tip.hidden = true;
-  if (!n || n.closest(".ctxmenu") || state.ambient || n.matches("[role=slider], input, textarea")) return;
+  if (!n || n.closest(".ctxmenu") || state.ambient || coachAt >= 0 || n.matches("[role=slider], input, textarea")) return;
   let text = tipText(n); if (!text) return;
   // an old-style "(Ctrl+Z)" at the end moves to the second line
   const m = /\s*\(([^)]*(Ctrl|Shift|Space|Del|Esc|Enter)[^)]*)\)\s*$/.exec(text);
@@ -2004,7 +2006,6 @@ document.addEventListener("pointerdown", () => { clearTimeout(tipTimer); tip.hid
 // a photo's on-device analysis finished: draw it (also while paused)
 addEventListener("hud-vision", () => { repaint(); thumbsSoon(); });
 addEventListener("hud-data", () => { repaint(); thumbsSoon(); });
-setTimeout(() => startCoach(false), 900);
 setInterval(updateEmpty, 500);
 
 // -------------------------------------------------------------- startup
@@ -2131,4 +2132,15 @@ window.__hud = { newLayout, startCoach, reorder, resetSelected, editInline, ente
   document.body.append(b);
 }
 
-initHelp({ button: $("#helpOpen"), template: tpl, dialect: () => state.dialect, tour: () => startCoach(true) });
+initHelp({ button: $("#helpOpen"), template: tpl, dialect: () => state.dialect, tour: startCoach });
+
+// ---- Welcome: the first visit, and the logo afterwards. A link to one
+// template opens straight on it; ?welcome always shows the screen.
+{
+  const seen = () => store.set("hud-studio-welcomed", true);
+  $("#brandBtn").addEventListener("click", () => openWelcome({ tour: startCoach }));
+  if (params.has("welcome") || (!store.get("hud-studio-welcomed") && !params.has("template"))) {
+    // the screen powered on behind the card, so play it again for them
+    openWelcome({ start: () => { seen(); replayBuild(); }, tour: () => { seen(); replayBuild(); startCoach(); } });
+  }
+}

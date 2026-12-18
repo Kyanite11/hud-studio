@@ -144,7 +144,7 @@ Record its sections directly. They answer the question "what is this actually fo
 
 - `refs/`: the mood-board screenshots (2001, Evangelion and others). They're for reference only and must never go public.
 - `app/assets/sample-face.webp` is the author's own headshot. It's fine to show in the case study, but it's the author's call before the repo goes public.
-- The repo is private. If it goes public later, publish it from a clean first commit so `refs/` isn't in the history.
+- The repo is public (https://github.com/Kyanite11/hud-studio). `refs/` is in `.gitignore` and isn't in its history. Keep it that way.
 
 ## Running it locally
 

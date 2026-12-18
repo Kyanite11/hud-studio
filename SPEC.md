@@ -219,7 +219,8 @@ Both views share one artboard model, and Advanced has everything Simple has:
 - **On the artboard:** double-click (or Enter) to type text in place; text made only of content fields edits those fields. Double-click a photo element to choose its picture. Drop an image on an image element.
 - **Hover to preview** every visual choice (color, glass, phosphor, layout, console, dialect, gallery elements); a click commits it.
 - **Tooltips:** one short line saying what the control does, and the shortcut on a muted second line where one exists. Sliders and fields are explained by their label word.
-- **First run:** three coach marks (pick a screen, click anything to edit, export or go Ambient), skippable and replayable with `?`.
+- **First run:** a welcome screen (`src/welcome.js`): six of the studio's screens powering on, one paragraph on what it is, a link to stefantilke.com, then Start creating or Take the tour. It shows once; the logo reopens it, and `?welcome` forces it. A link with `?template=` skips it.
+- **Tour:** three coach marks (pick a screen, click anything to edit, export or go Ambient), skippable. It never starts by itself: only from the welcome screen, Help or `?`. Phones have no tour.
 
 ### Placement
 

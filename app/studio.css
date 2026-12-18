@@ -1073,3 +1073,57 @@ html.phone .hp-tour, html.phone .hp-body section:has(.hp-keys) { display: none; 
 .seg button:focus-visible { outline-offset: -2px; }
 html.phone .deck .content, html.phone .deck .style { overflow: visible; margin: 0; padding: 0; }
 html.phone .deck .recipes { margin: 0; padding: 0; }
+
+/* ==========================================================================
+   Welcome (round 25): the first visit, and the logo afterwards. Six real
+   screens on a dark console, then what it is and two ways to begin.
+   ========================================================================== */
+.brand { border: 0; padding: 0; background: none; color: inherit; border-radius: var(--rc); cursor: pointer; }
+.wel { position: fixed; inset: 0; z-index: 950; display: grid; place-items: center; padding: 24px; overflow: auto; background: rgba(10, 12, 15, .62); animation: wel-fade 320ms var(--ease-out); }
+.wel-card { position: relative; width: min(880px, 100%); border-radius: 16px; overflow: hidden; background: var(--bg-panel); color: var(--text-hi); box-shadow: 0 32px 80px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.07); outline: 0; animation: wel-in 480ms var(--ease-out); }
+.wel.closing { pointer-events: none; opacity: 0; transition: opacity 200ms var(--ease-out); }
+@keyframes wel-fade { from { opacity: 0; } }
+@keyframes wel-in { from { opacity: 0; transform: translateY(14px) scale(.985); } }
+
+.wel-art { display: grid; gap: 8px; padding: 10px; aspect-ratio: 880 / 344; background: #0b0d10;
+  grid-template-columns: 156fr 260fr 290fr 130fr; grid-template-rows: repeat(2, minmax(0, 1fr));
+  grid-template-areas: "lander docking sun core" "lander title sun mech"; }
+.wel-art i { position: relative; display: block; min-width: 0; overflow: hidden; border-radius: 8px; background: #000; }
+.wel-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: wel-crt 620ms calc(180ms + var(--k) * 90ms) cubic-bezier(.2, .7, .2, 1) both; }
+/* a tube warming up: a dot, a line, then the raster; the white fades off */
+.wel-art i::after { content: ""; position: absolute; inset: 0; background: #e9f6ff; opacity: 0; animation: wel-crt 620ms calc(180ms + var(--k) * 90ms) cubic-bezier(.2, .7, .2, 1) both, wel-flash 620ms calc(180ms + var(--k) * 90ms) ease-out both; }
+@keyframes wel-crt { 0% { transform: scale(.01, .008); } 38% { transform: scale(1, .008); } 100% { transform: none; } }
+@keyframes wel-flash { 0%, 38% { opacity: 1; } 100% { opacity: 0; } }
+.w-lander { grid-area: lander; } .w-docking { grid-area: docking; } .w-title { grid-area: title; }
+.w-sun { grid-area: sun; } .w-mech { grid-area: mech; } .w-core { grid-area: core; }
+
+.wel-x { position: absolute; top: 18px; right: 18px; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 8px; background: rgba(10, 12, 15, .78); color: #fff; cursor: pointer; transition: background-color 150ms; }
+.wel-x:hover { background: #0a0c0f; }
+.wel-x svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.wel-body { display: grid; grid-template-columns: minmax(0, 1fr) 216px; gap: 48px; align-items: center; padding: 34px 40px 36px; }
+.wel-body h1 { margin: 0 0 12px; font: 600 26px/32px var(--font-sans); letter-spacing: -.01em; text-wrap: balance; }
+.wel-body p { margin: 0; font: 400 15px/1.6 var(--font-sans); color: var(--text-mid); text-wrap: pretty; }
+.wel-body .wel-by { margin-top: 16px; font-size: 13px; color: var(--text-lo); }
+.wel-by a { color: var(--text-hi); font-weight: 600; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; border-radius: 2px; }
+.wel-by a:hover { text-decoration-color: currentColor; }
+.wel-act { display: grid; gap: 8px; }
+.wel-act button { width: 100%; height: 44px; justify-content: center; font: 600 14px/1 var(--font-sans); }
+
+/* phone width: four screens, then the words and buttons in one column */
+@media (max-width: 759px) {
+  .wel { padding: 12px; }
+  .wel-art { aspect-ratio: 351 / 210; gap: 6px; padding: 8px; grid-template-columns: 100fr 128fr 88fr; grid-template-areas: "lander docking docking" "lander sun mech"; }
+  .w-title, .w-core { display: none !important; }
+  .wel-body { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 22px 20px 20px; }
+  .wel-body h1 { font-size: 22px; line-height: 28px; margin-bottom: 8px; }
+  .wel-x { width: 40px; height: 40px; top: 14px; right: 14px; }
+}
+/* a short window: less picture, so the buttons are on screen */
+@media (max-height: 620px) and (min-width: 760px) { .wel-art { aspect-ratio: 880 / 240; } .w-title img { object-position: 50% 100%; } .w-mech img { object-fit: contain; } .wel-body { padding: 22px 32px 24px; } }
+/* a phone on its side: the words and buttons only */
+html.phone .wel-tour { display: none; } /* the tour points at the desktop layout */
+@media (max-height: 500px) and (pointer: coarse) { .wel-art { display: none; } .wel-x { top: 12px; right: 12px; } }
+@media (prefers-reduced-motion: reduce) {
+  .wel-card { animation: wel-fade 200ms ease-out; }
+  .wel-art img, .wel-art i::after { animation: none; }
+}
