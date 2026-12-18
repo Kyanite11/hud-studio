@@ -1,3 +1,7 @@
+/* Arial at Archivo's measured width and height, so text doesn't move when the real font lands */
+@font-face { font-family: "Archivo Stand-in"; font-weight: 100 500; src: local("Arial"); size-adjust: 97.9%; ascent-override: 89.9%; descent-override: 21.5%; line-gap-override: 0%; }
+@font-face { font-family: "Archivo Stand-in"; font-weight: 501 900; src: local("Arial Bold"), local("Arial-BoldMT"); size-adjust: 94.5%; ascent-override: 93.1%; descent-override: 22.2%; line-gap-override: 0%; }
+
 /* ==========================================================================
    HUD Studio: chrome design tokens (checkpoint 1, revision 3)
    The studio's own interface. Dialects style the canvas only; the chrome
@@ -8,7 +12,7 @@
 
 :root {
   /* ---- Type ------------------------------------------------------------ */
-  --font-sans: "Archivo", "Helvetica Neue", Arial, sans-serif;            /* variable: wdth 62–125 */
+  --font-sans: "Archivo", "Archivo Stand-in", "Helvetica Neue", Arial, sans-serif;            /* variable: wdth 62–125 */
   --font-mono: "Martian Mono", ui-monospace, "Cascadia Mono", monospace;   /* variable: wdth 75–112.5 */
 
   --type-legend: 600 10px/12px var(--font-sans);   /* uppercase, wdth 118, +0.14em */

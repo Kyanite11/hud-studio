@@ -6,10 +6,55 @@
 <title>HUD Studio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Azeret+Mono:wght@200..500&family=Barlow+Condensed:wght@500;600;700&family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&family=Michroma&family=Share+Tech+Mono&family=Sixtyfour&family=VT323&display=swap" rel="stylesheet">
+<!-- media="print" until it lands: a slow answer from Google must never hold back the page -->
+<link id="fontCss" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Azeret+Mono:wght@200..500&family=Barlow+Condensed:wght@500;600;700&family=Archivo:wdth,wght@62..125,100..900&family=Martian+Mono:wdth,wght@75..112.5,100..800&family=Michroma&family=Share+Tech+Mono&family=Sixtyfour&family=VT323&display=swap" media="print" onload="this.media='all'">
+<script>
+// before the first paint, so nothing flashes or shifts: theme, view, phone layout,
+// and on a first visit the dimmed page the welcome screen opens on (see boot.js)
+try {
+  const d = document.documentElement, get = (k) => JSON.parse(localStorage.getItem(k)), q = new URLSearchParams(location.search);
+  d.classList.add("loading");
+  if (q.has("welcome") || (!get("hud-studio-welcomed") && !q.has("template"))) d.classList.add("greeting");
+  d.dataset.mode = get("hud-studio-theme") || "light";
+  if (matchMedia("(max-width: 759px), (max-height: 500px) and (pointer: coarse)").matches) d.classList.add("phone");
+  else d.dataset.view = q.get("view") || get("hud-studio-view") || "simple";
+} catch {}
+</script>
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="studio.css">
+<!-- every module at once, instead of one import level at a time -->
+<link rel="modulepreload" href="src/welcome.js">
+<link rel="modulepreload" href="src/app.js">
+<link rel="modulepreload" href="src/astro.js">
+<link rel="modulepreload" href="src/console.js">
+<link rel="modulepreload" href="src/devices.js">
+<link rel="modulepreload" href="src/dialects.js">
+<link rel="modulepreload" href="src/earth.js">
+<link rel="modulepreload" href="src/headData.js">
+<link rel="modulepreload" href="src/help.js">
+<link rel="modulepreload" href="src/layouts.js">
+<link rel="modulepreload" href="src/live.js">
+<link rel="modulepreload" href="src/modules.js">
+<link rel="modulepreload" href="src/modules3d.js">
+<link rel="modulepreload" href="src/modulesFilm.js">
+<link rel="modulepreload" href="src/modulesId.js">
+<link rel="modulepreload" href="src/modulesLive.js">
+<link rel="modulepreload" href="src/modulesMachines.js">
+<link rel="modulepreload" href="src/modulesSolar.js">
+<link rel="modulepreload" href="src/modulesSpace.js">
+<link rel="modulepreload" href="src/moonmap.js">
+<link rel="modulepreload" href="src/post.js">
+<link rel="modulepreload" href="src/project.js">
+<link rel="modulepreload" href="src/scene.js">
+<link rel="modulepreload" href="src/share.js">
+<link rel="modulepreload" href="src/space.js">
+<link rel="modulepreload" href="src/templates.js">
+<link rel="modulepreload" href="src/util.js">
+<link rel="modulepreload" href="src/vector.js">
+<link rel="modulepreload" href="src/vision.js">
+<link rel="modulepreload" href="src/weather.js">
+<link rel="modulepreload" href="vendor/three.module.min.js">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -201,6 +246,6 @@
 </dialog>
 
 <input type="file" id="filePick" accept="image/*" hidden>
-<script type="module" src="src/app.js"></script>
+<script type="module" src="src/boot.js"></script>
 </body>
 </html>

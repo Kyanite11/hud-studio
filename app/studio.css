@@ -1079,28 +1079,37 @@ html.phone .deck .recipes { margin: 0; padding: 0; }
    screens on a dark console, then what it is and two ways to begin.
    ========================================================================== */
 .brand { border: 0; padding: 0; background: none; color: inherit; border-radius: var(--rc); cursor: pointer; }
-.wel { position: fixed; inset: 0; z-index: 950; display: grid; place-items: center; padding: 24px; overflow: auto; background: rgba(10, 12, 15, .62); animation: wel-fade 320ms var(--ease-out); }
-.wel-card { position: relative; width: min(880px, 100%); border-radius: 16px; overflow: hidden; background: var(--bg-panel); color: var(--text-hi); box-shadow: 0 32px 80px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.07); outline: 0; animation: wel-in 480ms var(--ease-out); }
-.wel.closing { pointer-events: none; opacity: 0; transition: opacity 200ms var(--ease-out); }
+.wel { position: fixed; inset: 0; z-index: 950; display: grid; place-items: center; padding: 24px; overflow: auto; background: rgba(10, 12, 15, .62); animation: wel-fade 360ms ease-out both; }
+.wel-card { position: relative; width: min(880px, 100%); border-radius: 16px; color: var(--text-hi); box-shadow: 0 32px 80px rgba(0,0,0,.45); outline: 0; will-change: transform, opacity; animation: wel-in 560ms cubic-bezier(.16, 1, .3, 1) both; }
+/* the art and the words each round their own corners: one background behind
+   both would show as light pixels around the dark art */
+html.greeting::before { content: ""; position: fixed; inset: 0; z-index: 950; background: rgba(10, 12, 15, .62); }
+.wel.dimmed { animation: none; }
+.wel.closing { pointer-events: none; animation: wel-out 220ms ease-in both; }
+.wel.closing .wel-card { animation: wel-drop 220ms ease-in both; }
+@keyframes wel-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes wel-drop { to { transform: translateY(8px); } }
 @keyframes wel-fade { from { opacity: 0; } }
-@keyframes wel-in { from { opacity: 0; transform: translateY(14px) scale(.985); } }
+@keyframes wel-in { from { opacity: 0; transform: translateY(20px); } }
 
-.wel-art { display: grid; gap: 8px; padding: 10px; aspect-ratio: 880 / 344; background: #0b0d10;
+.wel-art { display: grid; gap: 8px; padding: 10px; aspect-ratio: 880 / 344; background: #0b0d10; border-radius: 16px 16px 0 0;
   grid-template-columns: 156fr 260fr 290fr 130fr; grid-template-rows: repeat(2, minmax(0, 1fr));
   grid-template-areas: "lander docking sun core" "lander title sun mech"; }
 .wel-art i { position: relative; display: block; min-width: 0; overflow: hidden; border-radius: 8px; background: #000; }
-.wel-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: wel-crt 620ms calc(180ms + var(--k) * 90ms) cubic-bezier(.2, .7, .2, 1) both; }
+.wel-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.wel-art .on img { opacity: 1; animation: wel-crt 620ms var(--d, 0ms) cubic-bezier(.2, .7, .2, 1) both; }
 /* a tube warming up: a dot, a line, then the raster; the white fades off */
-.wel-art i::after { content: ""; position: absolute; inset: 0; background: #e9f6ff; opacity: 0; animation: wel-crt 620ms calc(180ms + var(--k) * 90ms) cubic-bezier(.2, .7, .2, 1) both, wel-flash 620ms calc(180ms + var(--k) * 90ms) ease-out both; }
-@keyframes wel-crt { 0% { transform: scale(.01, .008); } 38% { transform: scale(1, .008); } 100% { transform: none; } }
-@keyframes wel-flash { 0%, 38% { opacity: 1; } 100% { opacity: 0; } }
+.wel-art i::after { content: ""; position: absolute; inset: 0; background: #e9f6ff; opacity: 0; }
+.wel-art .on::after { animation: wel-crt 620ms var(--d, 0ms) cubic-bezier(.2, .7, .2, 1) both, wel-flash 620ms var(--d, 0ms) ease-out both; }
+@keyframes wel-crt { 0% { transform: scale(0, .008); } 38% { transform: scale(1, .008); } 100% { transform: none; } }
+@keyframes wel-flash { 0% { opacity: 0; } 4%, 38% { opacity: 1; } 100% { opacity: 0; } }
 .w-lander { grid-area: lander; } .w-docking { grid-area: docking; } .w-title { grid-area: title; }
 .w-sun { grid-area: sun; } .w-mech { grid-area: mech; } .w-core { grid-area: core; }
 
 .wel-x { position: absolute; top: 18px; right: 18px; width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 8px; background: rgba(10, 12, 15, .78); color: #fff; cursor: pointer; transition: background-color 150ms; }
 .wel-x:hover { background: #0a0c0f; }
 .wel-x svg { width: 14px; height: 14px; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
-.wel-body { display: grid; grid-template-columns: minmax(0, 1fr) 216px; gap: 48px; align-items: center; padding: 34px 40px 36px; }
+.wel-body { display: grid; grid-template-columns: minmax(0, 1fr) 216px; gap: 48px; align-items: center; padding: 34px 40px 36px; background: var(--bg-panel); border-radius: 0 0 16px 16px; }
 .wel-body h1 { margin: 0 0 12px; font: 600 26px/32px var(--font-sans); letter-spacing: -.01em; text-wrap: balance; }
 .wel-body p { margin: 0; font: 400 15px/1.6 var(--font-sans); color: var(--text-mid); text-wrap: pretty; }
 .wel-body .wel-by { margin-top: 16px; font-size: 13px; color: var(--text-lo); }
@@ -1122,8 +1131,14 @@ html.phone .deck .recipes { margin: 0; padding: 0; }
 @media (max-height: 620px) and (min-width: 760px) { .wel-art { aspect-ratio: 880 / 240; } .w-title img { object-position: 50% 100%; } .w-mech img { object-fit: contain; } .wel-body { padding: 22px 32px 24px; } }
 /* a phone on its side: the words and buttons only */
 html.phone .wel-tour { display: none; } /* the tour points at the desktop layout */
-@media (max-height: 500px) and (pointer: coarse) { .wel-art { display: none; } .wel-x { top: 12px; right: 12px; } }
+@media (max-height: 500px) and (pointer: coarse) { .wel-art { display: none; } .wel-body { border-radius: 16px; } .wel-x { top: 12px; right: 12px; } }
 @media (prefers-reduced-motion: reduce) {
-  .wel-card { animation: wel-fade 200ms ease-out; }
-  .wel-art img, .wel-art i::after { animation: none; }
+  .wel-card, .wel.closing .wel-card { animation: wel-fade 200ms ease-out; }
+  .wel-art .on img, .wel-art .on::after { animation: none; }
 }
+/* thumbnails arrive one by one: each fades in instead of popping */
+.recipe canvas, .dcard canvas, .dchip canvas { opacity: 0; }
+.recipe canvas.drawn, .dcard canvas.drawn, .dchip canvas.drawn { opacity: 1; transition: opacity 200ms ease-out; }
+/* the panels are empty until the studio has loaded, then fade in filled */
+html.loading :is(.deck, .inspector, .library) > * { opacity: 0; }
+html.arriving :is(.deck, .inspector, .library) > * { animation: wel-fade 300ms ease-out; }

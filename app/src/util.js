@@ -19,8 +19,15 @@ export function vnoise(x, seed = 0) {
 export function vnoise2(x, y, seed = 0) {
   const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
   const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
-  const h = (a, b) => hash1(a * 12.9898 + b * 78.233 + seed * 31.7);
-  return lerp(lerp(h(ix, iy), h(ix + 1, iy), ux), lerp(h(ix, iy + 1), h(ix + 1, iy + 1), ux), uy);
+  return lerp(lerp(corner(ix, iy, seed), corner(ix + 1, iy, seed), ux), lerp(corner(ix, iy + 1, seed), corner(ix + 1, iy + 1, seed), ux), uy);
+}
+// Neighboring samples share their grid corners, so each corner is remembered.
+// Same values as hashing every time, several times faster.
+const CN = new Float64Array(4096).fill(NaN), CV = new Float64Array(4096);
+function corner(a, b, seed) {
+  const n = a * 12.9898 + b * 78.233 + seed * 31.7, i = (a * 73 + b * 1949 + seed * 619) & 4095;
+  if (CN[i] !== n) { CN[i] = n; CV[i] = hash1(n); }
+  return CV[i];
 }
 
 export function hexA(hex, a) {

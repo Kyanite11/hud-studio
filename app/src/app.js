@@ -111,8 +111,9 @@ function startData() {
 // (a weather card in a countdown): they get each source's sample, so every
 // element always draws. The template's own sources stay live.
 const fallback = {}, merged = {};
+function sampleSource(n) { if (!(n in fallback)) { try { fallback[n] = SOURCES[n].sample(state.fields); } catch { fallback[n] = null; } } }
 function dataFor() {
-  for (const n in SOURCES) if (!state.data[n] && !(n in fallback)) { try { fallback[n] = SOURCES[n].sample(state.fields); } catch { fallback[n] = null; } }
+  for (const n in SOURCES) if (!state.data[n]) sampleSource(n);
   for (const n in SOURCES) merged[n] = state.data[n] || fallback[n];
   return merged;
 }
@@ -135,7 +136,7 @@ const src = $("#src");
 const srcG = src.getContext("2d");
 const screen = $("#screen");
 let dirty = true, prerollTo = null;
-const post = createPost(screen, { srcW: W, srcH: H, onReady: () => { dirty = true; if (!state.playing) prerollTo = state.t; } });
+const post = createPost(screen, { srcW: W, srcH: H, wait: true, onReady: () => { dirty = true; if (!state.playing) prerollTo = state.t; } });
 
 function sceneOpts(dialect, t, forExport) {
   const T = tpl();
@@ -192,7 +193,7 @@ function frame(now) {
     dirty = true;
   }
   if (T.live && now - lastLive > 200) { lastLive = now; dirty = true; }
-  if (!dirty) return;
+  if (!dirty) { if (!post.ready) post.poll(); return; }
   dirty = false;
   // Paused: content can still change (edits, live data). Clear the phosphor
   // trail so changes don't stack up as ghosts; seeks get a pre-roll instead.
@@ -214,13 +215,54 @@ function thumb(canvas, templateId, dialect) {
   const tt = T.beats[T.beats.length - 1][1] + 1.2;
   renderScene(g, { elements }, tt, { dialect, fields, data: isCurrent ? state.data : sampleDataFor(T), images: isCurrent ? state.images : {}, wall: null, outro: false, duration: T.duration, title: T.name, device: pr.devices[dialect], scale: canvas.width / W, noPower: true, transparent: isCurrent ? state.transparent : !!T.alpha });
 }
-let thumbTimer = 0;
+// Thumbnails are drawn one at a time in idle moments, what's on screen first,
+// so a list of them never holds up the page. Every template but the open one
+// always looks the same, so its picture is kept and copied from then on.
+const thumbKept = new Map(), thumbDrawn = new WeakSet(), thumbQ = new Map();
+let thumbTimer = 0, thumbIdle = 0, thumbsOpen = false; // opened once the fonts are in
+const keepKey = (c) => (c.dataset.t && c.dataset.t !== state.templateId ? c.dataset.t : "open") + "|" + (c.dataset.d || state.dialect) + "|" + c.width;
+function thumbDone(c) { thumbDrawn.add(c); c.classList.add("drawn"); }
+function copyThumb(c, key) {
+  const k = thumbKept.get(key); if (!k) return false;
+  c.getContext("2d").drawImage(k, 0, 0); thumbDone(c);
+  return true;
+}
+function queueThumb(c) {
+  if (!c.checkVisibility()) return; // drawn when its panel opens
+  const key = keepKey(c), open = key.startsWith("open|");
+  if (!thumbDrawn.has(c) || !open) {
+    // a stand-in until the open template's own picture is drawn
+    if (copyThumb(c, key) && !open) return;
+    if (open && c.dataset.t) copyThumb(c, [c.dataset.t, state.dialect, c.width].join("|"));
+  }
+  const r = c.getBoundingClientRect();
+  thumbQ.set(c, c.dataset.d ? 0 : open ? 1 : r.bottom > 0 && r.top < innerHeight ? 2 : 3);
+  thumbsNext();
+}
+function thumbsNext() {
+  if (thumbIdle || !thumbsOpen || !thumbQ.size) return;
+  const run = (dl) => {
+    thumbIdle = 0;
+    do {
+      const [c] = [...thumbQ].reduce((a, b) => (b[1] < a[1] ? b : a)); thumbQ.delete(c);
+      if (!c.isConnected) continue;
+      thumb(c, c.dataset.t || state.templateId, c.dataset.d || state.dialect); thumbDone(c);
+      const key = keepKey(c), k = thumbKept.get(key) || Object.assign(document.createElement("canvas"), { width: c.width, height: c.height });
+      const g = k.getContext("2d"); g.clearRect(0, 0, k.width, k.height); g.drawImage(c, 0, 0); thumbKept.set(key, k);
+    } while (thumbQ.size && dl && dl.timeRemaining() > 8);
+    thumbsNext();
+  };
+  thumbIdle = window.requestIdleCallback ? requestIdleCallback(run, { timeout: 120 }) : setTimeout(run, 16);
+}
+// a photo, map or font the pictures use has arrived: draw them again
+let freshTimer = 0;
+function thumbsFresh() { clearTimeout(freshTimer); freshTimer = setTimeout(() => { thumbKept.clear(); renderThumbs(); }, 250); }
 function thumbsSoon() { clearTimeout(thumbTimer); thumbTimer = setTimeout(() => renderThumbs(true), 250); }
 let thumbsDialect = null;
 function renderThumbs(currentOnly) {
   if (thumbsDialect !== state.dialect) { currentOnly = false; thumbsDialect = state.dialect; }
-  document.querySelectorAll("#templates canvas, #libTemplates canvas").forEach((c) => { if (!currentOnly || c.dataset.t === state.templateId) thumb(c, c.dataset.t, state.dialect); });
-  document.querySelectorAll("#dialects canvas, #dialectBar canvas").forEach((c) => thumb(c, state.templateId, c.dataset.d));
+  document.querySelectorAll("#templates canvas, #libTemplates canvas").forEach((c) => { if (!currentOnly || c.dataset.t === state.templateId) queueThumb(c); });
+  document.querySelectorAll("#dialects canvas, #dialectBar canvas").forEach(queueThumb);
 }
 
 // ------------------------------------------------------------ simple view
@@ -1463,10 +1505,10 @@ function setView(v) {
   document.documentElement.dataset.view = v;
   document.querySelectorAll("#viewSeg button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
   store.set("hud-studio-view", v);
-  if (v === "advanced") { buildInspector(); buildLanes(); buildLibrary(); }
+  if (v === "advanced") { buildInspector(); buildLanes(); buildLibrary(); renderThumbs(); }
   else buildInspector();
   positionSel(); dirty = true;
-  if (v === "simple") { buildContent(); thumbsSoon(); }
+  if (v === "simple") { buildContent(); renderThumbs(); } // they may be from another look: hidden ones aren't redrawn
   buildDeviceRow();
 }
 document.querySelectorAll("#modeSeg button").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.m)));
@@ -2004,14 +2046,14 @@ document.addEventListener("pointerover", (ev) => {
 document.addEventListener("pointerdown", () => { clearTimeout(tipTimer); tip.hidden = true; }, true);
 
 // a photo's on-device analysis finished: draw it (also while paused)
-addEventListener("hud-vision", () => { repaint(); thumbsSoon(); });
+addEventListener("hud-vision", () => { repaint(); thumbsFresh(); });
 addEventListener("hud-data", () => { repaint(); thumbsSoon(); });
 setInterval(updateEmpty, 500);
 
 // -------------------------------------------------------------- startup
 
 function buildAll() {
-  buildTemplates(); buildContent(); buildDialects(); buildBeats(); buildLibrary();
+  buildTemplates(); buildContent(); buildDialects(); buildBeats(); if (state.view === "advanced") buildLibrary();
   updateMonitorLabels(); updatePlay(); positionSel(); buildInspector(); buildLanes(); syncAlpha(); buildDeviceRow(); updateHistory();
   buildGridSizes(); drawGrid(); buildLayers();
   dirty = true; renderThumbs();
@@ -2089,8 +2131,23 @@ setView(params.get("view") || store.get("hud-studio-view") || "simple");
 }
 libTab(store.get("hud-studio-libtab") || "gallery");
 setGrid(!!store.get("hud-studio-grid")); setSnap(store.get("hud-studio-snap") ?? true);
-requestAnimationFrame(frame);
-Promise.all(FONT_LOADS.map((f) => document.fonts.load(f))).then(() => { dirty = true; renderThumbs(); });
+// the interface is on screen first, then WebGL starts, then the first frame
+const breathe = () => new Promise((r) => setTimeout(r)); // lets the browser paint and answer clicks
+requestAnimationFrame(async () => {
+  const html = document.documentElement.classList; // the panels are filled: fade them in
+  html.replace("loading", "arriving"); setTimeout(() => html.remove("arriving"), 320);
+  await breathe(); post.start();
+  // the samples take a moment to work out (satellite passes), so one at a time
+  for (const n in SOURCES) if (!state.data[n]) { await breathe(); sampleSource(n); }
+  last = performance.now(); requestAnimationFrame(frame);
+});
+{
+  const open = () => { thumbsOpen = true; thumbsNext(); };
+  const slow = setTimeout(open, 1500); // slow fonts: draw now, and again when they land
+  const css = $("#fontCss"); // the font list itself loads without blocking the page
+  const listed = css.media === "all" ? Promise.resolve() : new Promise((r) => { css.addEventListener("load", r); css.addEventListener("error", r); });
+  listed.then(() => Promise.all(FONT_LOADS.map((f) => document.fonts.load(f)))).catch(() => {}).then(() => { clearTimeout(slow); dirty = true; if (thumbsOpen) thumbsFresh(); open(); });
+}
 
 // For automated checks and the scripted demo mode
 // Inspect at source resolution: __hud.inspect(3, 0.5, 0.5); __hud.inspect(0) resets
@@ -2134,13 +2191,16 @@ window.__hud = { newLayout, startCoach, reorder, resetSelected, editInline, ente
 
 initHelp({ button: $("#helpOpen"), template: tpl, dialect: () => state.dialect, tour: startCoach });
 
-// ---- Welcome: the first visit, and the logo afterwards. A link to one
-// template opens straight on it; ?welcome always shows the screen.
-{
-  const seen = () => store.set("hud-studio-welcomed", true);
-  $("#brandBtn").addEventListener("click", () => openWelcome({ tour: startCoach }));
-  if (params.has("welcome") || (!store.get("hud-studio-welcomed") && !params.has("template"))) {
-    // the screen powered on behind the card, so play it again for them
-    openWelcome({ start: () => { seen(); replayBuild(); }, tour: () => { seen(); replayBuild(); startCoach(); } });
-  }
+// ---- Welcome: boot.js shows it on a first visit, before this file is even
+// loaded; the logo opens it after that. Behind a first visit's card the
+// studio holds one finished frame, and powers on when they start.
+export function hold() {
+  const b = tpl().beats;
+  state.playing = false; seek(b[b.length - 1][1] + 1.2); updatePlay();
 }
+export function begin(tour) {
+  store.set("hud-studio-welcomed", true);
+  replayBuild();
+  if (tour) startCoach();
+}
+$("#brandBtn").addEventListener("click", () => openWelcome({ tour: startCoach }));

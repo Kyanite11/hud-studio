@@ -196,7 +196,7 @@ export const SURFACE_DEFAULTS = {
   vignette: 0, grain: 0, grainSize: 1.5, flicker: 0, hum: 0, uneven: 0,
 };
 
-export function createPost(host, { srcW = 1920, srcH = 1080, onReady } = {}) {
+export function createPost(host, { srcW = 1920, srcH = 1080, onReady, wait = false } = {}) {
   let canvas, gl, ext, progs, targets, vao, srcTex, maskTex, maskKey = "", alive = false, ready = false;
   // the screen mask is drawn small in 2D and uploaded only when it changes
   const maskCv = document.createElement("canvas"); maskCv.width = 480; maskCv.height = 270;
@@ -288,6 +288,12 @@ export function createPost(host, { srcW = 1920, srcH = 1080, onReady } = {}) {
         console.error("post: link failed", gl.getProgramInfoLog(x.p), gl.getShaderInfoLog(x.f));
         return false;
       }
+    }
+    // Look every uniform up now. The first lookup waits for the GPU to catch up,
+    // so doing it here, then drawing a frame later, keeps that wait short.
+    if (!list[0].known) {
+      for (const x of list) { x.known = true; for (let i = gl.getProgramParameter(x.p, gl.ACTIVE_UNIFORMS) - 1; i >= 0; i--) U(x, gl.getActiveUniform(x.p, i).name); }
+      return false;
     }
     ready = true;
     host.classList.add("post-ready");
@@ -445,7 +451,7 @@ export function createPost(host, { srcW = 1920, srcH = 1080, onReady } = {}) {
   const ro = new ResizeObserver(resize);
 
   function mount() {
-    if (alive) return;
+    if (alive || wait) return;
     canvas = makeCanvas();
     host.appendChild(canvas);
     resize();
@@ -476,7 +482,12 @@ export function createPost(host, { srcW = 1920, srcH = 1080, onReady } = {}) {
 
   return {
     render,
+    // with `wait`, nothing touches WebGL until start(): a cold context takes a
+    // few hundred ms in one call, so the interface is painted first
+    start() { wait = false; if (!document.hidden) mount(); },
     get ready() { return ready; },
+    // ask whether the shaders are in without drawing (a paused studio)
+    poll() { return alive && pollReady(); },
     get canvas() { return canvas; },
     // Export: pin the drawing buffer to the output size (null returns to the display size)
     setFixedSize(w, h) { fixed = w ? [w, h] : null; resize(); },

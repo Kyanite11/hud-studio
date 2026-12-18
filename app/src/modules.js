@@ -1204,11 +1204,13 @@ export function treated(c, img, w, h, focus) {
       l = clamp((l - 0.08) * 1.25);
       const lv = Math.floor(l * 4 + bayer[(py % 4) * 4 + (px % 4)] / 16);
       const q = clamp(lv / 4);
-      for (let k = 0; k < 3; k++) a[i + k] = q < 0.5 ? lerp(lo[k], mid[k], q * 2) : lerp(mid[k], hi[k], (q - 0.5) * 2);
+      const A = q < 0.5 ? lo : mid, B = q < 0.5 ? mid : hi, u = q < 0.5 ? q * 2 : (q - 0.5) * 2;
+      a[i] = A[0] + (B[0] - A[0]) * u; a[i + 1] = A[1] + (B[1] - A[1]) * u; a[i + 2] = A[2] + (B[2] - A[2]) * u;
     } else {
       l = Math.pow(clamp(l * 1.1), 1.2);
       const scan = py % 2 ? 0.86 : 1;
-      for (let k = 0; k < 3; k++) a[i + k] = (l < 0.5 ? lerp(lo[k], mid[k], l * 2) : lerp(mid[k], hi[k], (l - 0.5) * 2)) * scan;
+      const A = l < 0.5 ? lo : mid, B = l < 0.5 ? mid : hi, u = l < 0.5 ? l * 2 : (l - 0.5) * 2;
+      a[i] = (A[0] + (B[0] - A[0]) * u) * scan; a[i + 1] = (A[1] + (B[1] - A[1]) * u) * scan; a[i + 2] = (A[2] + (B[2] - A[2]) * u) * scan;
     }
   }
   x.putImageData(d, 0, 0);
@@ -1426,8 +1428,9 @@ let specimen = null;
 function sampleSpecimen() {
   if (specimen) return specimen;
   const S = 512, cv = document.createElement("canvas"); cv.width = cv.height = S;
-  const x = cv.getContext("2d");
+  const x = cv.getContext("2d", { willReadFrequently: true }) /* read back by treated() */;
   const d = x.createImageData(S, S), a = d.data;
+  const craters = Array.from({ length: 7 }, (_, k) => [(hash1(k * 3.3) - 0.5) * 1.1, (hash1(k * 7.1) - 0.5) * 1.1, 0.07 + hash1(k * 1.9) * 0.12]);
   for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
     const u = (i / S - 0.5) * 2.2, v = (j / S - 0.52) * 2.2;
     const ang = Math.atan2(v, u);
@@ -1439,7 +1442,7 @@ function sampleSpecimen() {
       const lam = Math.max(0, -nx * 0.55 - ny * 0.6 + nz * 0.58);
       const tex = vnoise2(i / 18, j / 18, 7) * 0.5 + vnoise2(i / 6, j / 6, 9) * 0.25;
       let crater = 0;
-      for (let k = 0; k < 7; k++) { const cx = (hash1(k * 3.3) - 0.5) * 1.1, cy = (hash1(k * 7.1) - 0.5) * 1.1, cr = 0.07 + hash1(k * 1.9) * 0.12; const q = Math.hypot(u - cx, v - cy) / cr; if (q < 1) crater += (q - 0.7) * 0.5 * (1 - q); }
+      for (let k = 0; k < 7; k++) { const [cx, cy, cr] = craters[k]; const q = Math.hypot(u - cx, v - cy) / cr; if (q < 1) crater += (q - 0.7) * 0.5 * (1 - q); }
       l = 0.08 + lam * 0.85 * (0.75 + tex * 0.5) + crater;
     }
     const n = (j * S + i) * 4; const c8 = clamp(l) * 255;

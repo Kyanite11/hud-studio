@@ -132,12 +132,21 @@ async function faceAnalysis(img) {
   };
 }
 
+// The sample portrait's analysis, saved once from the model below, so the model
+// is only downloaded when someone drops in a photo of their own.
+async function savedAnalysis() {
+  const r = await fetch(new URL("../assets/sample-face.json", import.meta.url));
+  if (!r.ok) throw new Error("no saved analysis");
+  return r.json();
+}
+
 function analyse(img) {
   const rec = { state: "running", result: null };
   results.set(img, rec);
   (async () => {
     let res = null;
-    try { res = await faceAnalysis(img); } catch (e) { console.warn("Face model unavailable, using object analysis:", e && e.message); }
+    if (img.__id === "sample-face") res = await savedAnalysis().catch(() => null);
+    if (!res) try { res = await faceAnalysis(img); } catch (e) { console.warn("Face model unavailable, using object analysis:", e && e.message); }
     if (!res) res = objectAnalysis(img);
     rec.result = res; rec.state = "done";
     dispatchEvent(new Event("hud-vision"));

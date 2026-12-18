@@ -96,7 +96,7 @@ function sunCrop(img) {
   if (crops.size > 4) crops.clear();
   const S = Math.round(img.width * 0.8), cv = document.createElement("canvas");
   cv.width = cv.height = Math.min(S, 768);
-  cv.getContext("2d").drawImage(img, (img.width - S) / 2, (img.height - S) / 2, S, S, 0, 0, cv.width, cv.height);
+  cv.getContext("2d", { willReadFrequently: true }).drawImage(img, (img.width - S) / 2, (img.height - S) / 2, S, S, 0, 0, cv.width, cv.height);
   cv.__id = key + "|crop";
   crops.set(key, cv);
   return cv;
@@ -107,7 +107,7 @@ let drawnSun = null;
 function sampleSun(regions) {
   if (drawnSun) return drawnSun;
   const N = 384, cv = document.createElement("canvas"); cv.width = cv.height = N;
-  const x = cv.getContext("2d"), im = x.createImageData(N, N), d = im.data, Rp = N * DISK;
+  const x = cv.getContext("2d", { willReadFrequently: true }), im = x.createImageData(N, N), d = im.data, Rp = N * DISK;
   const hot = (regions || []).map((r) => [Math.sin((-r.longitude * Math.PI) / 180) * Math.cos((r.latitude * Math.PI) / 180), -Math.sin((r.latitude * Math.PI) / 180)]);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const u = (i - N / 2) / Rp, v = (j - N / 2) / Rp, r = Math.hypot(u, v);

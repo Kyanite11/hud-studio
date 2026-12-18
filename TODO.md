@@ -43,6 +43,18 @@ The running list of known problems and ideas. Newest at the top of each list. Mo
 - [x] Aesthetic pass, both views: no outlines on thumbnails, tiles, buttons, inputs or cards; grouping by surface and spacing; selection is a quiet fill plus an accent dot (dialects) or accent ring (template thumbnail); sunken segmented tracks with a raised thumb; step numbers as plain small numerals; radii 6 / 10.
 - [x] A closer look at the light theme: done in round 24 (contrast measured and fixed in both modes).
 
+## Round 26: a fast, smooth start (user report 2026-12-18), done
+
+The user saw light pixels on the welcome card's corners, a 2 to 3 second freeze before it appeared, and wanted it to open smoothly.
+- Done: corners. The art and the words round their own corners, with no light background behind the dark art.
+- Done: `src/boot.js` is the page's entry. On a first visit the page opens already dimmed, the card rises at once, and the studio loads behind it after the entrance has played. The studio holds one finished frame until they start.
+- Done: Google's font list no longer blocks the page (one run waited 3 s for it). Arial stands in at Archivo's measured size, so text doesn't move.
+- Done: thumbnails draw one at a time in idle moments, visible ones first, and unchanged ones are kept and copied. The Advanced gallery is drawn only in Advanced. The panels fade in filled.
+- Done: the sample portrait's analysis is saved (`assets/sample-face.json`), so the face model downloads only for someone's own photo.
+- Done: the noise remembers its grid corners; shader settings are looked up before the first frame; pictures that get read back stay off the graphics card; every module is preloaded (add new ones to index.html, the check catches a missing one).
+- Measured in a warm Chrome with nothing cached, three runs each: welcome 3.2 s before, 0.5 s now; longest block 1.2 s before, 0.2 s now. What's left is mostly one thumbnail (Scan) and starting WebGL.
+- Checked: 234 frames (every template, look and three moments) against the old build. All identical except Scan and Sun, where about 0.1% of the dots differ, too little to see. check.html as before.
+
 ## Round 25: a welcome screen (user request 2026-12-18), done
 
 The user wanted the same start as Phosphor: a welcome screen saying what it is, not a tour that starts by itself.
